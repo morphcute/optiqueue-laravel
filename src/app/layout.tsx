@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/ui/app-sidebar";
-import { ThemeProvider } from "@/components/ui/theme-provider"; // your wrapper for next-themes
+import { ThemeProvider } from "@/components/ui/theme-provider";
+import HeaderBar from "@/components/ui/header-bar"; // 👈 Client Component
 
 export const metadata: Metadata = {
   title: "OptiQueue",
@@ -17,14 +18,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ThemeProvider>
           <SidebarProvider defaultOpen={true}>
             <div className="flex">
+              {/* Sidebar */}
               <AppSidebar />
-              <div className="flex min-h-screen flex-1 flex-col">
-                {/* Top bar – single source of truth for the toggle */}
-                <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b bg-background/80 backdrop-blur px-4">
-                  <SidebarTrigger />
-                  <span className="font-semibold"></span>
-                </header>
 
+              {/* Main Area */}
+              <div className="flex min-h-screen flex-1 flex-col">
+                {/* Top Header */}
+                <HeaderBar />
+
+                {/* Page Content */}
                 <main className="flex-1 p-6 bg-background text-foreground">
                   {children}
                 </main>
