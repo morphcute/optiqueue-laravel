@@ -1,37 +1,48 @@
 // src/app/api/dashboard/stats/route.ts
 import { NextResponse } from "next/server";
-import { pool } from "@/lib/db";
-import type { RowDataPacket } from "mysql2";
+import { prisma } from "@/lib/prisma";
 
 export async function GET() {
   const serviceId = 1;
 
   try {
-    const [queued] = await pool.query<RowDataPacket[]>(
-      "SELECT COUNT(*) as count FROM queues WHERE ServiceID = ? AND CreatedDateTime >= CURDATE()",
-      [serviceId]
-    );
+    const [queued] = await prisma.$queryRaw<Array<{ count: bigint }>>`
+      SELECT COUNT(*) as count 
+      FROM queues 
+      WHERE ServiceID = ${serviceId} 
+        AND CreatedDateTime >= CURDATE()
+    `;
 
-    const [missed] = await pool.query<RowDataPacket[]>(
-      "SELECT COUNT(*) as count FROM queues WHERE ServiceID = ? AND Missed = 1 AND CreatedDateTime >= CURDATE()",
-      [serviceId]
-    );
+    const [missed] = await prisma.$queryRaw<Array<{ count: bigint }>>`
+      SELECT COUNT(*) as count 
+      FROM queues 
+      WHERE ServiceID = ${serviceId} 
+        AND Missed = 1 
+        AND CreatedDateTime >= CURDATE()
+    `;
 
-    const [servedToday] = await pool.query<RowDataPacket[]>(
-      "SELECT COUNT(*) as count FROM queues WHERE ServiceID = ? AND Missed = 0 AND Called = 1 AND CreatedDateTime >= CURDATE()",
-      [serviceId]
-    );
+    const [servedToday] = await prisma.$queryRaw<Array<{ count: bigint }>>`
+      SELECT COUNT(*) as count 
+      FROM queues 
+      WHERE ServiceID = ${serviceId} 
+        AND Missed = 0 
+        AND Called = 1 
+        AND CreatedDateTime >= CURDATE()
+    `;
 
-    const [servedTotal] = await pool.query<RowDataPacket[]>(
-      "SELECT COUNT(*) as count FROM queues WHERE ServiceID = ? AND Missed = 0 AND Called = 1",
-      [serviceId]
-    );
+    const [servedTotal] = await prisma.$queryRaw<Array<{ count: bigint }>>`
+      SELECT COUNT(*) as count 
+      FROM queues 
+      WHERE ServiceID = ${serviceId} 
+        AND Missed = 0 
+        AND Called = 1
+    `;
 
     return NextResponse.json({
-      todayQueued: queued[0].count,
-      todayMissed: missed[0].count,
-      todayServed: servedToday[0].count,
-      totalServed: servedTotal[0].count,
+      todayQueued: Number(queued.count),
+      todayMissed: Number(missed.count),
+      todayServed: Number(servedToday.count),
+      totalServed: Number(servedTotal.count),
       asOf: new Date().toISOString(),
     });
   } catch (err) {

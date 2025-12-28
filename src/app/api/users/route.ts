@@ -1,18 +1,27 @@
 // src/app/api/users/route.ts
 import { NextResponse } from "next/server";
-import { pool } from "@/lib/db";
-import type { RowDataPacket } from "mysql2";
+import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 
 // ✅ GET /api/users
 export async function GET() {
   try {
-    const [rows] = await pool.query<RowDataPacket[]>(`
+    const rows = await prisma.$queryRaw<
+      Array<{
+        UserID: number;
+        Name: string;
+        Email: string;
+        Role: string;
+        status: string;
+        counterName: string | null;
+      }>
+    >`
       SELECT u.UserID, u.Name, u.Email, u.Role, u.status, c.Name as counterName
       FROM users u
       LEFT JOIN counters c ON u.AssignedCounterID = c.CountersID
       ORDER BY u.UserID ASC
-    `);
+    `;
+    
     return NextResponse.json({ users: rows || [] });
   } catch (err) {
     console.error("Error fetching users:", err);
@@ -41,10 +50,12 @@ export async function POST(req: Request) {
     }
 
     // check duplicate name/email
-    const [dup] = await pool.query<RowDataPacket[]>(
-      "SELECT * FROM users WHERE Name = ? OR Email = ?",
-      [name, email]
-    );
+    const dup = await prisma.$queryRaw<
+      Array<{ UserID: number }>
+    >`
+      SELECT UserID FROM users WHERE Name = ${name} OR Email = ${email}
+    `;
+    
     if (dup.length > 0) {
       return NextResponse.json(
         { error: "User with same name or email already exists" },
@@ -54,10 +65,14 @@ export async function POST(req: Request) {
 
     // check if counter already taken (only if provided)
     if (assignedCounterId) {
-      const [taken] = await pool.query<RowDataPacket[]>(
-        "SELECT * FROM users WHERE AssignedCounterID = ? AND status = 'Active'",
-        [assignedCounterId]
-      );
+      const taken = await prisma.$queryRaw<
+        Array<{ UserID: number }>
+      >`
+        SELECT UserID FROM users 
+        WHERE AssignedCounterID = ${assignedCounterId} 
+          AND status = 'Active'
+      `;
+      
       if (taken.length > 0) {
         return NextResponse.json(
           { error: "Counter already assigned to another user" },
@@ -77,11 +92,10 @@ export async function POST(req: Request) {
       ? 0
       : assignedCounterId;
 
-    await pool.query(
-      `INSERT INTO users (Name, Username, Password, Email, Role, AssignedCounterID, status)
-       VALUES (?, ?, ?, ?, ?, ?, 'Active')`,
-      [name, username, hashedPassword, email, role, counterValue]
-    );
+    await prisma.$executeRaw`
+      INSERT INTO users (Name, Username, Password, Email, Role, AssignedCounterID, status)
+      VALUES (${name}, ${username}, ${hashedPassword}, ${email}, ${role}, ${counterValue}, 'Active')
+    `;
 
     return NextResponse.json({ success: true });
   } catch (err) {

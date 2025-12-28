@@ -1,11 +1,28 @@
 import { NextResponse } from "next/server";
-import { pool } from "@/lib/db";
-import type { RowDataPacket } from "mysql2";
+import { prisma } from "@/lib/prisma";
 
 // ✅ GET /api/counters
 export async function GET() {
   try {
-    const [rows] = await pool.query<RowDataPacket[]>(`
+    const rows = await prisma.$queryRaw<
+      Array<{
+        CountersID: number;
+        counterName: string;
+        status: string;
+        AssignedService: number;
+        AssignedService1: number;
+        AssignedService2: number;
+        AssignedService3: number;
+        AssignedService4: number;
+        serviceName: string | null;
+        serviceName1: string | null;
+        serviceName2: string | null;
+        serviceName3: string | null;
+        serviceName4: string | null;
+        assignedUserId: number | null;
+        assignedUserName: string | null;
+      }>
+    >`
       SELECT 
         c.CountersID,
         c.Name AS counterName,
@@ -41,7 +58,7 @@ export async function GET() {
       LEFT JOIN services s5 ON s5.ServiceID = c.AssignedService4
 
       ORDER BY c.CountersID ASC
-    `);
+    `;
 
     return NextResponse.json({ counters: rows || [] });
   } catch (err) {

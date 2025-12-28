@@ -1,12 +1,19 @@
 // src/app/api/queue/route.ts
 import { NextResponse } from "next/server";
-import { pool } from "@/lib/db";
-import type { RowDataPacket } from "mysql2";
+import { prisma } from "@/lib/prisma";
 
 export async function GET() {
   try {
-    const [rows] = await pool.query<RowDataPacket[]>(
-      `
+    const rows = await prisma.$queryRaw<
+      Array<{
+        QueueID: number;
+        TicketNumber: string;
+        ServiceName: string;
+        CreatedDateTime: Date;
+        Status: string;
+        CalledDateTime: Date | null;
+      }>
+    >`
       SELECT 
         q.QueueID,
         q.TicketNumber,
@@ -40,8 +47,7 @@ export async function GET() {
         AND c.CalledDateTime < CURDATE() + INTERVAL 1 DAY
 
       ORDER BY CreatedDateTime ASC
-      `
-    );
+    `;
 
     return NextResponse.json({ queues: rows });
   } catch (err: any) {

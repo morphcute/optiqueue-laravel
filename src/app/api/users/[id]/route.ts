@@ -1,17 +1,26 @@
 import { NextResponse } from "next/server";
-import { pool } from "@/lib/db";
+import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
-import type { RowDataPacket } from "mysql2";
 
 // ✅ GET user by ID
 export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await context.params;
-    const [rows] = await pool.query<RowDataPacket[]>(
-      `SELECT UserID, Name, Username, Email, Role, AssignedCounterID, status
-       FROM users WHERE UserID = ?`,
-      [id]
-    );
+    const rows = await prisma.$queryRaw<
+      Array<{
+        UserID: number;
+        Name: string;
+        Username: string;
+        Email: string;
+        Role: string;
+        AssignedCounterID: number;
+        status: string;
+      }>
+    >`
+      SELECT UserID, Name, Username, Email, Role, AssignedCounterID, status
+      FROM users WHERE UserID = ${parseInt(id)}
+    `;
+    
     if (!rows || rows.length === 0) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
@@ -36,9 +45,12 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
     }
 
     // Verify password
-    const [rows] = await pool.query<RowDataPacket[]>(
-      "SELECT Password FROM users WHERE UserID = ?", [id]
-    );
+    const rows = await prisma.$queryRaw<
+      Array<{ Password: string }>
+    >`
+      SELECT Password FROM users WHERE UserID = ${parseInt(id)}
+    `;
+    
     if (!rows?.length) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
     const storedHash = rows[0].Password;
@@ -46,19 +58,28 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
     if (!match) return NextResponse.json({ error: "Old password is incorrect" }, { status: 401 });
 
     // Prevent duplicate email
-    const [existing] = await pool.query<RowDataPacket[]>(
-      "SELECT UserID FROM users WHERE Email = ? AND UserID != ?", [email, id]
-    );
+    const existing = await prisma.$queryRaw<
+      Array<{ UserID: number }>
+    >`
+      SELECT UserID FROM users 
+      WHERE Email = ${email} AND UserID != ${parseInt(id)}
+    `;
+    
     if (existing.length > 0) {
       return NextResponse.json({ error: "Email already exists" }, { status: 409 });
     }
 
     // Prevent assigning same counter
     if (assignedCounterId) {
-      const [counterCheck] = await pool.query<RowDataPacket[]>(
-        "SELECT UserID FROM users WHERE AssignedCounterID = ? AND UserID != ? AND status = 'Active'",
-        [assignedCounterId, id]
-      );
+      const counterCheck = await prisma.$queryRaw<
+        Array<{ UserID: number }>
+      >`
+        SELECT UserID FROM users 
+        WHERE AssignedCounterID = ${assignedCounterId} 
+          AND UserID != ${parseInt(id)} 
+          AND status = 'Active'
+      `;
+      
       if (counterCheck.length > 0) {
         return NextResponse.json({ error: "This counter is already assigned" }, { status: 409 });
       }
@@ -66,15 +87,19 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
 
     if (newPassword?.trim()) {
       const hashedPassword = await bcrypt.hash(newPassword, 10);
-      await pool.query(
-        `UPDATE users SET Name=?, Email=?, Role=?, AssignedCounterID=?, Password=? WHERE UserID=?`,
-        [name, email, role, assignedCounterId || 0, hashedPassword, id]
-      );
+      await prisma.$executeRaw`
+        UPDATE users 
+        SET Name=${name}, Email=${email}, Role=${role}, 
+            AssignedCounterID=${assignedCounterId || 0}, Password=${hashedPassword} 
+        WHERE UserID=${parseInt(id)}
+      `;
     } else {
-      await pool.query(
-        `UPDATE users SET Name=?, Email=?, Role=?, AssignedCounterID=? WHERE UserID=?`,
-        [name, email, role, assignedCounterId || 0, id]
-      );
+      await prisma.$executeRaw`
+        UPDATE users 
+        SET Name=${name}, Email=${email}, Role=${role}, 
+            AssignedCounterID=${assignedCounterId || 0} 
+        WHERE UserID=${parseInt(id)}
+      `;
     }
 
     return NextResponse.json({ success: true });
@@ -95,9 +120,12 @@ export async function DELETE(req: Request, context: { params: Promise<{ id: stri
     }
 
     // Check if an Administrator exists
-    const [admins] = await pool.query<RowDataPacket[]>(
-      "SELECT Password FROM users WHERE Role = 'Administrator'"
-    );
+    const admins = await prisma.$queryRaw<
+      Array<{ Password: string }>
+    >`
+      SELECT Password FROM users WHERE Role = 'Administrator'
+    `;
+    
     if (!admins || admins.length === 0) {
       return NextResponse.json({ error: "No Administrator account found" }, { status: 500 });
     }
@@ -115,9 +143,12 @@ export async function DELETE(req: Request, context: { params: Promise<{ id: stri
     }
 
     // Check target user
-    const [rows] = await pool.query<RowDataPacket[]>(
-      "SELECT * FROM users WHERE UserID = ?", [id]
-    );
+    const rows = await prisma.$queryRaw<
+      Array<{ Role: string }>
+    >`
+      SELECT Role FROM users WHERE UserID = ${parseInt(id)}
+    `;
+    
     if (!rows?.length) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
     if (rows[0].Role === "Administrator") {
@@ -125,10 +156,14 @@ export async function DELETE(req: Request, context: { params: Promise<{ id: stri
     }
 
     // Free counter (set to 0 instead of NULL)
-    await pool.query("UPDATE users SET AssignedCounterID = 0 WHERE UserID = ?", [id]);
+    await prisma.$executeRaw`
+      UPDATE users SET AssignedCounterID = 0 WHERE UserID = ${parseInt(id)}
+    `;
 
     // Delete user
-    await pool.query("DELETE FROM users WHERE UserID = ?", [id]);
+    await prisma.$executeRaw`
+      DELETE FROM users WHERE UserID = ${parseInt(id)}
+    `;
 
     return NextResponse.json({ success: true });
   } catch (err) {

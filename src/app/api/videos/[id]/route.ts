@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { pool } from "@/lib/db";
-import type { RowDataPacket } from "mysql2";
+import { prisma } from "@/lib/prisma";
 
 // ✅ GET /api/videos/[id]
 export async function GET(
@@ -10,12 +9,19 @@ export async function GET(
   const { id } = await context.params;
 
   try {
-    const [rows] = await pool.query<RowDataPacket[]>(
-      `SELECT id, title, url, isLoop, isSelected 
-       FROM videos 
-       WHERE id = ?`,
-      [id]
-    );
+    const rows = await prisma.$queryRaw<
+      Array<{
+        id: number;
+        title: string;
+        url: string;
+        isLoop: number;
+        isSelected: number;
+      }>
+    >`
+      SELECT id, title, url, isLoop, isSelected 
+      FROM videos 
+      WHERE id = ${parseInt(id)}
+    `;
 
     if (!rows || rows.length === 0) {
       return NextResponse.json({ error: "Video not found" }, { status: 404 });
@@ -39,13 +45,14 @@ export async function PUT(
     const { title, loop, selected } = await req.json();
 
     if (selected) {
-      await pool.query(`UPDATE videos SET isSelected = 0`);
+      await prisma.$executeRaw`UPDATE videos SET isSelected = 0`;
     }
 
-    await pool.query(
-      `UPDATE videos SET title = ?, isLoop = ?, isSelected = ? WHERE id = ?`,
-      [title, loop ? 1 : 0, selected ? 1 : 0, id]
-    );
+    await prisma.$executeRaw`
+      UPDATE videos 
+      SET title = ${title}, isLoop = ${loop ? 1 : 0}, isSelected = ${selected ? 1 : 0} 
+      WHERE id = ${parseInt(id)}
+    `;
 
     return NextResponse.json({ success: true });
   } catch (err) {

@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { pool } from "@/lib/db";
-import type { RowDataPacket } from "mysql2";
+import { prisma } from "@/lib/prisma";
 
 // GET /api/departments/[id]
 export async function GET(
@@ -8,18 +7,17 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await context.params; // ✅ await params
+    const { id } = await context.params;
 
-    const [rows] = await pool.query<RowDataPacket[]>(
-      "SELECT * FROM department WHERE departmentId = ?",
-      [id]
-    );
+    const department = await prisma.department.findUnique({
+      where: { departmentId: parseInt(id) },
+    });
 
-    if (!rows || rows.length === 0) {
+    if (!department) {
       return NextResponse.json({ error: "Department not found" }, { status: 404 });
     }
 
-    return NextResponse.json(rows[0]);
+    return NextResponse.json(department);
   } catch (err) {
     console.error("Error fetching department:", err);
     return NextResponse.json({ error: "Database error" }, { status: 500 });
@@ -32,15 +30,17 @@ export async function PUT(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await context.params; // ✅ await params
+    const { id } = await context.params;
     const body = await request.json();
     const { name, status } = body;
 
-    await pool.query("UPDATE department SET name = ?, status = ? WHERE departmentId = ?", [
-      name,
-      status,
-      id,
-    ]);
+    await prisma.department.update({
+      where: { departmentId: parseInt(id) },
+      data: {
+        name,
+        status,
+      },
+    });
 
     return NextResponse.json({ success: true });
   } catch (err) {
@@ -55,9 +55,12 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await context.params; // ✅ await params
+    const { id } = await context.params;
 
-    await pool.query("DELETE FROM department WHERE departmentId = ?", [id]);
+    await prisma.department.delete({
+      where: { departmentId: parseInt(id) },
+    });
+
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error("Error deleting department:", err);

@@ -1,6 +1,6 @@
 // src/app/api/videos/upload/route.ts
 import { NextResponse } from "next/server";
-import { pool } from "@/lib/db";
+import { prisma } from "@/lib/prisma";
 import { promises as fs } from "fs";
 import path from "path";
 import { v4 as uuidv4 } from "uuid";
@@ -27,11 +27,11 @@ export async function POST(req: Request) {
 
     const url = `/uploads/videos/${fileName}`;
 
-    // ✅ Fix column names (isLoop, isSelected)
-    await pool.query(
-      "INSERT INTO videos (title, url, isLoop, isSelected) VALUES (?, ?, ?, ?)",
-      [title, url, loop ? 1 : 0, 0]
-    );
+    // ✅ Insert video with Prisma
+    await prisma.$executeRaw`
+      INSERT INTO videos (title, url, isLoop, isSelected) 
+      VALUES (${title}, ${url}, ${loop ? 1 : 0}, 0)
+    `;
 
     return NextResponse.json({ success: true });
   } catch (err) {

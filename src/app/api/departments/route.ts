@@ -1,14 +1,11 @@
 import { NextResponse } from "next/server";
-import { pool } from "@/lib/db";
-import type { RowDataPacket } from "mysql2";
+import { prisma } from "@/lib/prisma";
 
 // GET /api/departments
 export async function GET() {
   try {
-    const [rows] = await pool.query<RowDataPacket[]>(
-      "SELECT * FROM department"
-    );
-    return NextResponse.json({ departments: rows });
+    const departments = await prisma.department.findMany();
+    return NextResponse.json({ departments });
   } catch (err) {
     console.error("Error fetching departments:", err);
     return NextResponse.json({ error: "Database error" }, { status: 500 });
@@ -28,12 +25,11 @@ export async function POST(request: Request) {
     }
 
     // check if name already exists
-    const [existing] = await pool.query<RowDataPacket[]>(
-      "SELECT * FROM department WHERE name = ?",
-      [name]
-    );
+    const existing = await prisma.department.findFirst({
+      where: { name },
+    });
 
-    if (existing.length > 0) {
+    if (existing) {
       return NextResponse.json(
         { error: "Department name has already been taken" },
         { status: 409 }
@@ -41,10 +37,13 @@ export async function POST(request: Request) {
     }
 
     // insert new department
-    await pool.query(
-      "INSERT INTO department (name, status, datecreated) VALUES (?, 'Active', NOW())",
-      [name]
-    );
+    await prisma.department.create({
+      data: {
+        name,
+        status: "Active",
+        datecreated: new Date(),
+      },
+    });
 
     return NextResponse.json({ success: true });
   } catch (err) {

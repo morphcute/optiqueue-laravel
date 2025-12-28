@@ -1,25 +1,23 @@
 import { NextResponse } from "next/server";
-import pool from "@/lib/db";
-import { RowDataPacket } from "mysql2";
+import { prisma } from "@/lib/prisma";
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const year = searchParams.get("year") || new Date().getFullYear();
+    const year = searchParams.get("year") || new Date().getFullYear().toString();
 
-    // Get data from database
-    const [rows] = await pool.query<RowDataPacket[]>(
-      `
+    // Get data from database using Prisma raw query
+    const rows = await prisma.$queryRaw<
+      Array<{ month_num: number; count: bigint }>
+    >`
       SELECT 
         MONTH(CreatedDateTime) as month_num,
         COUNT(*) as count
       FROM queues
-      WHERE YEAR(CreatedDateTime) = ?
+      WHERE YEAR(CreatedDateTime) = ${parseInt(year)}
       GROUP BY MONTH(CreatedDateTime)
       ORDER BY MONTH(CreatedDateTime) ASC
-    `,
-      [year]
-    );
+    `;
 
     // All 12 months
     const months = [
@@ -33,7 +31,7 @@ export async function GET(request: Request) {
       return {
         month,
         month_num: index + 1,
-        count: found ? found.count : 0,
+        count: found ? Number(found.count) : 0,
       };
     });
 

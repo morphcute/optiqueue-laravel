@@ -1,18 +1,29 @@
 import { NextResponse } from "next/server";
-import { pool } from "@/lib/db";
-import type { RowDataPacket } from "mysql2";
+import { prisma } from "@/lib/prisma";
 
 // ✅ GET /api/services
 export async function GET() {
   try {
-    const [rows] = await pool.query<RowDataPacket[]>(
-      `SELECT s.serviceId, s.departmentId, d.name as departmentName, 
-              s.name as serviceName, s.instructions, s.prefix, 
-              s.defaultNumber, s.status, s.datecreated
-       FROM services s
-       JOIN department d ON s.departmentId = d.departmentId
-       ORDER BY s.serviceId ASC`
-    );
+    const rows = await prisma.$queryRaw<
+      Array<{
+        serviceId: number;
+        departmentId: number;
+        departmentName: string;
+        serviceName: string;
+        instructions: string | null;
+        prefix: string | null;
+        defaultNumber: number;
+        status: string;
+        datecreated: Date;
+      }>
+    >`
+      SELECT s.serviceId, s.departmentId, d.name as departmentName, 
+             s.name as serviceName, s.instructions, s.prefix, 
+             s.defaultNumber, s.status, s.datecreated
+      FROM services s
+      JOIN department d ON s.departmentId = d.departmentId
+      ORDER BY s.serviceId ASC
+    `;
 
     return NextResponse.json({ services: rows });
   } catch (err) {
@@ -34,10 +45,13 @@ export async function POST(request: Request) {
     }
 
     // check duplicate under same department
-    const [existing] = await pool.query<RowDataPacket[]>(
-      "SELECT * FROM services WHERE departmentId = ? AND name = ?",
-      [departmentId, serviceName]
-    );
+    const existing = await prisma.$queryRaw<
+      Array<{ serviceId: number }>
+    >`
+      SELECT serviceId FROM services 
+      WHERE departmentId = ${departmentId} 
+        AND name = ${serviceName}
+    `;
 
     if (existing.length > 0) {
       return NextResponse.json(
@@ -47,19 +61,20 @@ export async function POST(request: Request) {
     }
 
     // ✅ Generate defaultNumber (COUNT + 1 + "000")
-    const [countRows] = await pool.query<RowDataPacket[]>(
-      "SELECT COUNT(serviceId) as total FROM services"
-    );
-    const total = countRows[0]?.total || 0;
+    const countRows = await prisma.$queryRaw<
+      Array<{ total: bigint }>
+    >`
+      SELECT COUNT(serviceId) as total FROM services
+    `;
+    const total = Number(countRows[0]?.total || 0);
     const defaultNumber = (total + 1) + "000";
 
     // ✅ Insert new service
-    await pool.query(
-      `INSERT INTO services 
+    await prisma.$executeRaw`
+      INSERT INTO services 
         (departmentId, name, instructions, prefix, defaultNumber, status, datecreated) 
-       VALUES (?, ?, ?, ?, ?, 'Active', NOW())`,
-      [departmentId, serviceName, instructions || null, prefix || null, defaultNumber]
-    );
+      VALUES (${departmentId}, ${serviceName}, ${instructions || null}, ${prefix || null}, ${defaultNumber}, 'Active', NOW())
+    `;
 
     return NextResponse.json({ success: true });
   } catch (err) {

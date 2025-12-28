@@ -1,16 +1,23 @@
 // src/app/api/videos/route.ts
 import { NextResponse } from "next/server";
-import { pool } from "@/lib/db";
-import type { RowDataPacket } from "mysql2";
+import { prisma } from "@/lib/prisma";
 
 // ✅ GET /api/videos
 export async function GET() {
   try {
-    const [rows] = await pool.query<RowDataPacket[]>(`
+    const rows = await prisma.$queryRaw<
+      Array<{
+        id: number;
+        title: string;
+        url: string;
+        isLoop: number;
+        isSelected: number;
+      }>
+    >`
       SELECT id, title, url, isLoop, isSelected 
       FROM videos 
       ORDER BY id DESC
-    `);
+    `;
 
     return NextResponse.json({ videos: rows });
   } catch (err) {
@@ -26,11 +33,11 @@ export async function PUT(req: Request) {
 
     // Reset mode handler
     if (reset === "select") {
-      await pool.query(`UPDATE videos SET isSelected = 0`);
+      await prisma.$executeRaw`UPDATE videos SET isSelected = 0`;
       return NextResponse.json({ success: true });
     }
     if (reset === "loop") {
-      await pool.query(`UPDATE videos SET isLoop = 0`);
+      await prisma.$executeRaw`UPDATE videos SET isLoop = 0`;
       return NextResponse.json({ success: true });
     }
 
@@ -40,13 +47,14 @@ export async function PUT(req: Request) {
 
     if (selected) {
       // If selecting a video, unselect others
-      await pool.query(`UPDATE videos SET isSelected = 0`);
+      await prisma.$executeRaw`UPDATE videos SET isSelected = 0`;
     }
 
-    await pool.query(
-      `UPDATE videos SET isLoop = ?, isSelected = ? WHERE id = ?`,
-      [loop ? 1 : 0, selected ? 1 : 0, id]
-    );
+    await prisma.$executeRaw`
+      UPDATE videos 
+      SET isLoop = ${loop ? 1 : 0}, isSelected = ${selected ? 1 : 0} 
+      WHERE id = ${id}
+    `;
 
     return NextResponse.json({ success: true });
   } catch (err) {
@@ -63,7 +71,7 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "Video ID required" }, { status: 400 });
     }
 
-    await pool.query(`DELETE FROM videos WHERE id = ?`, [id]);
+    await prisma.$executeRaw`DELETE FROM videos WHERE id = ${id}`;
 
     return NextResponse.json({ success: true });
   } catch (err) {

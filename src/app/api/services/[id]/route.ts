@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { pool } from "@/lib/db";
-import type { RowDataPacket } from "mysql2";
+import { prisma } from "@/lib/prisma";
 
 // ✅ GET /api/services/[id]
 export async function GET(
@@ -8,21 +7,32 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
-    const [rows] = await pool.query<RowDataPacket[]>(
-      `SELECT s.serviceId, 
-              s.departmentId, 
-              d.name AS departmentName, 
-              s.name AS serviceName, 
-              s.instructions, 
-              s.prefix, 
-              s.defaultNumber, 
-              s.status, 
-              s.datecreated
-       FROM services s
-       JOIN department d ON s.departmentId = d.departmentId
-       WHERE s.serviceId = ?`,
-      [params.id]
-    );
+    const rows = await prisma.$queryRaw<
+      Array<{
+        serviceId: number;
+        departmentId: number;
+        departmentName: string;
+        serviceName: string;
+        instructions: string | null;
+        prefix: string | null;
+        defaultNumber: number;
+        status: string;
+        datecreated: Date;
+      }>
+    >`
+      SELECT s.serviceId, 
+             s.departmentId, 
+             d.name AS departmentName, 
+             s.name AS serviceName, 
+             s.instructions, 
+             s.prefix, 
+             s.defaultNumber, 
+             s.status, 
+             s.datecreated
+      FROM services s
+      JOIN department d ON s.departmentId = d.departmentId
+      WHERE s.serviceId = ${parseInt(params.id)}
+    `;
 
     if (rows.length === 0) {
       return NextResponse.json({ error: "Service not found" }, { status: 404 });
@@ -35,7 +45,7 @@ export async function GET(
   }
 }
 
-// ✅ PUT /api/services/[id] (Update service)
+// ✅ PUT /api/services/[id]
 export async function PUT(
   request: Request,
   { params }: { params: { id: string } }
@@ -51,15 +61,14 @@ export async function PUT(
       );
     }
 
-    await pool.query(
-      `UPDATE services 
-       SET departmentId = ?, 
-           name = ?, 
-           instructions = ?, 
-           prefix = ? 
-       WHERE serviceId = ?`,
-      [departmentId, serviceName, instructions || null, prefix || null, params.id]
-    );
+    await prisma.$executeRaw`
+      UPDATE services 
+      SET departmentId = ${departmentId}, 
+          name = ${serviceName}, 
+          instructions = ${instructions || null}, 
+          prefix = ${prefix || null}
+      WHERE serviceId = ${parseInt(params.id)}
+    `;
 
     return NextResponse.json({ success: true });
   } catch (err) {
@@ -68,13 +77,16 @@ export async function PUT(
   }
 }
 
-// ✅ DELETE /api/services/[id] (Delete service)
+// ✅ DELETE /api/services/[id]
 export async function DELETE(
   request: Request,
   { params }: { params: { id: string } }
 ) {
   try {
-    await pool.query("DELETE FROM services WHERE serviceId = ?", [params.id]);
+    await prisma.$executeRaw`
+      DELETE FROM services WHERE serviceId = ${parseInt(params.id)}
+    `;
+    
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error("Error deleting service:", err);
