@@ -9,7 +9,6 @@ export default function UserTable({ users }: { users: any[] }) {
   return (
     <TableWrapper
       headers={[
-        "User ID",
         "Name",
         "Email",
         "Role",
@@ -17,12 +16,12 @@ export default function UserTable({ users }: { users: any[] }) {
         "Status",
         "Actions",
       ]}
-      colSpan={7}
+      colSpan={6}
       emptyMessage="No users found"
     >
       {users.map((user) => (
         <tr key={user.UserID} className="border-b border-gray-700">
-          <td className="px-6 py-4">{user.UserID}</td>
+          {/* Removed UserID column */}
           <td className="px-6 py-4">{user.Name}</td>
           <td className="px-6 py-4">{user.Email}</td>
           <td className="px-6 py-4">{user.Role}</td>

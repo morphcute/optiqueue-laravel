@@ -8,7 +8,6 @@ module.exports = {
   ],
   theme: {
     extend: {
-      /* Map your CSS variables so utilities like bg-background work */
       colors: {
         background: "oklch(var(--background) / <alpha-value>)",
         foreground: "oklch(var(--foreground) / <alpha-value>)",
@@ -40,7 +39,6 @@ module.exports = {
         input: "oklch(var(--input) / <alpha-value>)",
         ring: "oklch(var(--ring) / <alpha-value>)",
 
-        /* sidebar tokens */
         sidebar: "oklch(var(--sidebar) / <alpha-value>)",
         "sidebar-foreground":
           "oklch(var(--sidebar-foreground) / <alpha-value>)",

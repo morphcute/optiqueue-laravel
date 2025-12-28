@@ -7,17 +7,14 @@ import type { RowDataPacket } from "mysql2";
 export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await context.params;
-
     const [rows] = await pool.query<RowDataPacket[]>(
       `SELECT UserID, Name, Username, Email, Role, AssignedCounterID, status
        FROM users WHERE UserID = ?`,
       [id]
     );
-
     if (!rows || rows.length === 0) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
-
     return NextResponse.json({ user: rows[0] });
   } catch (err) {
     console.error("Error fetching user:", err);
@@ -25,7 +22,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
   }
 }
 
-// ✅ UPDATE user → Require oldPassword for ALL updates
+// ✅ UPDATE user
 export async function PUT(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await context.params;
@@ -34,71 +31,108 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
     if (!name || !email || !role) {
       return NextResponse.json({ error: "Name, email, and role are required" }, { status: 400 });
     }
-
-    // 🔒 Require old password for ANY update
-    if (!oldPassword || oldPassword.trim() === "") {
+    if (!oldPassword?.trim()) {
       return NextResponse.json({ error: "Old password is required" }, { status: 400 });
     }
 
-    // 🔍 Get current password hash
+    // Verify password
     const [rows] = await pool.query<RowDataPacket[]>(
-      "SELECT Password FROM users WHERE UserID = ?",
-      [id]
+      "SELECT Password FROM users WHERE UserID = ?", [id]
     );
-    if (!rows || rows.length === 0) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
-    }
+    if (!rows?.length) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
     const storedHash = rows[0].Password;
-
-    // 🔑 Verify old password
     const match = await bcrypt.compare(oldPassword, storedHash);
-    if (!match) {
-      return NextResponse.json({ error: "Old password is incorrect" }, { status: 401 });
-    }
+    if (!match) return NextResponse.json({ error: "Old password is incorrect" }, { status: 401 });
 
-    // 🔍 Prevent duplicate email
+    // Prevent duplicate email
     const [existing] = await pool.query<RowDataPacket[]>(
-      "SELECT UserID FROM users WHERE Email = ? AND UserID != ?",
-      [email, id]
+      "SELECT UserID FROM users WHERE Email = ? AND UserID != ?", [email, id]
     );
     if (existing.length > 0) {
       return NextResponse.json({ error: "Email already exists" }, { status: 409 });
     }
 
-    // 🔍 Prevent assigning to already occupied counter
+    // Prevent assigning same counter
     if (assignedCounterId) {
       const [counterCheck] = await pool.query<RowDataPacket[]>(
         "SELECT UserID FROM users WHERE AssignedCounterID = ? AND UserID != ? AND status = 'Active'",
         [assignedCounterId, id]
       );
       if (counterCheck.length > 0) {
-        return NextResponse.json({ error: "This counter is already assigned to another user" }, { status: 409 });
+        return NextResponse.json({ error: "This counter is already assigned" }, { status: 409 });
       }
     }
 
-    // ✅ Hash new password if provided
-    if (newPassword && newPassword.trim() !== "") {
+    if (newPassword?.trim()) {
       const hashedPassword = await bcrypt.hash(newPassword, 10);
       await pool.query(
-        `UPDATE users 
-         SET Name = ?, Email = ?, Role = ?, AssignedCounterID = ?, Password = ? 
-         WHERE UserID = ?`,
-        [name, email, role, assignedCounterId || null, hashedPassword, id]
+        `UPDATE users SET Name=?, Email=?, Role=?, AssignedCounterID=?, Password=? WHERE UserID=?`,
+        [name, email, role, assignedCounterId || 0, hashedPassword, id]
       );
     } else {
-      // ✅ Update everything except password
       await pool.query(
-        `UPDATE users 
-         SET Name = ?, Email = ?, Role = ?, AssignedCounterID = ? 
-         WHERE UserID = ?`,
-        [name, email, role, assignedCounterId || null, id]
+        `UPDATE users SET Name=?, Email=?, Role=?, AssignedCounterID=? WHERE UserID=?`,
+        [name, email, role, assignedCounterId || 0, id]
       );
     }
 
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error("Error updating user:", err);
+    return NextResponse.json({ error: "Database error" }, { status: 500 });
+  }
+}
+
+// ✅ DELETE user (requires Administrator password)
+export async function DELETE(req: Request, context: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await context.params;
+    const { adminPassword } = await req.json();
+
+    if (!adminPassword?.trim()) {
+      return NextResponse.json({ error: "Administrator password required" }, { status: 400 });
+    }
+
+    // Check if an Administrator exists
+    const [admins] = await pool.query<RowDataPacket[]>(
+      "SELECT Password FROM users WHERE Role = 'Administrator'"
+    );
+    if (!admins || admins.length === 0) {
+      return NextResponse.json({ error: "No Administrator account found" }, { status: 500 });
+    }
+
+    // Validate against ANY admin account
+    let validAdmin = false;
+    for (const admin of admins) {
+      if (await bcrypt.compare(adminPassword, admin.Password)) {
+        validAdmin = true;
+        break;
+      }
+    }
+    if (!validAdmin) {
+      return NextResponse.json({ error: "Invalid Administrator password" }, { status: 403 });
+    }
+
+    // Check target user
+    const [rows] = await pool.query<RowDataPacket[]>(
+      "SELECT * FROM users WHERE UserID = ?", [id]
+    );
+    if (!rows?.length) return NextResponse.json({ error: "User not found" }, { status: 404 });
+
+    if (rows[0].Role === "Administrator") {
+      return NextResponse.json({ error: "Cannot delete Administrator account" }, { status: 403 });
+    }
+
+    // Free counter (set to 0 instead of NULL)
+    await pool.query("UPDATE users SET AssignedCounterID = 0 WHERE UserID = ?", [id]);
+
+    // Delete user
+    await pool.query("DELETE FROM users WHERE UserID = ?", [id]);
+
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.error("Error deleting user:", err);
     return NextResponse.json({ error: "Database error" }, { status: 500 });
   }
 }

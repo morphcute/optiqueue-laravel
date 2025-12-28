@@ -9,7 +9,6 @@ export default function ServiceTable({ services }: { services: any[] }) {
   return (
     <TableWrapper
       headers={[
-        "ID",
         "Department",
         "Service Name",
         "Instructions",
@@ -17,14 +16,14 @@ export default function ServiceTable({ services }: { services: any[] }) {
         "Default Number",
         "Status",
         "Date Created",
-        "Actions", // 👈 Add actions column
+        "Actions", // 👈 Actions column stays
       ]}
-      colSpan={9}
+      colSpan={8} // reduced since ID is removed
       emptyMessage="No services found"
     >
       {services.map((service) => (
         <tr key={service.serviceId} className="border-b border-gray-700">
-          <td className="px-6 py-4">{service.serviceId}</td>
+          {/* Removed ID column */}
           <td className="px-6 py-4">{service.departmentName}</td>
           <td className="px-6 py-4">{service.serviceName}</td>
           <td className="px-6 py-4">

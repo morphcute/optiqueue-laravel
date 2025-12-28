@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import TableWrapper from "@/components/ui/table-wrapper";
+import toast, { Toaster } from "react-hot-toast";
+import { Plus, X } from "lucide-react";
 
 export default function AddServicePage() {
   const [departments, setDepartments] = useState<any[]>([]);
@@ -13,29 +14,32 @@ export default function AddServicePage() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
-  // ✅ Fetch active departments
+  // Fetch active departments
   useEffect(() => {
     const fetchDepartments = async () => {
       try {
         const res = await fetch("/api/departments", { cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
-          // only Active
-          setDepartments(data.departments.filter((d: any) => d.status === "Active"));
+          setDepartments(
+            data.departments.filter((d: any) => d.status === "Active")
+          );
         }
       } catch (err) {
         console.error("Error fetching departments", err);
+        toast.error("Failed to load departments");
       }
     };
     fetchDepartments();
   }, []);
 
-  // ✅ Handle form submit
+  // Handle form submit
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!departmentId || !serviceName || !prefix) {
-      return alert("Please fill in all required fields");
+      toast.error("Please fill in all required fields");
+      return;
     }
 
     setLoading(true);
@@ -52,109 +56,140 @@ export default function AddServicePage() {
       });
 
       if (res.ok) {
-        alert("Service Added");
-        router.push("/services/service");
+        toast.success("✅ Service added successfully");
+        setTimeout(() => router.push("/services/service"), 1500);
       } else {
         const err = await res.json();
-        alert(err.error || "Failed to add service");
+        toast.error(err.error || "Failed to add service");
       }
     } catch (err) {
-      alert("Error adding service");
+      toast.error("Error adding service");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Add Service</h1>
+    <div className="max-w-3xl mx-auto">
+      <Toaster position="top-center" />
 
+      {/* Header */}
+      <div className="mb-6">
+        <h1 className="text-3xl font-bold text-foreground">Add Service</h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Create a new service for queue management
+        </p>
+      </div>
+
+      {/* Form Card */}
       <form onSubmit={handleSubmit}>
-        <TableWrapper headers={["Field", "Value"]} colSpan={2} emptyMessage="">
-          {/* Department Dropdown */}
-          <tr>
-            <td className="px-6 py-4">Department</td>
-            <td className="px-6 py-4">
-              <select
-                value={departmentId}
-                onChange={(e) => setDepartmentId(e.target.value)}
-                className="px-3 py-2 w-full rounded bg-gray-800 text-white border border-gray-600"
-                required
-              >
-                <option value="">Select a department</option>
-                {departments.map((dept) => (
-                  <option key={dept.departmentId} value={dept.departmentId}>
-                    {dept.name}
-                  </option>
-                ))}
-              </select>
-            </td>
-          </tr>
+        <div className="bg-card border border-border rounded-lg shadow-md">
+          {/* Service Information Section */}
+          <div className="p-6 space-y-5">
+            <div>
+              <h2 className="text-lg font-semibold text-foreground mb-4 pb-2 border-b border-border">
+                Service Information
+              </h2>
 
-          {/* Service Name */}
-          <tr>
-            <td className="px-6 py-4">Service Name</td>
-            <td className="px-6 py-4">
-              <input
-                type="text"
-                value={serviceName}
-                onChange={(e) => setServiceName(e.target.value)}
-                className="px-3 py-2 w-full rounded bg-gray-800 text-white border border-gray-600"
-                placeholder="Enter service name"
-                required
-              />
-            </td>
-          </tr>
+              <div className="space-y-4">
+                {/* Department */}
+                <div>
+                  <label className="block text-sm font-medium text-foreground mb-2">
+                    Department <span className="text-destructive">*</span>
+                  </label>
+                  <select
+                    value={departmentId}
+                    onChange={(e) => setDepartmentId(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-shadow"
+                    required
+                  >
+                    <option value="">-- Select Department --</option>
+                    {departments.map((dept) => (
+                      <option key={dept.departmentId} value={dept.departmentId}>
+                        {dept.name}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    The department this service belongs to
+                  </p>
+                </div>
 
-          {/* Instructions */}
-          <tr>
-            <td className="px-6 py-4">Instructions</td>
-            <td className="px-6 py-4">
-              <textarea
-                value={instructions}
-                onChange={(e) => setInstructions(e.target.value)}
-                className="px-3 py-2 w-full rounded bg-gray-800 text-white border border-gray-600"
-                placeholder="Enter instructions (optional)"
-              />
-            </td>
-          </tr>
+                {/* Service Name */}
+                <div>
+                  <label className="block text-sm font-medium text-foreground mb-2">
+                    Service Name <span className="text-destructive">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={serviceName}
+                    onChange={(e) => setServiceName(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-shadow"
+                    placeholder="Enter service name"
+                    required
+                  />
+                </div>
 
-          {/* Prefix */}
-          <tr>
-            <td className="px-6 py-4">Prefix</td>
-            <td className="px-6 py-4">
-              <input
-                type="text"
-                value={prefix}
-                onChange={(e) => setPrefix(e.target.value)}
-                className="px-3 py-2 w-full rounded bg-gray-800 text-white border border-gray-600"
-                placeholder="Enter prefix (e.g., A, B)"
-                required
-              />
-            </td>
-          </tr>
+                {/* Prefix */}
+                <div>
+                  <label className="block text-sm font-medium text-foreground mb-2">
+                    Queue Prefix <span className="text-destructive">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={prefix}
+                    onChange={(e) => setPrefix(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-shadow"
+                    placeholder="e.g., A, B, SVC"
+                    maxLength={5}
+                    required
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Prefix for queue numbers (e.g., A-001, B-002)
+                  </p>
+                </div>
 
-          {/* Buttons */}
-          <tr>
-            <td className="px-6 py-4 font-semibold">Actions</td>
-            <td className="px-6 py-4 flex gap-3">
-              <button
-                type="submit"
-                disabled={loading}
-                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-              >
-                {loading ? "Adding..." : "Add"}
-              </button>
-              <button
-                type="button"
-                onClick={() => router.push("/services/service")}
-                className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700"
-              >
-                Cancel
-              </button>
-            </td>
-          </tr>
-        </TableWrapper>
+                {/* Instructions */}
+                <div>
+                  <label className="block text-sm font-medium text-foreground mb-2">
+                    Instructions
+                  </label>
+                  <textarea
+                    value={instructions}
+                    onChange={(e) => setInstructions(e.target.value)}
+                    rows={4}
+                    className="w-full px-4 py-2.5 rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-shadow resize-none"
+                    placeholder="Enter special instructions or notes for this service..."
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Optional instructions displayed to staff
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="px-6 py-4 bg-muted/30 border-t border-border rounded-b-lg flex items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => router.push("/services/service")}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-muted text-foreground rounded-lg hover:bg-muted/80 transition-colors font-medium border border-border"
+              disabled={loading}
+            >
+              <X className="w-4 h-4" />
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Plus className="w-4 h-4" />
+              {loading ? "Adding..." : "Add Service"}
+            </button>
+          </div>
+        </div>
       </form>
     </div>
   );

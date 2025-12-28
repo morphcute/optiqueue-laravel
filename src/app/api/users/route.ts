@@ -26,7 +26,18 @@ export async function POST(req: Request) {
     const { name, email, password, role, assignedCounterId } = await req.json();
 
     if (!name || !email || !password || !role) {
-      return NextResponse.json({ error: "All fields are required" }, { status: 400 });
+      return NextResponse.json(
+        { error: "All fields are required" },
+        { status: 400 }
+      );
+    }
+
+    // ✅ If Staff → must assign counter
+    if (role === "Staff" && !assignedCounterId) {
+      return NextResponse.json(
+        { error: "Staff users must be assigned to a counter" },
+        { status: 400 }
+      );
     }
 
     // check duplicate name/email
@@ -41,7 +52,7 @@ export async function POST(req: Request) {
       );
     }
 
-    // check if counter already taken
+    // check if counter already taken (only if provided)
     if (assignedCounterId) {
       const [taken] = await pool.query<RowDataPacket[]>(
         "SELECT * FROM users WHERE AssignedCounterID = ? AND status = 'Active'",
@@ -61,10 +72,15 @@ export async function POST(req: Request) {
     // ✅ Generate Username automatically from email (before @)
     const username = email.split("@")[0];
 
+    // ✅ If Admin has no counter → set AssignedCounterID = 0
+    const counterValue = role === "Administrator" && !assignedCounterId
+      ? 0
+      : assignedCounterId;
+
     await pool.query(
       `INSERT INTO users (Name, Username, Password, Email, Role, AssignedCounterID, status)
        VALUES (?, ?, ?, ?, ?, ?, 'Active')`,
-      [name, username, hashedPassword, email, role, assignedCounterId || null]
+      [name, username, hashedPassword, email, role, counterValue]
     );
 
     return NextResponse.json({ success: true });

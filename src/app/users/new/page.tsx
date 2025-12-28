@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import toast, { Toaster } from "react-hot-toast";
+import { Eye, EyeOff, UserPlus, X } from "lucide-react";
 
 export default function AddUserPage() {
   const router = useRouter();
@@ -13,19 +15,22 @@ export default function AddUserPage() {
   const [counters, setCounters] = useState<any[]>([]);
   const [assignedCounterId, setAssignedCounterId] = useState("");
 
+  // Password visibility toggle
+  const [showPassword, setShowPassword] = useState(false);
+
   useEffect(() => {
     const fetchCounters = async () => {
       try {
         const res = await fetch("/api/counters");
         const data = await res.json();
 
-        // ✅ Only show counters that are NOT assigned
         const available = (data.counters || []).filter(
           (c: any) => !c.assignedUserId
         );
         setCounters(available);
       } catch (err) {
         console.error("Error fetching counters:", err);
+        toast.error("Failed to load counters");
       }
     };
     fetchCounters();
@@ -33,7 +38,7 @@ export default function AddUserPage() {
 
   const handleAdd = async () => {
     if (!name || !email || !password) {
-      alert("Name, email, and password are required");
+      toast.error("Name, email, and password are required");
       return;
     }
 
@@ -51,99 +56,158 @@ export default function AddUserPage() {
       });
 
       if (res.ok) {
-        alert("User added successfully");
-        router.push("/users/user");
+        toast.success("✅ User added successfully");
+        setTimeout(() => router.push("/users/user"), 1500);
       } else {
         const err = await res.json();
-        alert(err.error || "Failed to add user");
+        toast.error(err.error || "Failed to add user");
       }
     } catch (err) {
       console.error(err);
-      alert("Error adding user");
+      toast.error("Error adding user");
     }
   };
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Add User</h1>
+    <div className="max-w-3xl mx-auto">
+      <Toaster position="top-center" />
 
-      {/* Name */}
-      <div>
-        <label className="block font-semibold mb-1">Name</label>
-        <input
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="w-full px-3 py-2 rounded bg-gray-800 text-white border border-gray-600 truncate"
-        />
+      {/* Header */}
+      <div className="mb-6">
+        <h1 className="text-3xl font-bold text-foreground">Add User</h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Create a new user account with permissions
+        </p>
       </div>
 
-      {/* Email */}
-      <div>
-        <label className="block font-semibold mb-1">Email</label>
-        <input
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="w-full px-3 py-2 rounded bg-gray-800 text-white border border-gray-600 truncate"
-        />
-      </div>
+      {/* Form Card */}
+      <div className="bg-card border border-border rounded-lg shadow-md">
+        {/* User Information Section */}
+        <div className="p-6 space-y-5">
+          <div>
+            <h2 className="text-lg font-semibold text-foreground mb-4 pb-2 border-b border-border">
+              User Information
+            </h2>
 
-      {/* Password */}
-      <div>
-        <label className="block font-semibold mb-1">Password</label>
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="w-full px-3 py-2 rounded bg-gray-800 text-white border border-gray-600 truncate"
-        />
-      </div>
+            <div className="space-y-4">
+              {/* Name */}
+              <div>
+                <label className="block text-sm font-medium text-foreground mb-2">
+                  Name <span className="text-destructive">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-shadow"
+                  placeholder="Enter user name"
+                />
+              </div>
 
-      {/* Role */}
-      <div>
-        <label className="block font-semibold mb-1">Role</label>
-        <select
-          value={role}
-          onChange={(e) => setRole(e.target.value)}
-          className="w-full px-3 py-2 rounded bg-gray-800 text-white border border-gray-600"
-        >
-          <option value="Staff">Staff</option>
-          <option value="Administrator">Administrator</option>
-        </select>
-      </div>
+              {/* Email */}
+              <div>
+                <label className="block text-sm font-medium text-foreground mb-2">
+                  Email <span className="text-destructive">*</span>
+                </label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-shadow"
+                  placeholder="user@example.com"
+                />
+              </div>
 
-      {/* Assigned Counter */}
-      <div>
-        <label className="block font-semibold mb-1">Assigned Counter</label>
-        <select
-          value={assignedCounterId}
-          onChange={(e) => setAssignedCounterId(e.target.value)}
-          className="w-full px-3 py-2 rounded bg-gray-800 text-white border border-gray-600"
-        >
-          <option value="">-- Select Counter --</option>
-          {counters.map((c) => (
-            <option key={c.CountersID} value={c.CountersID}>
-              {c.counterName}
-            </option>
-          ))}
-        </select>
-      </div>
+              {/* Password */}
+              <div>
+                <label className="block text-sm font-medium text-foreground mb-2">
+                  Password <span className="text-destructive">*</span>
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full px-4 py-2.5 pr-10 rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-shadow"
+                    placeholder="Create a secure password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="w-5 h-5" />
+                    ) : (
+                      <Eye className="w-5 h-5" />
+                    )}
+                  </button>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Minimum 8 characters recommended
+                </p>
+              </div>
 
-      {/* Actions */}
-      <div className="flex gap-3">
-        <button
-          onClick={handleAdd}
-          className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-        >
-          Add
-        </button>
-        <button
-          onClick={() => router.push("/users/user")}
-          className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700"
-        >
-          Cancel
-        </button>
+              {/* Role */}
+              <div>
+                <label className="block text-sm font-medium text-foreground mb-2">
+                  Role <span className="text-destructive">*</span>
+                </label>
+                <select
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-shadow"
+                >
+                  <option value="Staff">Staff</option>
+                  <option value="Administrator">Administrator</option>
+                </select>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Administrators have full system access
+                </p>
+              </div>
+
+              {/* Assigned Counter */}
+              <div>
+                <label className="block text-sm font-medium text-foreground mb-2">
+                  Assigned Counter
+                </label>
+                <select
+                  value={assignedCounterId}
+                  onChange={(e) => setAssignedCounterId(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-shadow"
+                >
+                  <option value="">-- No Counter Assigned --</option>
+                  {counters.map((c) => (
+                    <option key={c.CountersID} value={c.CountersID}>
+                      {c.counterName}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Optional: Assign a counter to this user
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="px-6 py-4 bg-muted/30 border-t border-border rounded-b-lg flex items-center justify-end gap-3">
+          <button
+            onClick={() => router.push("/users/user")}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-muted text-foreground rounded-lg hover:bg-muted/80 transition-colors font-medium border border-border"
+          >
+            <X className="w-4 h-4" />
+            Cancel
+          </button>
+          <button
+            onClick={handleAdd}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium shadow-sm"
+          >
+            <UserPlus className="w-4 h-4" />
+            Add User
+          </button>
+        </div>
       </div>
     </div>
   );

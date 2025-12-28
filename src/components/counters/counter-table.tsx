@@ -9,13 +9,13 @@ export default function CounterTable({ counters }: { counters: any[] }) {
   return (
     <TableWrapper
       headers={[
-        "ID",
+       // "ID",//
         "Counter Name",
-        "Assigned Service",
         "Assigned Service 1",
         "Assigned Service 2",
         "Assigned Service 3",
         "Assigned Service 4",
+        "Assigned User",
         "Status",
         "Actions",
       ]}
@@ -24,13 +24,18 @@ export default function CounterTable({ counters }: { counters: any[] }) {
     >
       {counters?.map((counter: any) => (
         <tr key={counter.CountersID} className="border-b border-gray-700">
-          <td className="px-6 py-4">{counter.CountersID}</td>
+          {/* <td className="px-6 py-4">{counter.CountersID}</td> */}
           <td className="px-6 py-4">{counter.counterName}</td>
-          <td className="px-6 py-4">{counter.AssignedService || "N/A"}</td>
-          <td className="px-6 py-4">{counter.AssignedService1 || "N/A"}</td>
-          <td className="px-6 py-4">{counter.AssignedService2 || "N/A"}</td>
-          <td className="px-6 py-4">{counter.AssignedService3 || "N/A"}</td>
-          <td className="px-6 py-4">{counter.AssignedService4 || "N/A"}</td>
+
+          {/* ✅ Show service names from JOIN */}
+          <td className="px-6 py-4">{counter.serviceName || "N/A"}</td>
+          <td className="px-6 py-4">{counter.serviceName1 || "N/A"}</td>
+          <td className="px-6 py-4">{counter.serviceName2 || "N/A"}</td>
+          <td className="px-6 py-4">{counter.serviceName3 || "N/A"}</td>
+
+          {/* ✅ Assigned User */}
+          <td className="px-6 py-4">{counter.assignedUserName || "N/A"}</td>
+
           <td className="px-6 py-4">
             <span
               className={`px-3 py-1 rounded text-sm ${
@@ -42,6 +47,7 @@ export default function CounterTable({ counters }: { counters: any[] }) {
               {counter.status}
             </span>
           </td>
+
           <td className="px-6 py-4">
             <button
               onClick={() => router.push(`/counter/edit/${counter.CountersID}`)}

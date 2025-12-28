@@ -17,21 +17,20 @@ export default function DepartmentTable({
 }) {
   return (
     <TableWrapper
-      headers={["ID", "Name", "Date Created", "Status", "Actions"]}
-      colSpan={5}
+      headers={["Name", "Date Created", "Status", "Actions"]}
+      colSpan={4}
       emptyMessage="No departments found"
     >
       {departments.map((d) => (
         <tr
           key={d.departmentId}
-          className="hover:bg-gray-700 transition-colors"
+          className="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
         >
-          <td className="px-6 py-4 font-semibold">{d.departmentId}</td>
-          <td className="px-6 py-4">{d.name}</td>
-          <td className="px-6 py-4">
+          <td className="px-6 py-5">{d.name}</td>
+          <td className="px-6 py-5">
             {new Date(d.datecreated).toLocaleString()}
           </td>
-          <td className="px-6 py-4">
+          <td className="px-6 py-5">
             <span
               className={`px-3 py-1 rounded-full text-xs font-medium ${
                 d.status === "Active"
@@ -42,7 +41,7 @@ export default function DepartmentTable({
               {d.status}
             </span>
           </td>
-          <td className="px-6 py-4">
+          <td className="px-6 py-5">
             <a
               href={`/department/departments/${d.departmentId}`}
               className="px-3 py-1 bg-yellow-500 text-white rounded hover:bg-yellow-600"

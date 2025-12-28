@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import TableWrapper from "@/components/ui/table-wrapper";
+import toast, { Toaster } from "react-hot-toast";
+import { Plus, X } from "lucide-react";
 
 export default function AddDepartmentPage() {
   const [name, setName] = useState("");
@@ -11,7 +12,11 @@ export default function AddDepartmentPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name) return alert("Please enter a department name");
+    
+    if (!name.trim()) {
+      toast.error("Please enter a department name");
+      return;
+    }
 
     setLoading(true);
     try {
@@ -22,56 +27,85 @@ export default function AddDepartmentPage() {
       });
 
       if (res.ok) {
-        alert("Department Added");
-        router.push("/department/departments");
+        toast.success("✅ Department added successfully");
+        setTimeout(() => router.push("/department/departments"), 1500);
       } else {
         const err = await res.json();
-        alert(err.error || "Failed to add department");
+        toast.error(err.error || "Failed to add department");
       }
     } catch (err) {
-      alert("Error adding department");
+      toast.error("Error adding department");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Add Department</h1>
+    <div className="max-w-3xl mx-auto">
+      <Toaster position="top-center" />
 
-      {/* Reuse TableWrapper for consistent design */}
-      <TableWrapper
-        headers={["Name", "Actions"]}
-        colSpan={2}
-        emptyMessage=""
-      >
-        <tr>
-          <td className="px-6 py-4">
-            <input
-              type="text"
-              placeholder="Enter department name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="px-3 py-2 w-full rounded bg-gray-800 text-white border border-gray-600"
-            />
-          </td>
-          <td className="px-6 py-4 flex gap-3">
+      {/* Header */}
+      <div className="mb-6">
+        <h1 className="text-3xl font-bold text-foreground">Add Department</h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Create a new department for your organization
+        </p>
+      </div>
+
+      {/* Form Card */}
+      <form onSubmit={handleSubmit}>
+        <div className="bg-card border border-border rounded-lg shadow-md">
+          {/* Department Information Section */}
+          <div className="p-6 space-y-5">
+            <div>
+              <h2 className="text-lg font-semibold text-foreground mb-4 pb-2 border-b border-border">
+                Department Information
+              </h2>
+
+              <div className="space-y-4">
+                {/* Department Name */}
+                <div>
+                  <label className="block text-sm font-medium text-foreground mb-2">
+                    Department Name <span className="text-destructive">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-shadow"
+                    placeholder="Enter department name"
+                    required
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    A unique name for this department
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="px-6 py-4 bg-muted/30 border-t border-border rounded-b-lg flex items-center justify-end gap-3">
             <button
-              onClick={handleSubmit}
-              disabled={loading}
-              className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-            >
-              {loading ? "Adding..." : "Add"}
-            </button>
-            <button
+              type="button"
               onClick={() => router.push("/department/departments")}
-              className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-muted text-foreground rounded-lg hover:bg-muted/80 transition-colors font-medium border border-border"
+              disabled={loading}
             >
+              <X className="w-4 h-4" />
               Cancel
             </button>
-          </td>
-        </tr>
-      </TableWrapper>
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Plus className="w-4 h-4" />
+              {loading ? "Adding..." : "Add Department"}
+            </button>
+          </div>
+        </div>
+      </form>
     </div>
   );
 }

@@ -8,7 +8,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  if (!mounted) return null; // avoid hydration mismatch
+  if (!mounted) return null;
 
   const isDark = resolvedTheme === "dark";
   return (

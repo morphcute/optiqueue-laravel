@@ -1,0 +1,18 @@
+version: '3.8'
+
+services:
+  optiqueue-db:
+    image: mysql:8.0
+    container_name: optiqueue-db
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: optiqueue_db
+    ports:
+      - "3306:3306"
+    volumes:
+      - optiqueue-db:/var/lib/mysql
+    restart: unless-stopped
+    command: --default-authentication-plugin=mysql_native_password
+
+volumes:
+  optiqueue-db:
