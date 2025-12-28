@@ -19,3 +19,6 @@ export async function query(sql: string, values: any[] = []) {
   const [rows] = await pool.query(sql, values);
   return rows as any[];
 }
+
+// Add this line
+export default pool;

@@ -1,0 +1,207 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// EXISTING TABLES
+// ============================================
+
+model User {
+  UserID            Int      @id @default(autoincrement())
+  Name              String   @db.VarChar(50)
+  Username          String   @db.VarChar(20)
+  Password          String   @db.LongText
+  Email             String   @db.VarChar(50)
+  Role              String   @db.VarChar(20)
+  AssignedCounterID Int
+  status            String   @default("Active") @db.VarChar(11)
+  LoggedIn          String   @default("No") @db.VarChar(10)
+  reset_token       String?  @db.VarChar(255)
+  
+  // New fields
+  student_id        String?  @unique @db.VarChar(50)
+  total_queues_created Int   @default(0)
+  total_no_shows       Int   @default(0)
+  total_canceled       Int   @default(0)
+  is_suspended         Boolean @default(false)
+  suspended_until      DateTime?
+  suspension_reason    String? @db.Text
+  queue_credits        Int   @default(10)
+  
+  // Relations
+  calls     Call[]
+  abuseLogs AbuseLog[]
+  sessions  Session[]
+  
+  @@map("users")
+}
+
+model Department {
+  departmentId Int      @id @default(autoincrement())
+  name         String   @db.VarChar(50)
+  datecreated  DateTime @default(now())
+  status       String   @db.VarChar(11)
+  
+  services Service[]
+  
+  @@map("department")
+}
+
+model Service {
+  ServiceID      Int        @id @default(autoincrement())
+  departmentId   Int
+  department     Department @relation(fields: [departmentId], references: [departmentId], onDelete: NoAction, onUpdate: NoAction)
+  Name           String     @db.VarChar(100)
+  DefaultNumber  Int        @default(0)
+  Prefix         String     @db.VarChar(3)
+  status         String     @default("Active") @db.VarChar(11)
+  Instructions   String?    @db.Text
+  datecreated    DateTime   @default(now())
+  
+  queues         Queue[]     @relation("ServiceQueues")
+  transferredQueues Queue[]  @relation("TransferredServiceQueues")
+  counters       Counter[]   @relation("AssignedService")
+  
+  @@index([departmentId])
+  @@map("services")
+}
+
+model Counter {
+  CountersID       Int     @id @default(autoincrement())
+  Name             String  @db.VarChar(50)
+  AssignedService  Int
+  service          Service @relation("AssignedService", fields: [AssignedService], references: [ServiceID], onDelete: NoAction, onUpdate: NoAction)
+  AssignedService1 Int
+  AssignedService2 Int
+  AssignedService3 Int
+  AssignedService4 Int
+  status           String  @default("Active") @db.VarChar(11)
+  
+  calls Call[]
+  
+  @@index([AssignedService])
+  @@map("counters")
+}
+
+model Customer {
+  CustomerID  Int     @id @default(autoincrement())
+  PhoneNumber String  @db.VarChar(15)
+  
+  queues Queue[]
+  
+  @@map("customers")
+}
+
+model Queue {
+  QueueID              Int      @id @default(autoincrement())
+  ServiceID            Int
+  service              Service  @relation("ServiceQueues", fields: [ServiceID], references: [ServiceID], onDelete: NoAction, onUpdate: NoAction)
+  TransferredServiceID Int
+  transferredService   Service  @relation("TransferredServiceQueues", fields: [TransferredServiceID], references: [ServiceID], onDelete: NoAction, onUpdate: NoAction)
+  CustomerID           Int
+  customer             Customer @relation(fields: [CustomerID], references: [CustomerID], onDelete: NoAction, onUpdate: NoAction)
+  TicketNumber         String   @db.VarChar(11)
+  Called               Int      @default(0)
+  PreferredPrefix      String   @db.VarChar(25)
+  TransferredTicket    Int
+  DefaultNumber        Int
+  Missed               Int      @default(0)
+  CreatedDateTime      DateTime @default(now())
+  token                String   @db.VarChar(255)
+  
+  // New fields
+  user_id              Int?
+  created_from         String?  @default("station") @db.VarChar(20)
+  was_no_show          Boolean  @default(false)
+  canceled_by_user     Boolean  @default(false)
+  
+  calls     Call[]
+  abuseLogs AbuseLog[]
+  
+  @@unique([token])
+  @@index([ServiceID])
+  @@index([TransferredServiceID])
+  @@index([CustomerID])
+  @@map("queues")
+}
+
+model Call {
+  CallID         Int      @id @default(autoincrement())
+  QueueID        Int
+  queue          Queue    @relation(fields: [QueueID], references: [QueueID], onDelete: NoAction, onUpdate: NoAction)
+  CountersID     Int
+  counter        Counter  @relation(fields: [CountersID], references: [CountersID], onDelete: NoAction, onUpdate: NoAction)
+  UsersID        Int
+  user           User     @relation(fields: [UsersID], references: [UserID], onDelete: NoAction, onUpdate: NoAction)
+  CalledDateTime DateTime @default(now())
+  
+  @@index([QueueID])
+  @@index([CountersID])
+  @@index([UsersID])
+  @@map("calls")
+}
+
+model QrScan {
+  id         Int       @id @default(autoincrement())
+  token      String    @unique @db.VarChar(255)
+  scanned    Boolean   @default(false) @db.TinyInt
+  scanned_at DateTime?
+  
+  @@map("qr_scans")
+}
+
+model Notice {
+  id   Int      @id @default(autoincrement())
+  note String?  @db.Text
+  date DateTime? @db.Date
+  
+  @@map("notice")
+}
+
+model Video {
+  id         Int     @id @default(autoincrement())
+  title      String  @db.VarChar(255)
+  url        String  @db.VarChar(255)
+  isLoop     Boolean @default(false) @db.TinyInt
+  isSelected Boolean @default(false) @db.TinyInt
+  
+  @@map("videos")
+}
+
+// ============================================
+// NEW TABLES
+// ============================================
+
+model AbuseLog {
+  id            Int      @id @default(autoincrement())
+  user_id       Int
+  user          User     @relation(fields: [user_id], references: [UserID], onDelete: Cascade)
+  queue_id      Int?
+  queue         Queue?   @relation(fields: [queue_id], references: [QueueID], onDelete: SetNull)
+  abuse_type    String   @db.VarChar(50)
+  details       String?  @db.Text
+  auto_detected Boolean  @default(true)
+  created_at    DateTime @default(now())
+  
+  @@index([user_id])
+  @@index([abuse_type])
+  @@map("abuse_logs")
+}
+
+model Session {
+  id            Int      @id @default(autoincrement())
+  user_id       Int
+  user          User     @relation(fields: [user_id], references: [UserID], onDelete: Cascade)
+  session_token String   @unique @db.VarChar(255)
+  expires_at    DateTime
+  created_at    DateTime @default(now())
+  
+  @@index([session_token])
+  @@index([user_id])
+  @@map("sessions")
+}
