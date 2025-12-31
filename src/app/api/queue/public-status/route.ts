@@ -51,118 +51,128 @@ export async function GET() {
 
     // For each service, get the queue statistics
     const departmentsWithQueues = await Promise.all(
-      departments.map(async (dept) => {
-        const servicesWithQueues = await Promise.all(
-          dept.services.map(async (service) => {
-            // Get waiting tickets (not called, not missed, not canceled)
-            const waitingTickets = await prisma.queue.findMany({
-              where: {
-                ServiceID: service.ServiceID,
-                CreatedDateTime: {
-                  gte: startOfDay,
-                  lte: endOfDay,
-                },
-                Called: 0,
-                Missed: 0,
-                canceled_by_user: false,
-              },
-              select: {
-                TicketNumber: true,
-                CreatedDateTime: true,
-              },
-              orderBy: {
-                CreatedDateTime: "asc",
-              },
-              take: 10, // Show only next 10 tickets
-            });
-
-            // Get currently being served ticket with QueueID
-            const nowServing = await prisma.queue.findFirst({
-              where: {
-                ServiceID: service.ServiceID,
-                CreatedDateTime: {
-                  gte: startOfDay,
-                  lte: endOfDay,
-                },
-                Called: 1,
-                Missed: 0,
-              },
-              select: {
-                QueueID: true,
-                TicketNumber: true,
-              },
-              orderBy: {
-                CreatedDateTime: "desc",
-              },
-            });
-
-            // Get the latest Call record for the currently serving ticket
-            let nowServingCallId = null;
-            if (nowServing) {
-              const latestCall = await prisma.call.findFirst({
+      departments.map(
+        async (dept: {
+          departmentId: number;
+          name: string;
+          services: Array<{
+            ServiceID: number;
+            Name: string;
+            Prefix: string;
+          }>;
+        }) => {
+          const servicesWithQueues = await Promise.all(
+            dept.services.map(async (service) => {
+              // Get waiting tickets (not called, not missed, not canceled)
+              const waitingTickets = await prisma.queue.findMany({
                 where: {
-                  QueueID: nowServing.QueueID,
-                },
-                orderBy: {
-                  CallID: "desc", // Get the most recent call
+                  ServiceID: service.ServiceID,
+                  CreatedDateTime: {
+                    gte: startOfDay,
+                    lte: endOfDay,
+                  },
+                  Called: 0,
+                  Missed: 0,
+                  canceled_by_user: false,
                 },
                 select: {
-                  CallID: true,
+                  TicketNumber: true,
+                  CreatedDateTime: true,
+                },
+                orderBy: {
+                  CreatedDateTime: "asc",
+                },
+                take: 10, // Show only next 10 tickets
+              });
+
+              // Get currently being served ticket with QueueID
+              const nowServing = await prisma.queue.findFirst({
+                where: {
+                  ServiceID: service.ServiceID,
+                  CreatedDateTime: {
+                    gte: startOfDay,
+                    lte: endOfDay,
+                  },
+                  Called: 1,
+                  Missed: 0,
+                },
+                select: {
+                  QueueID: true,
+                  TicketNumber: true,
+                },
+                orderBy: {
+                  CreatedDateTime: "desc",
                 },
               });
-              nowServingCallId = latestCall?.CallID || null;
-            }
 
-            // Get total waiting count
-            const totalWaiting = await prisma.queue.count({
-              where: {
-                ServiceID: service.ServiceID,
-                CreatedDateTime: {
-                  gte: startOfDay,
-                  lte: endOfDay,
+              // Get the latest Call record for the currently serving ticket
+              let nowServingCallId = null;
+              if (nowServing) {
+                const latestCall = await prisma.call.findFirst({
+                  where: {
+                    QueueID: nowServing.QueueID,
+                  },
+                  orderBy: {
+                    CallID: "desc", // Get the most recent call
+                  },
+                  select: {
+                    CallID: true,
+                  },
+                });
+                nowServingCallId = latestCall?.CallID || null;
+              }
+
+              // Get total waiting count
+              const totalWaiting = await prisma.queue.count({
+                where: {
+                  ServiceID: service.ServiceID,
+                  CreatedDateTime: {
+                    gte: startOfDay,
+                    lte: endOfDay,
+                  },
+                  Called: 0,
+                  Missed: 0,
+                  canceled_by_user: false,
                 },
-                Called: 0,
-                Missed: 0,
-                canceled_by_user: false,
-              },
-            });
+              });
 
-            // Get total served today
-            const totalServed = await prisma.queue.count({
-              where: {
-                ServiceID: service.ServiceID,
-                CreatedDateTime: {
-                  gte: startOfDay,
-                  lte: endOfDay,
+              // Get total served today
+              const totalServed = await prisma.queue.count({
+                where: {
+                  ServiceID: service.ServiceID,
+                  CreatedDateTime: {
+                    gte: startOfDay,
+                    lte: endOfDay,
+                  },
+                  Called: 1,
+                  Missed: 0,
                 },
-                Called: 1,
-                Missed: 0,
-              },
-            });
+              });
 
-            return {
-              serviceId: service.ServiceID,
-              serviceName: service.Name,
-              prefix: service.Prefix,
-              nowServing: nowServing
-                ? formatTicketNumber(nowServing.TicketNumber, service.Prefix)
-                : null,
-              nowServingCallId,
-              waitingTickets: waitingTickets.map((t) =>
-                formatTicketNumber(t.TicketNumber, service.Prefix)
-              ),
-              totalWaiting,
-              totalServed,
-            };
-          })
-        );
+              return {
+                serviceId: service.ServiceID,
+                serviceName: service.Name,
+                prefix: service.Prefix,
+                nowServing: nowServing
+                  ? formatTicketNumber(nowServing.TicketNumber, service.Prefix)
+                  : null,
+                nowServingCallId,
+                waitingTickets: waitingTickets.map((t) =>
+                  formatTicketNumber(t.TicketNumber, service.Prefix)
+                ),
+                totalWaiting,
+                totalServed,
+              };
+            })
+          );
 
-        return {
-          departmentId: dept.departmentId,
-          departmentName: dept.name,
-          services: servicesWithQueues,
-        };
-      })
+          return {
+            departmentId: dept.departmentId,
+            departmentName: dept.name,
+            services: servicesWithQueues,
+          };
+        }
+      )
     );
 
     return NextResponse.json(
