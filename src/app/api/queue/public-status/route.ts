@@ -51,18 +51,9 @@ export async function GET() {
 
     // For each service, get the queue statistics
     const departmentsWithQueues = await Promise.all(
-      departments.map(
-        async (dept: {
-          departmentId: number;
-          name: string;
-          services: Array<{
-            ServiceID: number;
-            Name: string;
-            Prefix: string;
-          }>;
-        }) => {
+      departments.map(async (dept: any) => {
           const servicesWithQueues = await Promise.all(
-            dept.services.map(async (service) => {
+            dept.services.map(async (service: any) => {
               // Get waiting tickets (not called, not missed, not canceled)
               const waitingTickets = await prisma.queue.findMany({
                 where: {
