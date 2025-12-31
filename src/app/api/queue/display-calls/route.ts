@@ -74,7 +74,7 @@ export async function GET() {
       });
 
       serviceMap = Object.fromEntries(
-        services.map((s) => [s.ServiceID, s.Name])
+        services.map((s: { ServiceID: number; Name: string }) => [s.ServiceID, s.Name])
       );
     }
 
