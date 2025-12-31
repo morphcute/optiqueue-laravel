@@ -1,5 +1,5 @@
 // ============================================
-// src/lib/api.ts - FIXED FOR ALL TABLES
+// src/lib/api.ts - COMPLETE & FIXED
 // ============================================
 import "server-only";
 import { prisma } from "@/lib/prisma";
@@ -95,23 +95,83 @@ export async function fetchServices(departmentId?: number) {
   }));
 }
 
-// ✅ COUNTERS - FIXED: Plain object
+// ✅ COUNTERS - FIXED: Fetches service names & assigned users
 export async function fetchCounters() {
   const counters = await prisma.counter.findMany({
     select: {
       CountersID: true,
       Name: true,
       AssignedService: true,
-      status: true
+      AssignedService1: true,
+      AssignedService2: true,
+      AssignedService3: true,
+      AssignedService4: true,
+      status: true,
     },
-    orderBy: { Name: 'asc' }
+    orderBy: { Name: "asc" },
   });
 
-  return counters.map(counter => ({
+  // Get all service IDs
+  const serviceIds = Array.from(
+    new Set(
+      counters
+        .flatMap((c) => [
+          c.AssignedService,
+          c.AssignedService1,
+          c.AssignedService2,
+          c.AssignedService3,
+          c.AssignedService4,
+        ])
+        .filter((id): id is number => Boolean(id) && id !== 0)
+    )
+  );
+
+  let serviceMap = new Map<number, string>();
+  if (serviceIds.length > 0) {
+    const services = await prisma.service.findMany({
+      where: { ServiceID: { in: serviceIds } },
+      select: { ServiceID: true, Name: true },
+    });
+    serviceMap = new Map(services.map((s) => [s.ServiceID, s.Name]));
+  }
+
+  // Get users assigned to these counters
+  let userMap = new Map<number, { UserID: number; Name: string }>();
+  const counterIds = counters.map((c) => c.CountersID);
+  if (counterIds.length > 0) {
+    const users = await prisma.user.findMany({
+      where: { AssignedCounterID: { in: counterIds } },
+      select: { UserID: true, Name: true, AssignedCounterID: true },
+    });
+    userMap = new Map(users.map((u) => [u.AssignedCounterID, { UserID: u.UserID, Name: u.Name }]));
+  }
+
+  return counters.map((counter) => ({
     CountersID: counter.CountersID,
-    Name: counter.Name,
+    counterName: counter.Name,
+    status: counter.status,
     AssignedService: counter.AssignedService,
-    status: counter.status
+    AssignedService1: counter.AssignedService1,
+    AssignedService2: counter.AssignedService2,
+    AssignedService3: counter.AssignedService3,
+    AssignedService4: counter.AssignedService4,
+    serviceName: counter.AssignedService
+      ? serviceMap.get(counter.AssignedService) || null
+      : null,
+    serviceName1: counter.AssignedService1
+      ? serviceMap.get(counter.AssignedService1) || null
+      : null,
+    serviceName2: counter.AssignedService2
+      ? serviceMap.get(counter.AssignedService2) || null
+      : null,
+    serviceName3: counter.AssignedService3
+      ? serviceMap.get(counter.AssignedService3) || null
+      : null,
+    serviceName4: counter.AssignedService4
+      ? serviceMap.get(counter.AssignedService4) || null
+      : null,
+    assignedUserId: userMap.get(counter.CountersID)?.UserID || null,
+    assignedUserName: userMap.get(counter.CountersID)?.Name || null,
   }));
 }
 
