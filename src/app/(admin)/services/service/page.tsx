@@ -1,19 +1,11 @@
+// src/app/services/page.tsx - USE YOUR WORKING lib/api.ts
 import ServiceTable from "@/components/services/service-table";
-
-async function getServices() {
-  const res = await fetch(
-    `${process.env.NEXT_PUBLIC_API_BASE_URL}/api/services`,
-    {
-      cache: "no-store",
-    }
-  );
-  if (!res.ok) throw new Error("Failed to fetch services");
-  return res.json();
-}
+import { fetchServices } from "@/lib/api"; // ✅ Your working lib!
 
 export default async function ServiceListPage() {
-  const data = await getServices();
-  const services = data.services || [];
+  // ✅ Uses your PERFECT lib/api.ts fetchServices()
+  const data = await fetchServices();
+  const services = Array.isArray(data.services) ? data.services : [];
   const lastUpdated = new Date().toLocaleString();
 
   return (
@@ -23,7 +15,7 @@ export default async function ServiceListPage() {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="text-xl sm:text-2xl font-bold">Services</h1>
           <p className="text-xs sm:text-sm text-muted-foreground">
-            Last Updated: {lastUpdated}
+            Last Updated: {lastUpdated} ({services.length} services)
           </p>
         </div>
 
@@ -33,6 +25,14 @@ export default async function ServiceListPage() {
             <ServiceTable services={services} />
           </div>
         </div>
+
+        {/* Empty state */}
+        {services.length === 0 && (
+          <div className="text-center py-12 text-muted-foreground">
+            <p className="text-lg mb-2">No services found</p>
+            <p className="text-sm">Add your first service to get started!</p>
+          </div>
+        )}
       </div>
     </div>
   );

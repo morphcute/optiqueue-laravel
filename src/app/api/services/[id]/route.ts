@@ -1,4 +1,4 @@
-// src/app/api/services/[id]/route.ts
+// src/app/api/services/[id]/route.ts - PRISMA CLIENT VERSION
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
@@ -6,45 +6,44 @@ export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-type ServiceRow = {
-  serviceId: number;
-  departmentId: number;
-  departmentName: string;
-  serviceName: string;
-  instructions: string | null;
-  prefix: string | null;
-  defaultNumber: number;
-  status: string;
-  datecreated: Date;
-};
-
 // ✅ GET /api/services/[id]
 export async function GET(_request: Request, context: Ctx) {
   try {
     const { id } = await context.params;
 
-    const rows = await prisma.$queryRaw<ServiceRow[]>`
-      SELECT s.serviceId,
-             s.departmentId,
-             d.name AS departmentName,
-             s.name AS serviceName,
-             s.instructions,
-             s.prefix,
-             s.defaultNumber,
-             s.status,
-             s.datecreated
-      FROM services s
-      JOIN department d ON s.departmentId = d.departmentId
-      WHERE s.serviceId = ${parseInt(id, 10)}
-    `;
+    const service = await prisma.service.findUnique({
+      where: {
+        ServiceID: Number(id),
+      },
+      include: {
+        department: {
+          select: {
+            name: true,
+          },
+        },
+      },
+    });
 
-    if (rows.length === 0) {
+    if (!service) {
       return NextResponse.json({ error: "Service not found" }, { status: 404 });
     }
 
-    return NextResponse.json({ service: rows[0] }, { status: 200 });
-  } catch (err) {
-    console.error("Error fetching service:", err);
+    // ✅ Transform for frontend
+    const serviceData = {
+      ServiceID: service.ServiceID,
+      departmentId: service.departmentId,
+      departmentName: service.department?.name || "No Department",
+      Name: service.Name,
+      DefaultNumber: service.DefaultNumber,
+      Prefix: service.Prefix,
+      status: service.status,
+      Instructions: service.Instructions,
+      datecreated: service.datecreated,
+    };
+
+    return NextResponse.json({ service: serviceData });
+  } catch (err: any) {
+    console.error("🚨 GET service error:", err.message);
     return NextResponse.json({ error: "Database error" }, { status: 500 });
   }
 }
@@ -53,27 +52,34 @@ export async function GET(_request: Request, context: Ctx) {
 export async function PUT(request: Request, context: Ctx) {
   try {
     const { id } = await context.params;
-    const { departmentId, serviceName, instructions, prefix } = await request.json();
+    const body = await request.json();
+    const { departmentId, Name, DefaultNumber, Prefix, status, Instructions } = body;
 
-    if (!departmentId || !serviceName || serviceName.trim() === "") {
+    // ✅ Validate required fields
+    if (!Name?.trim()) {
       return NextResponse.json(
-        { error: "Department and service name are required" },
+        { error: "Service name is required" },
         { status: 400 }
       );
     }
 
-    await prisma.$executeRaw`
-      UPDATE services
-      SET departmentId = ${departmentId},
-          name = ${serviceName},
-          instructions = ${instructions || null},
-          prefix = ${prefix || null}
-      WHERE serviceId = ${parseInt(id, 10)}
-    `;
+    await prisma.service.update({
+      where: {
+        ServiceID: Number(id),
+      },
+      data: {
+        departmentId: Number(departmentId),
+        Name: Name.trim(),
+        DefaultNumber: Number(DefaultNumber) || 1000,
+        Prefix: Prefix || "A",
+        status: status || "Active",
+        Instructions: Instructions || null,
+      },
+    });
 
-    return NextResponse.json({ success: true }, { status: 200 });
-  } catch (err) {
-    console.error("Error updating service:", err);
+    return NextResponse.json({ success: true });
+  } catch (err: any) {
+    console.error("🚨 PUT service error:", err.message);
     return NextResponse.json({ error: "Database error" }, { status: 500 });
   }
 }
@@ -83,13 +89,15 @@ export async function DELETE(_request: Request, context: Ctx) {
   try {
     const { id } = await context.params;
 
-    await prisma.$executeRaw`
-      DELETE FROM services WHERE serviceId = ${parseInt(id, 10)}
-    `;
+    const deletedService = await prisma.service.delete({
+      where: {
+        ServiceID: Number(id),
+      },
+    });
 
-    return NextResponse.json({ success: true }, { status: 200 });
-  } catch (err) {
-    console.error("Error deleting service:", err);
-    return NextResponse.json({ error: "Database error" }, { status: 500 });
+    return NextResponse.json({ success: true, deleted: deletedService.ServiceID });
+  } catch (err: any) {
+    console.error("🚨 DELETE service error:", err.message);
+    return NextResponse.json({ error: "Service not found or delete failed" }, { status: 500 });
   }
 }

@@ -25,7 +25,18 @@ export default function EditServicePage() {
 
         if (serviceRes.ok) {
           const data = await serviceRes.json();
-          setService(data.service);
+          // ✅ FIXED: Map API response to form state
+          setService({
+            ServiceID: data.service?.ServiceID,
+            departmentId: data.service?.departmentId,
+            Name: data.service?.Name || "",
+            serviceName: data.service?.Name || "",           // Form field
+            instructions: data.service?.Instructions || "",   // Form field  
+            prefix: data.service?.Prefix || "",              // Form field
+            DefaultNumber: data.service?.DefaultNumber || 1000,
+            status: data.service?.status || "Active",
+            departmentName: data.service?.departmentName || "",
+          });
         } else {
           toast.error("Failed to load service");
         }
@@ -58,14 +69,17 @@ export default function EditServicePage() {
     }
 
     try {
+      // ✅ FIXED: Send correct API field names
       const res = await fetch(`/api/services/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           departmentId: service.departmentId,
-          serviceName: service.serviceName,
-          instructions: service.instructions,
-          prefix: service.prefix,
+          Name: service.serviceName,              // API expects Name
+          Instructions: service.instructions,     // API expects Instructions
+          Prefix: service.prefix,                 // API expects Prefix
+          DefaultNumber: service.DefaultNumber,
+          status: service.status,
         }),
       });
 
@@ -197,7 +211,7 @@ export default function EditServicePage() {
                     maxLength={5}
                   />
                   <p className="text-xs text-muted-foreground mt-1">
-                    Prefix for queue numbers (e.g., A-001, B-002)
+                                        Prefix for queue numbers (e.g., A-001, B-002)
                   </p>
                 </div>
 
@@ -278,7 +292,7 @@ export default function EditServicePage() {
               <p className="text-sm text-foreground mb-4 sm:mb-5">
                 Are you sure you want to delete{" "}
                 <span className="font-semibold">
-                  {service?.serviceName}
+                  {service?.serviceName || service?.Name}
                 </span>
                 ? This will affect all associated queues and counters.
               </p>
