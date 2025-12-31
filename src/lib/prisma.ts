@@ -1,4 +1,6 @@
-// src/lib/prisma.ts
+// ============================================
+// FILE 4: src/lib/prisma.ts (YOUR EXISTING FILE - NO CHANGES NEEDED)
+// ============================================
 import { PrismaClient } from '@prisma/client'
 
 const globalForPrisma = globalThis as unknown as {

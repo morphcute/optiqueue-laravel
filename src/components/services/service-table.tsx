@@ -16,21 +16,20 @@ export default function ServiceTable({ services }: { services: any[] }) {
         "Default Number",
         "Status",
         "Date Created",
-        "Actions", // 👈 Actions column stays
+        "Actions",
       ]}
-      colSpan={8} // reduced since ID is removed
+      colSpan={8}
       emptyMessage="No services found"
     >
       {services.map((service) => (
-        <tr key={service.serviceId} className="border-b border-gray-700">
-          {/* Removed ID column */}
+        <tr key={service.ServiceID} className="border-b border-gray-700">
           <td className="px-6 py-4">{service.departmentName}</td>
-          <td className="px-6 py-4">{service.serviceName}</td>
+          <td className="px-6 py-4">{service.Name}</td>
           <td className="px-6 py-4">
-            {service.instructions || <span className="text-gray-400">N/A</span>}
+            {service.Instructions || <span className="text-gray-400">N/A</span>}
           </td>
-          <td className="px-6 py-4">{service.prefix || "—"}</td>
-          <td className="px-6 py-4">{service.defaultNumber}</td>
+          <td className="px-6 py-4">{service.Prefix || "—"}</td>
+          <td className="px-6 py-4">{service.DefaultNumber}</td>
           <td className="px-6 py-4">
             <span
               className={`px-3 py-1 rounded text-sm ${
@@ -47,10 +46,9 @@ export default function ServiceTable({ services }: { services: any[] }) {
               ? new Date(service.datecreated).toLocaleString()
               : "—"}
           </td>
-          {/* 👇 Actions column with Edit button */}
           <td className="px-6 py-4">
             <button
-              onClick={() => router.push(`/services/edit/${service.serviceId}`)}
+              onClick={() => router.push(`/services/edit/${service.ServiceID}`)}
               className="px-4 py-2 bg-yellow-500 text-black rounded hover:bg-yellow-600"
             >
               Edit

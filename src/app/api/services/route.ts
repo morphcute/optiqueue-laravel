@@ -2,37 +2,81 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
 // ✅ GET /api/services
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const rows = await prisma.$queryRaw<
-      Array<{
-        serviceId: number;
-        departmentId: number;
-        departmentName: string;
-        serviceName: string;
-        instructions: string | null;
-        prefix: string | null;
-        defaultNumber: number;
-        status: string;
-        datecreated: Date;
-      }>
-    >`
-      SELECT s.serviceId, s.departmentId, d.name as departmentName, 
-             s.name as serviceName, s.instructions, s.prefix, 
-             s.defaultNumber, s.status, s.datecreated
-      FROM services s
-      JOIN department d ON s.departmentId = d.departmentId
-      ORDER BY s.serviceId ASC
-    `;
+    const { searchParams } = new URL(request.url);
+    const departmentId = searchParams.get("departmentId");
 
-    return NextResponse.json({ services: rows });
+    let rows;
+
+    if (departmentId) {
+      // Filter by department
+      rows = await prisma.$queryRaw<
+        Array<{
+          ServiceID: number;
+          departmentId: number;
+          Name: string;
+          Instructions: string | null;
+          Prefix: string | null;
+          DefaultNumber: number;
+          status: string;
+        }>
+      >`
+        SELECT 
+          serviceId as ServiceID,
+          departmentId,
+          name as Name,
+          instructions as Instructions,
+          prefix as Prefix,
+          defaultNumber as DefaultNumber,
+          status
+        FROM services 
+        WHERE departmentId = ${parseInt(departmentId)}
+          AND status = 'Active'
+        ORDER BY name ASC
+      `;
+    } else {
+      // Get all services
+      rows = await prisma.$queryRaw<
+        Array<{
+          ServiceID: number;
+          departmentId: number;
+          departmentName: string;
+          Name: string;
+          Instructions: string | null;
+          Prefix: string | null;
+          DefaultNumber: number;
+          status: string;
+          datecreated: Date;
+        }>
+      >`
+        SELECT 
+          s.serviceId as ServiceID,
+          s.departmentId, 
+          d.name as departmentName, 
+          s.name as Name,
+          s.instructions as Instructions,
+          s.prefix as Prefix, 
+          s.defaultNumber as DefaultNumber,
+          s.status, 
+          s.datecreated
+        FROM services s
+        JOIN department d ON s.departmentId = d.departmentId
+        ORDER BY s.serviceId ASC
+      `;
+    }
+
+    return NextResponse.json({ 
+      status: "success",
+      services: rows 
+    });
   } catch (err) {
     console.error("Error fetching services:", err);
     return NextResponse.json({ error: "Database error" }, { status: 500 });
   }
 }
 
-// ✅ POST /api/services
+// ✅ POST /api/services (keep as is)
 export async function POST(request: Request) {
   try {
     const { departmentId, serviceName, instructions, prefix } = await request.json();

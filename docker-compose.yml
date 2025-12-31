@@ -14,5 +14,16 @@ services:
     restart: unless-stopped
     command: --default-authentication-plugin=mysql_native_password
 
+  optiqueue-web:
+    build: .
+    container_name: optiqueue-web
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env.local        # contains NEXT_PUBLIC_APP_URL=http://192.168.1.9:3000
+    depends_on:
+      - optiqueue-db
+    command: pnpm dev
+
 volumes:
   optiqueue-db:

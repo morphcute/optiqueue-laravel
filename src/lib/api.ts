@@ -1,4 +1,6 @@
-// src/lib/api.ts
+// ============================================
+// FILE 2: src/lib/api.ts (ADD TO YOUR EXISTING FILE)
+// ============================================
 import "server-only";
 import { headers } from "next/headers";
 
@@ -7,7 +9,17 @@ export type DashboardStats = {
   todayMissed: number;
   todayServed: number;
   totalServed: number;
+  activeQueue: number;
   asOf: string;
+};
+
+export type MonthlyAnalytics = {
+  data: Array<{
+    month: string;
+    month_num: number;
+    count: number;
+  }>;
+  year: string;
 };
 
 // Build base URL dynamically for server-side fetch
@@ -31,9 +43,7 @@ async function getBaseUrl() {
 }
 
 export async function fetchDashboardStats(): Promise<DashboardStats> {
-  // ✅ Prefer explicit base URL in env, fallback to dynamic
-  const base =
-    process.env.NEXT_PUBLIC_API_BASE_URL || (await getBaseUrl());
+  const base = process.env.NEXT_PUBLIC_API_BASE_URL || (await getBaseUrl());
 
   const res = await fetch(`${base}/api/dashboard/stats`, {
     cache: "no-store",
@@ -43,5 +53,21 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
     throw new Error("Failed to fetch dashboard stats");
   }
 
-  return res.json();
+  const json = await res.json();
+  return json as DashboardStats;
+}
+
+export async function fetchMonthlyAnalytics(year?: string): Promise<MonthlyAnalytics> {
+  const base = process.env.NEXT_PUBLIC_API_BASE_URL || (await getBaseUrl());
+  const yearParam = year || new Date().getFullYear().toString();
+  
+  const res = await fetch(`${base}/api/analytics/monthly?year=${yearParam}`, {
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    throw new Error("Failed to fetch monthly analytics");
+  }
+
+  return await res.json();
 }

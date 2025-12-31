@@ -1,16 +1,34 @@
+// src/app/components/ui/app-sidebar.tsx
 "use client";
 
-import { ThemeToggle } from "./theme-toggle"; // your existing toggle
+import { ThemeToggle } from "./theme-toggle";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
-  Home, Phone, GraduationCap, Briefcase, ClipboardList, Users, BarChart2, Video, Circle, ChevronDown,
+  Home,
+  Phone,
+  GraduationCap,
+  Briefcase,
+  ClipboardList,
+  Users,
+  BarChart2,
+  Video,
+  Circle,
+  ChevronDown,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import {
-  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent,
-  SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem,
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
 } from "@/components/ui/sidebar";
 
 type ChildItem = { title: string; href: string };
@@ -20,61 +38,85 @@ type NavItem =
 
 const nav: NavItem[] = [
   { id: "dash", title: "Dashboard", href: "/dashboard", icon: Home },
-  { id: "call", title: "Call", icon: Phone, items: [
+  {
+    id: "call",
+    title: "Call",
+    icon: Phone,
+    items: [
       { title: "Queue", href: "/call/queue" },
-      { title: "Call Window", href: "/call/window" },
-    ]},
-  { id: "dept", title: "Department", icon: GraduationCap, items: [
+      { title: "Call Window", href: "/call/window" }, // special-cased below
+    ],
+  },
+  {
+    id: "dept",
+    title: "Department",
+    icon: GraduationCap,
+    items: [
       { title: "Department List", href: "/department/departments" },
       { title: "Add Department", href: "/department/new" },
-    ]},
-  { id: "svc", title: "Services", icon: Briefcase, items: [
+    ],
+  },
+  {
+    id: "svc",
+    title: "Services",
+    icon: Briefcase,
+    items: [
       { title: "Services List", href: "/services/service" },
       { title: "Add Service", href: "/services/new" },
-    ]},
-  { id: "ctr", title: "Counter", icon: ClipboardList, items: [
+    ],
+  },
+  {
+    id: "ctr",
+    title: "Counter",
+    icon: ClipboardList,
+    items: [
       { title: "Counter List", href: "/counter/counters" },
       { title: "Add Counter", href: "/counter/new" },
-    ]},
-  { 
-  id: "usr", 
-  title: "Users", 
-  icon: Users, 
-  items: [
-    { title: "Users List", href: "/users/user" },
-    { title: "Add Users", href: "/users/new" },
-  ]
-},
-{ 
-  id: "graph", 
-  title: "Monthly Graph", 
-  icon: BarChart2,
-  items: [
-    { title: "Daily List", href: "/monthly-graph/daily" },
-    { title: "Monthly List", href: "/monthly-graph/monthly" },
-  ]
-},
-{ 
-  id: "ads", 
-  title: "Video Advertisement", 
-  icon: Video,
-  items: [
-    { title: "List of Videos", href: "/video-advertisement/list" },
-    { title: "Add Video", href: "/video-advertisement/new" },
-  ]
-},
-
+    ],
+  },
+  {
+    id: "usr",
+    title: "Users",
+    icon: Users,
+    items: [
+      { title: "Users List", href: "/users/user" },
+      { title: "Add Users", href: "/users/new" },
+    ],
+  },
+  {
+    id: "graph",
+    title: "Monthly Graph",
+    icon: BarChart2,
+    items: [
+      { title: "Daily List", href: "/monthly-graph/daily" },
+      { title: "Monthly List", href: "/monthly-graph/monthly" },
+    ],
+  },
+  {
+    id: "ads",
+    title: "Video Advertisement",
+    icon: Video,
+    items: [
+      { title: "List of Videos", href: "/video-advertisement/list" },
+      { title: "Add Video", href: "/video-advertisement/new" },
+      { title: "Display Layout", href: "/video-advertisement/layout" },
+    ],
+  },
 ];
 
 export function AppSidebar() {
   const pathname = usePathname();
+  const router = useRouter();
 
-  const isActive = (href: string) => pathname === href || pathname?.startsWith(href + "/");
+  const isActive = (href: string) =>
+    pathname === href || pathname?.startsWith(href + "/");
 
   const autoOpenIds = useMemo(() => {
     const ids = new Set<string>();
     nav.forEach((item) => {
-      if ("items" in item && item.items.some((c) => isActive(c.href))) ids.add(item.id);
+      if ("items" in item && item.items.some((c) => isActive(c.href))) {
+        ids.add(item.id);
+      }
     });
     return ids;
   }, [pathname]);
@@ -84,20 +126,29 @@ export function AppSidebar() {
     if (autoOpenIds.size) {
       setOpen((prev) => {
         const next = { ...prev };
-        autoOpenIds.forEach((id) => (next[id] = true));
+        autoOpenIds.forEach((id) => {
+          next[id] = true;
+        });
         return next;
       });
     }
   }, [autoOpenIds]);
 
-  const toggleSection = (id: string) => setOpen((s) => ({ ...s, [id]: !s[id] }));
+  const toggleSection = (id: string) =>
+    setOpen((s) => ({ ...s, [id]: !s[id] }));
+
+  // For now, hard-code the IDs; later you can replace with session values.
+  const userId = 1;
+  const counterId = 1;
+  const serviceId = 1;
 
   return (
     <Sidebar className="bg-sidebar text-sidebar-foreground">
       <SidebarHeader>
         <div className="px-3 pt-4 pb-3 flex items-center justify-between gap-2">
-          <div className="text-2xl font-extrabold tracking-tight">OptiQueue</div>
-          {/* keep ONLY the theme toggle here; the sidebar toggle lives in the top bar */}
+          <div className="text-2xl font-extrabold tracking-tight">
+            OptiQueue
+          </div>
           <ThemeToggle />
         </div>
       </SidebarHeader>
@@ -117,12 +168,23 @@ export function AppSidebar() {
                     <SidebarMenuItem key={item.id}>
                       <SidebarMenuButton
                         className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition
-                          ${active
-                            ? "bg-primary/10 text-primary ring-1 ring-sidebar-ring"
-                            : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-primary"}`}
+                          ${
+                            active
+                              ? "bg-primary/10 text-primary ring-1 ring-sidebar-ring"
+                              : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-primary"
+                          }`}
                       >
-                        <Link href={item.href} className="flex items-center gap-3 w-full">
-                          <item.icon className={`h-4 w-4 shrink-0 ${active ? "text-primary" : "text-muted-foreground group-hover:text-primary"}`} />
+                        <Link
+                          href={item.href}
+                          className="flex items-center gap-3 w-full"
+                        >
+                          <item.icon
+                            className={`h-4 w-4 shrink-0 ${
+                              active
+                                ? "text-primary"
+                                : "text-muted-foreground group-hover:text-primary"
+                            }`}
+                          />
                           <span>{item.title}</span>
                         </Link>
                       </SidebarMenuButton>
@@ -131,7 +193,8 @@ export function AppSidebar() {
                 }
 
                 const expanded = !!open[item.id];
-                const sectionActive = expanded || item.items.some((c) => isActive(c.href));
+                const sectionActive =
+                  expanded || item.items.some((c) => isActive(c.href));
 
                 return (
                   <SidebarMenuItem key={item.id} className="mt-1">
@@ -140,29 +203,95 @@ export function AppSidebar() {
                       onClick={() => toggleSection(item.id)}
                       aria-expanded={expanded}
                       className={`w-full flex items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold transition
-                        ${sectionActive ? "text-primary" : "text-muted-foreground hover:text-primary"}`}
+                        ${
+                          sectionActive
+                            ? "text-primary"
+                            : "text-muted-foreground hover:text-primary"
+                        }`}
                     >
                       <span className="flex items-center gap-3">
-                        <item.icon className={`h-4 w-4 shrink-0 ${sectionActive ? "text-primary" : "text-muted-foreground"}`} />
+                        <item.icon
+                          className={`h-4 w-4 shrink-0 ${
+                            sectionActive
+                              ? "text-primary"
+                              : "text-muted-foreground"
+                          }`}
+                        />
                         {item.title}
                       </span>
-                      <ChevronDown className={`h-4 w-4 transition-transform ${expanded ? "rotate-180 text-primary" : "text-muted-foreground"}`} />
+                      <ChevronDown
+                        className={`h-4 w-4 transition-transform ${
+                          expanded
+                            ? "rotate-180 text-primary"
+                            : "text-muted-foreground"
+                        }`}
+                      />
                     </button>
 
-                    <div className={`grid transition-[grid-template-rows] duration-200 ease-in-out ${expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
+                    <div
+                      className={`grid transition-[grid-template-rows] duration-200 ease-in-out ${
+                        expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+                      }`}
+                    >
                       <ul className="overflow-hidden pl-9 py-1 space-y-1">
                         {item.items.map((child) => {
                           const active = isActive(child.href);
+
+                          // special case: Call Window -> push with query params
+                          if (child.href === "/call/window") {
+                            return (
+                              <li key={child.href}>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    router.push(
+                                      `/call/window?userid=${userId}&counterid=${counterId}&serviceid=${serviceId}`
+                                    )
+                                  }
+                                  className={`group flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] transition w-full text-left
+                                    ${
+                                      active
+                                        ? "bg-primary/10 text-primary ring-1 ring-sidebar-ring"
+                                        : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-primary"
+                                    }`}
+                                >
+                                  <Circle
+                                    className={`h-3 w-3 ${
+                                      active
+                                        ? "text-primary"
+                                        : "text-muted-foreground group-hover:text-primary"
+                                    }`}
+                                  />
+                                  <span className="font-medium tracking-wide">
+                                    {child.title}
+                                  </span>
+                                </button>
+                              </li>
+                            );
+                          }
+
+                          // default child link
                           return (
                             <li key={child.href}>
                               <Link
                                 href={child.href}
                                 className={`group flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] transition
-                                  ${active ? "bg-primary/10 text-primary ring-1 ring-sidebar-ring"
-                                           : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-primary"}`}
+                                  ${
+                                    active
+                                      ? "bg-primary/10 text-primary ring-1 ring-sidebar-ring"
+                                      : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-primary"
+                                  }`}
                               >
-                                <Circle className={`h-3 w-3 ${active ? "text-primary" : "text-muted-foreground group-hover:text-primary"}`} />
-                                <span className="font-medium tracking-wide">{child.title}</span>
+                                <Circle
+                                  className={`h-3 w-3 ${
+                                    active
+                                      ? "text-primary"
+                                      : "text-muted-foreground group-hover:text-primary"
+                                  }`}
+                                />
+                                <span className="font-medium tracking-wide">
+                                  {child.title}
+                                </span>
                               </Link>
                             </li>
                           );

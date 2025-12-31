@@ -8,7 +8,7 @@ datasource db {
 }
 
 // ============================================
-// EXISTING TABLES
+// CORE TABLES
 // ============================================
 
 model User {
@@ -23,7 +23,7 @@ model User {
   LoggedIn          String   @default("No") @db.VarChar(10)
   reset_token       String?  @db.VarChar(255)
   
-  // New fields
+  // User tracking
   student_id        String?  @unique @db.VarChar(50)
   total_queues_created Int   @default(0)
   total_no_shows       Int   @default(0)
@@ -39,6 +39,15 @@ model User {
   sessions  Session[]
   
   @@map("users")
+}
+
+model Customer {
+  CustomerID  Int     @id @default(autoincrement())
+  PhoneNumber String  @db.VarChar(15)
+  
+  queues Queue[]
+  
+  @@map("customers")
 }
 
 model Department {
@@ -88,15 +97,6 @@ model Counter {
   @@map("counters")
 }
 
-model Customer {
-  CustomerID  Int     @id @default(autoincrement())
-  PhoneNumber String  @db.VarChar(15)
-  
-  queues Queue[]
-  
-  @@map("customers")
-}
-
 model Queue {
   QueueID              Int      @id @default(autoincrement())
   ServiceID            Int
@@ -112,9 +112,9 @@ model Queue {
   DefaultNumber        Int
   Missed               Int      @default(0)
   CreatedDateTime      DateTime @default(now())
-  token                String   @db.VarChar(255)
+  token                String   @unique @db.VarChar(255)
   
-  // New fields
+  // User tracking (optional - for logged-in users)
   user_id              Int?
   created_from         String?  @default("station") @db.VarChar(20)
   was_no_show          Boolean  @default(false)
@@ -123,7 +123,6 @@ model Queue {
   calls     Call[]
   abuseLogs AbuseLog[]
   
-  @@unique([token])
   @@index([ServiceID])
   @@index([TransferredServiceID])
   @@index([CustomerID])
@@ -139,12 +138,16 @@ model Call {
   UsersID        Int
   user           User     @relation(fields: [UsersID], references: [UserID], onDelete: NoAction, onUpdate: NoAction)
   CalledDateTime DateTime @default(now())
-  
+
+  // ✅ add this
+  AnnouncedDateTime DateTime? @db.DateTime(0)
+
   @@index([QueueID])
   @@index([CountersID])
   @@index([UsersID])
   @@map("calls")
 }
+
 
 model QrScan {
   id         Int       @id @default(autoincrement())
@@ -172,10 +175,6 @@ model Video {
   
   @@map("videos")
 }
-
-// ============================================
-// NEW TABLES
-// ============================================
 
 model AbuseLog {
   id            Int      @id @default(autoincrement())
