@@ -13,32 +13,46 @@ export default function EditCounterPage() {
   const [services, setServices] = useState<any[]>([]);
   const [extraServices, setExtraServices] = useState<string[]>([]);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  // ✅ Fetch counter and services
+  const fetchCounterData = async () => {
+    try {
+      const res = await fetch(`/api/counters/${id}`);
+      const data = await res.json();
+      setCounter(data.counter);
+
+      const extras: string[] = [];
+      if (data.counter.AssignedService1)
+        extras.push(String(data.counter.AssignedService1));
+      if (data.counter.AssignedService2)
+        extras.push(String(data.counter.AssignedService2));
+      if (data.counter.AssignedService3)
+        extras.push(String(data.counter.AssignedService3));
+      setExtraServices(extras);
+    } catch (err) {
+      console.error("Error fetching counter:", err);
+      toast.error("Failed to load counter data");
+    }
+  };
+
+  // ✅ Fetch services
+  const fetchServicesData = async () => {
+    try {
+      const resServices = await fetch("/api/services");
+      const dataServices = await resServices.json();
+      setServices(dataServices.services || []);
+    } catch (err) {
+      console.error("Error fetching services:", err);
+      toast.error("Failed to load services");
+    }
+  };
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const res = await fetch(`/api/counters/${id}`);
-        const data = await res.json();
-        setCounter(data.counter);
-
-        const extras: string[] = [];
-        if (data.counter.AssignedService1)
-          extras.push(String(data.counter.AssignedService1));
-        if (data.counter.AssignedService2)
-          extras.push(String(data.counter.AssignedService2));
-        if (data.counter.AssignedService3)
-          extras.push(String(data.counter.AssignedService3));
-        setExtraServices(extras);
-
-        const resServices = await fetch("/api/services");
-        const dataServices = await resServices.json();
-        setServices(dataServices.services || []);
-      } catch (err) {
-        console.error("Error fetching data:", err);
-        toast.error("Failed to load counter data");
-      }
-    };
-    fetchData();
+    if (id) {
+      fetchCounterData();
+      fetchServicesData();
+    }
   }, [id]);
 
   const selectedServices = [
@@ -60,6 +74,7 @@ export default function EditCounterPage() {
       return;
     }
 
+    setLoading(true);
     try {
       const res = await fetch(`/api/counters/${id}`, {
         method: "PUT",
@@ -73,6 +88,8 @@ export default function EditCounterPage() {
 
       if (res.ok) {
         toast.success("Counter updated successfully");
+        // ✅ REFETCH counter data to update UI
+        await fetchCounterData();
         setTimeout(() => router.push("/counter/counters"), 1500);
       } else {
         const err = await res.json();
@@ -81,6 +98,8 @@ export default function EditCounterPage() {
     } catch (err) {
       console.error(err);
       toast.error("Error updating counter");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -255,10 +274,11 @@ export default function EditCounterPage() {
               </button>
               <button
                 onClick={handleUpdate}
-                className="inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium shadow-sm text-sm sm:text-base"
+                disabled={loading}
+                className="inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium shadow-sm text-sm sm:text-base disabled:opacity-50"
               >
                 <Save className="w-4 h-4" />
-                Save Changes
+                {loading ? "Saving..." : "Save Changes"}
               </button>
             </div>
           </div>
