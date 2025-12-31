@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +28,7 @@ export async function POST(req: Request) {
     const updated = await prisma.$executeRaw`
       UPDATE calls
       SET AnnouncedDateTime = NOW()
-      WHERE CallID IN (${Prisma.join(callIds)})
+      WHERE CallID IN (${callIds.join(",")})
         AND AnnouncedDateTime IS NULL
     `;
 
