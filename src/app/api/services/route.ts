@@ -1,135 +1,134 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
-// ✅ GET /api/services
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const departmentId = searchParams.get("departmentId");
 
-    let rows;
+    let services;
 
     if (departmentId) {
-      // Filter by department
-      rows = await prisma.$queryRaw<
-        Array<{
-          ServiceID: number;
-          departmentId: number;
-          Name: string;
-          Instructions: string | null;
-          Prefix: string | null;
-          DefaultNumber: number;
-          status: string;
-        }>
-      >`
-        SELECT 
-          "serviceId" as "ServiceID",
-          "departmentId",
-          "name" as "Name",
-          "instructions" as "Instructions",
-          "prefix" as "Prefix",
-          "defaultNumber" as "DefaultNumber",
-          "status"
-        FROM "services" 
-        WHERE "departmentId" = ${Number(departmentId)}
-          AND "status" = 'Active'
-        ORDER BY "name" ASC
-      `;
+      // ✅ Filter by department + Active status
+      services = await prisma.service.findMany({
+        where: {
+          departmentId: Number(departmentId),
+          status: "Active",
+        },
+        include: {
+          department: {
+            select: {
+              name: true,
+            },
+          },
+        },
+        orderBy: {
+          Name: "asc",
+        },
+      });
     } else {
-      // Get all services
-      rows = await prisma.$queryRaw<
-        Array<{
-          ServiceID: number;
-          departmentId: number;
-          departmentName: string;
-          Name: string;
-          Instructions: string | null;
-          Prefix: string | null;
-          DefaultNumber: number;
-          status: string;
-          datecreated: Date;
-        }>
-      >`
-        SELECT 
-          s."serviceId" as "ServiceID",
-          s."departmentId", 
-          d."name" as "departmentName", 
-          s."name" as "Name",
-          s."instructions" as "Instructions",
-          s."prefix" as "Prefix", 
-          s."defaultNumber" as "DefaultNumber",
-          s."status", 
-          s."datecreated"
-        FROM "services" s
-        JOIN "department" d ON s."departmentId" = d."departmentId"
-        ORDER BY s."serviceId" ASC
-      `;
+      // ✅ Get ALL services with department names
+      services = await prisma.service.findMany({
+        include: {
+          department: {
+            select: {
+              name: true,
+            },
+          },
+        },
+        orderBy: {
+          ServiceID: "asc",
+        },
+      });
     }
 
-    return NextResponse.json({ 
+    // ✅ Transform EXACTLY for ServiceTable component
+    const tableServices = services.map((service) => ({
+      ServiceID: service.ServiceID,
+      departmentId: service.departmentId,
+      departmentName: service.department?.name || "No Department",
+      Name: service.Name,
+      DefaultNumber: service.DefaultNumber,
+      Prefix: service.Prefix,
+      status: service.status,
+      Instructions: service.Instructions,
+      datecreated: service.datecreated,
+    }));
+
+    console.log(`✅ Loaded ${tableServices.length} services`);
+
+    return NextResponse.json({
       status: "success",
-      services: rows 
+      services: tableServices,
     });
-  } catch (err) {
-    console.error("Error fetching services:", err);
-    return NextResponse.json({ error: "Database error" }, { status: 500 });
+  } catch (err: any) {
+    console.error("🚨 Services API error:", err.message);
+    return NextResponse.json({
+      status: "error",
+      services: [],
+    });
   }
 }
 
-// ✅ POST /api/services (Postgres-safe)
 export async function POST(request: Request) {
   try {
     const body = await request.json();
     const departmentId = Number(body.departmentId);
     const serviceName = String(body.serviceName || "").trim();
-    const instructions = body.instructions === undefined || body.instructions === null 
-      ? null 
-      : String(body.instructions);
-    const prefix = body.prefix === undefined || body.prefix === null 
-      ? null 
-      : String(body.prefix);
 
     if (!departmentId || !serviceName) {
       return NextResponse.json(
-        { error: "Department and service name are required" },
+        { error: "Department ID and service name are required" },
         { status: 400 }
       );
     }
 
-    // ✅ Case-insensitive duplicate check
-    const existing = await prisma.$queryRaw<Array<{ serviceid: number }>>`
-      SELECT "serviceId" as serviceid
+    // ✅ FIXED: Case-insensitive check using LOWER()
+    const existingServices = await prisma.$queryRaw<Array<{ count: bigint }>>`
+      SELECT COUNT(*) as count
       FROM "services"
       WHERE "departmentId" = ${departmentId}
-        AND LOWER("name") = LOWER(${serviceName})
-      LIMIT 1
+        AND LOWER("Name") = LOWER(${serviceName})
     `;
 
-    if (existing.length > 0) {
+    const existingCount = Number(existingServices[0]?.count || 0);
+
+    if (existingCount > 0) {
       return NextResponse.json(
-        { error: "Service name already exists under this department" },
+        { error: "Service name already exists in this department" },
         { status: 409 }
       );
     }
 
-    // ✅ Numeric defaultNumber (Postgres int)
-    const countRows = await prisma.$queryRaw<Array<{ total: bigint }>>`
-      SELECT COUNT("serviceId") as total FROM "services"
-    `;
-    const total = Number(countRows[0]?.total || 0);
-    const defaultNumber = Number(`${total + 1}000`);
+    // ✅ Check department exists
+    const deptExists = await prisma.department.count({
+      where: { departmentId },
+    });
 
-    // ✅ Insert with CURRENT_TIMESTAMP (Postgres)
-    await prisma.$executeRaw`
-      INSERT INTO "services"
-        ("departmentId", "name", "instructions", "prefix", "defaultNumber", "status", "datecreated")
-      VALUES
-        (${departmentId}, ${serviceName}, ${instructions}, ${prefix}, ${defaultNumber}, 'Active', CURRENT_TIMESTAMP)
-    `;
+    if (deptExists === 0) {
+      return NextResponse.json(
+        { error: "Department does not exist" },
+        { status: 400 }
+      );
+    }
 
-    return NextResponse.json({ success: true });
-  } catch (err) {
-    console.error("Error adding service:", err);
-    return NextResponse.json({ error: "Database error" }, { status: 500 });
+    // ✅ Create service
+    await prisma.service.create({
+      data: {
+        departmentId,
+        Name: serviceName,
+        DefaultNumber: 1000,
+        Prefix: "A",
+        status: "Active",
+      },
+    });
+
+    return NextResponse.json({ success: true }, { status: 201 });
+  } catch (err: any) {
+    console.error("🚨 POST services error:", err.message);
+    return NextResponse.json(
+      { error: "Failed to create service" },
+      { status: 500 }
+    );
   }
 }
