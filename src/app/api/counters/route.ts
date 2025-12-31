@@ -3,9 +3,26 @@ import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
+type CounterLite = {
+  CountersID: number;
+  Name: string;
+  status: string;
+  AssignedService: number;
+  AssignedService1: number;
+  AssignedService2: number;
+  AssignedService3: number;
+  AssignedService4: number;
+};
+
 type ServiceLite = {
   ServiceID: number;
   Name: string;
+};
+
+type UserLite = {
+  UserID: number;
+  Name: string;
+  AssignedCounterID: number;
 };
 
 // ✅ GET /api/counters - OPTIMIZED
@@ -13,7 +30,7 @@ export async function GET() {
   try {
     const startTime = performance.now();
 
-    const counters = await prisma.counter.findMany({
+    const counters: CounterLite[] = await prisma.counter.findMany({
       select: {
         CountersID: true,
         Name: true,
@@ -24,9 +41,7 @@ export async function GET() {
         AssignedService3: true,
         AssignedService4: true,
       },
-      orderBy: {
-        CountersID: "asc",
-      },
+      orderBy: { CountersID: "asc" },
     });
 
     const endTime = performance.now();
@@ -42,45 +57,30 @@ export async function GET() {
       if (counter.AssignedService4) serviceIds.add(counter.AssignedService4);
     }
 
-    // ✅ type the result so callbacks don't become implicit any
     const services: ServiceLite[] = await prisma.service.findMany({
-      where: {
-        ServiceID: {
-          in: Array.from(serviceIds),
-        },
-      },
-      select: {
-        ServiceID: true,
-        Name: true,
-      },
+      where: { ServiceID: { in: Array.from(serviceIds) } },
+      select: { ServiceID: true, Name: true },
     });
 
-    // ✅ typed Map
     const serviceMap = new Map<number, string>(
-      services.map((s) => [s.ServiceID, s.Name])
+      services.map((s: ServiceLite) => [s.ServiceID, s.Name])
     );
 
-    // Get all active users assigned to counters
-    const users = await prisma.user.findMany({
+    const users: UserLite[] = await prisma.user.findMany({
       where: {
         status: "Active",
         AssignedCounterID: {
-          in: counters.map((c) => c.CountersID),
+          in: counters.map((c: CounterLite) => c.CountersID), // ✅ no implicit any
         },
       },
-      select: {
-        UserID: true,
-        Name: true,
-        AssignedCounterID: true,
-      },
+      select: { UserID: true, Name: true, AssignedCounterID: true },
     });
 
-    const userMap = new Map<number, (typeof users)[number]>(
-      users.map((u) => [u.AssignedCounterID, u])
+    const userMap = new Map<number, UserLite>(
+      users.map((u: UserLite) => [u.AssignedCounterID, u])
     );
 
-    // 🔥 OPTIMIZATION 3: Transform in memory
-    const result = counters.map((counter) => ({
+    const result = counters.map((counter: CounterLite) => ({
       CountersID: counter.CountersID,
       counterName: counter.Name,
       status: counter.status,
@@ -98,7 +98,7 @@ export async function GET() {
       assignedUserName: userMap.get(counter.CountersID)?.Name || null,
     }));
 
-    return NextResponse.json({ counters: result || [] });
+    return NextResponse.json({ counters: result });
   } catch (err) {
     console.error("Error fetching counters:", err);
     return NextResponse.json({ error: "Database error" }, { status: 500 });
@@ -108,39 +108,27 @@ export async function GET() {
 // ✅ POST /api/counters - OPTIMIZED
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    console.log("POST /api/counters - Received body:", body);
-
-    const { counterName, assignedService, extraServices } = body;
+    const body: unknown = await request.json();
+    const { counterName, assignedService, extraServices } = body as {
+      counterName?: string;
+      assignedService?: string | number;
+      extraServices?: Array<string | number>;
+    };
 
     if (!counterName || counterName.trim() === "") {
-      console.log("Validation failed: Counter name is empty");
-      return NextResponse.json(
-        { error: "Counter name is required" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Counter name is required" }, { status: 400 });
     }
 
     const existing = await prisma.counter.count({
-      where: {
-        Name: counterName.trim(),
-      },
+      where: { Name: counterName.trim() },
     });
 
     if (existing > 0) {
-      console.log("Validation failed: Counter name already exists");
-      return NextResponse.json(
-        { error: "Counter name already exists" },
-        { status: 409 }
-      );
+      return NextResponse.json({ error: "Counter name already exists" }, { status: 409 });
     }
 
-    if (!assignedService || assignedService === "") {
-      console.log("Validation failed: Main service is required");
-      return NextResponse.json(
-        { error: "Main service is required" },
-        { status: 400 }
-      );
+    if (!assignedService || String(assignedService).trim() === "") {
+      return NextResponse.json({ error: "Main service is required" }, { status: 400 });
     }
 
     const service1 = parseInt(String(assignedService), 10);
@@ -148,23 +136,13 @@ export async function POST(request: Request) {
     const service3 = extraServices?.[1] ? parseInt(String(extraServices[1]), 10) : 0;
     const service4 = extraServices?.[2] ? parseInt(String(extraServices[2]), 10) : 0;
 
-    console.log("Parsed services:", { service1, service2, service3, service4 });
-
     const serviceExists = await prisma.service.count({
-      where: {
-        ServiceID: service1,
-      },
+      where: { ServiceID: service1 },
     });
 
     if (serviceExists === 0) {
-      console.log("Service validation failed: Service", service1, "does not exist");
-      return NextResponse.json(
-        { error: "Selected service does not exist" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Selected service does not exist" }, { status: 400 });
     }
-
-    console.log("Service validation passed. Inserting counter...");
 
     await prisma.counter.create({
       data: {
@@ -178,8 +156,6 @@ export async function POST(request: Request) {
       },
     });
 
-    console.log("✅ Counter inserted successfully");
-
     return NextResponse.json(
       { success: true, message: "Counter added successfully" },
       { status: 201 }
@@ -187,8 +163,6 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error("❌ Error in POST /api/counters:", err);
     const errorMessage = err instanceof Error ? err.message : JSON.stringify(err);
-
-    console.error("Full error details:", { errorMessage });
 
     return NextResponse.json(
       { error: "Failed to add counter", details: errorMessage },
