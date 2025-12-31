@@ -49,7 +49,15 @@ export async function GET() {
     console.log(`Fetched calls in ${(endTime - startTime).toFixed(2)}ms`);
 
     // 🔥 OPTIMIZATION 3: Get service names in parallel batch query
-    const serviceIds = [...new Set(calls.map((c) => c.queue.ServiceID))];
+    const serviceIds = [
+      ...new Set(
+        calls.map(
+          (c: {
+            queue: { ServiceID: number };
+          }) => c.queue.ServiceID
+        )
+      ),
+    ];
 
     let serviceMap: Record<number, string> = {};
     if (serviceIds.length > 0) {
