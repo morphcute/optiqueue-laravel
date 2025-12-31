@@ -1,17 +1,13 @@
 "use client";
 
-export const dynamic = "force-dynamic";
-
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Clock,
   CheckCircle2,
   AlertCircle,
   Users,
-  ArrowLeft,
 } from "lucide-react";
-import Link from "next/link";
 
 type ApiStatus = "success" | "error";
 type TicketStatus = "Waiting" | "Called" | "Missed";
@@ -40,8 +36,7 @@ function mapStatus(ticket: ApiTicket): TicketStatus {
   return "Waiting";
 }
 
-export default function TicketPage() {
-  // ✅ use the dedicated hook for search params in client components
+function TicketContent() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token") ?? undefined;
 
@@ -49,7 +44,6 @@ export default function TicketPage() {
   const [error, setError] = useState<string | null>(null);
   const [ticket, setTicket] = useState<ApiTicket | null>(null);
 
-  // helper to fetch latest ticket snapshot from API
   const fetchTicket = async (tok: string, signal?: AbortSignal) => {
     const res = await fetch(
       `/api/queue/ticket-status?token=${encodeURIComponent(tok)}`,
@@ -70,9 +64,8 @@ export default function TicketPage() {
     return data.ticket;
   };
 
-  // load + poll once token is known
   useEffect(() => {
-    if (token === undefined) return; // searchParams not ready yet in some transitions
+    if (token === undefined) return;
     if (!token) {
       setError("Missing ticket token.");
       setLoading(false);
@@ -100,7 +93,7 @@ export default function TicketPage() {
         const t = await fetchTicket(token, controller.signal);
         setTicket(t);
       } catch {
-        // ignore polling errors; initial load already reported problems
+        // ignore polling errors
       }
     }, 5000);
 
@@ -150,8 +143,6 @@ export default function TicketPage() {
               </p>
             </div>
           </div>
-
-          
         </header>
 
         <main className="bg-slate-900/60 border border-slate-800 rounded-3xl shadow-[0_0_60px_rgba(15,23,42,0.8)] overflow-hidden">
@@ -186,7 +177,6 @@ export default function TicketPage() {
 
             {!loading && !error && ticket && status && (
               <div className="grid gap-8 md:grid-cols-[2fr,1.4fr]">
-                {/* Left: ticket number & meta */}
                 <section className="flex flex-col gap-6">
                   <div>
                     <p className="text-xs font-semibold text-slate-400 uppercase tracking-[0.25em] mb-2">
@@ -256,7 +246,6 @@ export default function TicketPage() {
                   </div>
                 </section>
 
-                {/* Right: instructions */}
                 <aside className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 flex flex-col gap-4">
                   <p className="text-xs font-semibold text-slate-400 uppercase tracking-[0.2em] mb-1">
                     What to expect
@@ -302,5 +291,13 @@ export default function TicketPage() {
         </main>
       </div>
     </div>
+  );
+}
+
+export default function TicketPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <TicketContent />
+    </Suspense>
   );
 }
