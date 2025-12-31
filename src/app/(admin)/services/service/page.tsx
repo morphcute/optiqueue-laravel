@@ -5,7 +5,7 @@ import { fetchServices } from "@/lib/api"; // ✅ Your working lib!
 export default async function ServiceListPage() {
   // ✅ Uses your PERFECT lib/api.ts fetchServices()
   const data = await fetchServices();
-  const services = Array.isArray(data.services) ? data.services : [];
+  const services = Array.isArray(data) ? data : [];  // ✅ CORRECT
   const lastUpdated = new Date().toLocaleString();
 
   return (
