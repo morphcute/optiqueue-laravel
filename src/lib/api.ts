@@ -1,6 +1,5 @@
 // ============================================
-// src/lib/api.ts - COMPLETE DIRECT PRISMA
-// Covers: dashboard, departments, services, counters, users
+// src/lib/api.ts - FIXED FOR ALL TABLES
 // ============================================
 import "server-only";
 import { prisma } from "@/lib/prisma";
@@ -23,7 +22,7 @@ export type MonthlyAnalytics = {
   year: string;
 };
 
-// ✅ DASHBOARD - All metrics
+// ✅ DASHBOARD - Perfect
 export async function fetchDashboardStats(): Promise<DashboardStats> {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -48,43 +47,75 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
   };
 }
 
-// ✅ DEPARTMENTS - With service count
+// ✅ DEPARTMENTS - FIXED: Plain object + string date
 export async function fetchDepartments() {
-  return prisma.department.findMany({
-    include: {
-      _count: { select: { services: true } }
+  const departments = await prisma.department.findMany({
+    select: {
+      departmentId: true,
+      name: true,
+      datecreated: true,
+      status: true
     },
     orderBy: { name: 'asc' }
   });
+
+  // ✅ Transform Date → string for DepartmentTable
+  return departments.map(dept => ({
+    departmentId: dept.departmentId,
+    name: dept.name,
+    datecreated: dept.datecreated.toLocaleDateString(),  // ✅ string
+    status: dept.status
+  }));
 }
 
-// ✅ SERVICES - With department info
+// ✅ SERVICES - FIXED: Plain object + string date
 export async function fetchServices(departmentId?: number) {
   const where = departmentId ? { departmentId } : {};
-  return prisma.service.findMany({
+  const services = await prisma.service.findMany({
     where,
-    include: { 
-      department: {
-        select: { name: true }
-      }
+    select: {
+      ServiceID: true,
+      Name: true,
+      departmentId: true,
+      Prefix: true,
+      status: true,
+      datecreated: true
     },
     orderBy: { Name: 'asc' }
   });
+
+  // ✅ Transform Date → string
+  return services.map(service => ({
+    ServiceID: service.ServiceID,
+    Name: service.Name,
+    departmentId: service.departmentId,
+    Prefix: service.Prefix,
+    status: service.status,
+    datecreated: service.datecreated.toLocaleDateString()  // ✅ string
+  }));
 }
 
-// ✅ COUNTERS - With service info
+// ✅ COUNTERS - FIXED: Plain object
 export async function fetchCounters() {
-  return prisma.counter.findMany({
-    include: {
-      service: {
-        select: { Name: true }
-      }
+  const counters = await prisma.counter.findMany({
+    select: {
+      CountersID: true,
+      Name: true,
+      AssignedService: true,
+      status: true
     },
     orderBy: { Name: 'asc' }
   });
+
+  return counters.map(counter => ({
+    CountersID: counter.CountersID,
+    Name: counter.Name,
+    AssignedService: counter.AssignedService,
+    status: counter.status
+  }));
 }
 
-// ✅ USERS - Admin view
+// ✅ USERS - Perfect (no dates)
 export async function fetchUsers() {
   return prisma.user.findMany({
     select: {
@@ -102,7 +133,7 @@ export async function fetchUsers() {
   });
 }
 
-// ✅ MONTHLY ANALYTICS
+// ✅ MONTHLY ANALYTICS - Perfect
 export async function fetchMonthlyAnalytics(year?: string): Promise<MonthlyAnalytics> {
   const targetYear = year || new Date().getFullYear().toString();
   const startDate = new Date(`${targetYear}-01-01`);
