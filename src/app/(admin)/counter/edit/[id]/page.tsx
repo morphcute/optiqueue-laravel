@@ -20,15 +20,18 @@ export default function EditCounterPage() {
     try {
       const res = await fetch(`/api/counters/${id}`);
       const data = await res.json();
+      console.log("Fetched counter:", data.counter); // Debug log
       setCounter(data.counter);
 
+      // ✅ FIXED: Properly extract extra services
       const extras: string[] = [];
-      if (data.counter.AssignedService1)
+      if (data.counter.AssignedService1 && data.counter.AssignedService1 !== 0)
         extras.push(String(data.counter.AssignedService1));
-      if (data.counter.AssignedService2)
+      if (data.counter.AssignedService2 && data.counter.AssignedService2 !== 0)
         extras.push(String(data.counter.AssignedService2));
-      if (data.counter.AssignedService3)
+      if (data.counter.AssignedService3 && data.counter.AssignedService3 !== 0)
         extras.push(String(data.counter.AssignedService3));
+      console.log("Extra services:", extras); // Debug log
       setExtraServices(extras);
     } catch (err) {
       console.error("Error fetching counter:", err);
@@ -89,6 +92,7 @@ export default function EditCounterPage() {
       if (res.ok) {
         toast.success("Counter updated successfully");
         // ✅ REFETCH counter data to update UI
+        setExtraServices([]); // Clear extra services first
         await fetchCounterData();
         setTimeout(() => router.push("/counter/counters"), 1500);
       } else {
