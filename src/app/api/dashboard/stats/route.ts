@@ -1,7 +1,8 @@
+// src/app/api/dashboard/stats/route.ts
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma"; // ✅ USE SHARED INSTANCE
-import { Prisma } from "@prisma/client"; // For Prisma.join() utility
+import prisma from "@/lib/prisma";
 
+// reuse the same Manila day helper as in /api/queue
 function getManilaDayBounds() {
   const now = new Date();
   const formatter = new Intl.DateTimeFormat("en-CA", {
@@ -21,23 +22,35 @@ function getManilaDayBounds() {
 }
 
 export async function GET() {
+  // TODO: replace with real logged-in user id from session/auth
   const userId = 1;
 
   try {
     const { startManila, endManila } = getManilaDayBounds();
 
+    // 1) Get user to know which counter they are assigned to
     const user = await prisma.user.findUnique({
       where: { UserID: userId },
-      select: { UserID: true, AssignedCounterID: true },
+      select: {
+        UserID: true,
+        AssignedCounterID: true,
+      },
     });
 
     if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 400 });
+      return NextResponse.json(
+        { error: "User not found" },
+        { status: 400 }
+      );
     }
 
+    // 2) Get that counter to know which service it is bound to
     const counter = await prisma.counter.findUnique({
       where: { CountersID: user.AssignedCounterID },
-      select: { CountersID: true, AssignedService: true },
+      select: {
+        CountersID: true,
+        AssignedService: true, // ServiceID
+      },
     });
 
     if (!counter) {
@@ -47,9 +60,13 @@ export async function GET() {
       );
     }
 
+    // 3) Get the base service and its department
     const baseService = await prisma.service.findUnique({
       where: { ServiceID: counter.AssignedService },
-      select: { ServiceID: true, departmentId: true },
+      select: {
+        ServiceID: true,
+        departmentId: true,
+      },
     });
 
     if (!baseService) {
@@ -59,8 +76,11 @@ export async function GET() {
       );
     }
 
+    const departmentId = baseService.departmentId;
+
+    // 4) Get all services in that department
     const services = await prisma.service.findMany({
-      where: { departmentId: baseService.departmentId },
+      where: { departmentId },
       select: { ServiceID: true },
     });
 
@@ -77,46 +97,54 @@ export async function GET() {
       });
     }
 
+    // 5) Stats for all queues in those services (department-scoped)
+    // Use the SAME Manila day bounds as /api/queue
+
+    // Total created today (by CreatedDateTime in Manila window)
     const [queued] = await prisma.$queryRaw<Array<{ count: bigint }>>`
-      SELECT COUNT(*) as count
-      FROM queues
-      WHERE ServiceID IN (${Prisma.join(serviceIds)})
+      SELECT COUNT(*) as count 
+      FROM queues 
+      WHERE ServiceID IN (${serviceIds.join(",")}) 
         AND CreatedDateTime >= ${startManila}
         AND CreatedDateTime <= ${endManila}
     `;
 
+    // Missed today (CreatedDateTime in Manila window)
     const [missed] = await prisma.$queryRaw<Array<{ count: bigint }>>`
-      SELECT COUNT(*) as count
-      FROM queues
-      WHERE ServiceID IN (${Prisma.join(serviceIds)})
-        AND Missed = 1
+      SELECT COUNT(*) as count 
+      FROM queues 
+      WHERE ServiceID IN (${serviceIds.join(",")}) 
+        AND Missed = 1 
         AND CreatedDateTime >= ${startManila}
         AND CreatedDateTime <= ${endManila}
     `;
 
+    // ✅ Served today = distinct queues called today (CalledDateTime in Manila window)
     const [servedToday] = await prisma.$queryRaw<Array<{ count: bigint }>>`
-      SELECT COUNT(DISTINCT q.QueueID) as count
+      SELECT COUNT(DISTINCT q.QueueID) as count 
       FROM calls c
       JOIN queues q ON c.QueueID = q.QueueID
-      WHERE q.ServiceID IN (${Prisma.join(serviceIds)})
-        AND q.Missed = 0
-        AND q.Called = 1
+      WHERE q.ServiceID IN (${serviceIds.join(",")})
+        AND q.Missed = 0 
+        AND q.Called = 1 
         AND c.CalledDateTime >= ${startManila}
         AND c.CalledDateTime <= ${endManila}
     `;
 
+    // ✅ Served all time = distinct queues ever served in this department
     const [servedTotal] = await prisma.$queryRaw<Array<{ count: bigint }>>`
-      SELECT COUNT(DISTINCT QueueID) as count
-      FROM queues
-      WHERE ServiceID IN (${Prisma.join(serviceIds)})
-        AND Missed = 0
+      SELECT COUNT(DISTINCT QueueID) as count 
+      FROM queues 
+      WHERE ServiceID IN (${serviceIds.join(",")}) 
+        AND Missed = 0 
         AND Called = 1
     `;
 
+    // Active (waiting now) across the department, for today's queues
     const [active] = await prisma.$queryRaw<Array<{ count: bigint }>>`
-      SELECT COUNT(*) as count
-      FROM queues
-      WHERE ServiceID IN (${Prisma.join(serviceIds)})
+      SELECT COUNT(*) as count 
+      FROM queues 
+      WHERE ServiceID IN (${serviceIds.join(",")}) 
         AND CreatedDateTime >= ${startManila}
         AND CreatedDateTime <= ${endManila}
         AND Missed = 0
