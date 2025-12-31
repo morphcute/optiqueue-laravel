@@ -148,7 +148,7 @@ export async function GET() {
                   ? formatTicketNumber(nowServing.TicketNumber, service.Prefix)
                   : null,
                 nowServingCallId,
-                waitingTickets: waitingTickets.map((t) =>
+                waitingTickets: waitingTickets.map((t: any) =>
                   formatTicketNumber(t.TicketNumber, service.Prefix)
                 ),
                 totalWaiting,
