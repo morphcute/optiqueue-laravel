@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
     const departmentTickets: { [key: string]: string[] } = {};
 
     // Initialize all departments
-    departments.forEach((dept) => {
+    departments.forEach((dept: { departmentId: number; name: string }) => {
       departmentTickets[dept.name] = [];
     });
 
@@ -70,7 +70,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Build ticket numbers
-    departments.forEach((dept) => {
+    departments.forEach((dept: { departmentId: number; name: string }) => {
       const deptQueues = queuesByDept.get(dept.departmentId) || [];
 
       const tickets = deptQueues.map((q) => {
