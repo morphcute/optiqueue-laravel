@@ -66,7 +66,7 @@ async function callNextFromParams(params: {
 
   // transaction + race safety
   for (let attempt = 0; attempt < 3; attempt++) {
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx: any) => {
       const nextQueue = await tx.queue.findFirst({
         where: {
           AND: [
