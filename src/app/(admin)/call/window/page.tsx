@@ -1,7 +1,6 @@
-// src/app/admin/call/window/page.tsx
 "use client";
 
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { Suspense, useEffect, useMemo, useState, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import toast, { Toaster } from "react-hot-toast";
 import { Phone, PhoneForwarded, ArrowRight, Users, ClipboardList, Search } from "lucide-react";
@@ -14,7 +13,7 @@ type SearchedTicket = {
   ServiceID: number;
 };
 
-export default function CallWindowPage() {
+function CallWindowContent() {
   const searchParams = useSearchParams();
   const userid = searchParams.get("userid");
   const counterid = searchParams.get("counterid");
@@ -638,5 +637,13 @@ export default function CallWindowPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function CallWindowPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <CallWindowContent />
+    </Suspense>
   );
 }
