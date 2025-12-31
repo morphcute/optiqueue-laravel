@@ -3,11 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")  // pooled (runtime)
-  directUrl = env("DIRECT_URL")    // direct (CLI)
+  provider = "postgresql"
+  url      = env("DIRECT_URL")
 }
-
 
 // ============================================
 // CORE TABLES
@@ -15,24 +13,24 @@ datasource db {
 
 model User {
   UserID            Int      @id @default(autoincrement())
-  Name              String   @db.VarChar(50)
-  Username          String   @db.VarChar(20)
-  Password          String   @db.LongText
-  Email             String   @db.VarChar(50)
-  Role              String   @db.VarChar(20)
+  Name              String
+  Username          String
+  Password          String
+  Email             String
+  Role              String
   AssignedCounterID Int
-  status            String   @default("Active") @db.VarChar(11)
-  LoggedIn          String   @default("No") @db.VarChar(10)
-  reset_token       String?  @db.VarChar(255)
+  status            String   @default("Active")
+  LoggedIn          String   @default("No")
+  reset_token       String?
   
   // User tracking
-  student_id        String?  @unique @db.VarChar(50)
+  student_id        String?  @unique
   total_queues_created Int   @default(0)
   total_no_shows       Int   @default(0)
   total_canceled       Int   @default(0)
   is_suspended         Boolean @default(false)
   suspended_until      DateTime?
-  suspension_reason    String? @db.Text
+  suspension_reason    String?
   queue_credits        Int   @default(10)
   
   // Relations
@@ -45,7 +43,7 @@ model User {
 
 model Customer {
   CustomerID  Int     @id @default(autoincrement())
-  PhoneNumber String  @db.VarChar(15)
+  PhoneNumber String
   
   queues Queue[]
   
@@ -54,9 +52,9 @@ model Customer {
 
 model Department {
   departmentId Int      @id @default(autoincrement())
-  name         String   @db.VarChar(50)
+  name         String
   datecreated  DateTime @default(now())
-  status       String   @db.VarChar(11)
+  status       String
   
   services Service[]
   
@@ -67,11 +65,11 @@ model Service {
   ServiceID      Int        @id @default(autoincrement())
   departmentId   Int
   department     Department @relation(fields: [departmentId], references: [departmentId], onDelete: NoAction, onUpdate: NoAction)
-  Name           String     @db.VarChar(100)
+  Name           String
   DefaultNumber  Int        @default(0)
-  Prefix         String     @db.VarChar(3)
-  status         String     @default("Active") @db.VarChar(11)
-  Instructions   String?    @db.Text
+  Prefix         String
+  status         String     @default("Active")
+  Instructions   String?
   datecreated    DateTime   @default(now())
   
   queues         Queue[]     @relation("ServiceQueues")
@@ -84,14 +82,14 @@ model Service {
 
 model Counter {
   CountersID       Int     @id @default(autoincrement())
-  Name             String  @db.VarChar(50)
+  Name             String
   AssignedService  Int
   service          Service @relation("AssignedService", fields: [AssignedService], references: [ServiceID], onDelete: NoAction, onUpdate: NoAction)
   AssignedService1 Int
   AssignedService2 Int
   AssignedService3 Int
   AssignedService4 Int
-  status           String  @default("Active") @db.VarChar(11)
+  status           String  @default("Active")
   
   calls Call[]
   
@@ -107,18 +105,18 @@ model Queue {
   transferredService   Service  @relation("TransferredServiceQueues", fields: [TransferredServiceID], references: [ServiceID], onDelete: NoAction, onUpdate: NoAction)
   CustomerID           Int
   customer             Customer @relation(fields: [CustomerID], references: [CustomerID], onDelete: NoAction, onUpdate: NoAction)
-  TicketNumber         String   @db.VarChar(11)
+  TicketNumber         String
   Called               Int      @default(0)
-  PreferredPrefix      String   @db.VarChar(25)
+  PreferredPrefix      String
   TransferredTicket    Int
   DefaultNumber        Int
   Missed               Int      @default(0)
   CreatedDateTime      DateTime @default(now())
-  token                String   @unique @db.VarChar(255)
+  token                String   @unique
   
-  // User tracking (optional - for logged-in users)
+  // User tracking
   user_id              Int?
-  created_from         String?  @default("station") @db.VarChar(20)
+  created_from         String?  @default("station")
   was_no_show          Boolean  @default(false)
   canceled_by_user     Boolean  @default(false)
   
@@ -132,17 +130,15 @@ model Queue {
 }
 
 model Call {
-  CallID         Int      @id @default(autoincrement())
-  QueueID        Int
-  queue          Queue    @relation(fields: [QueueID], references: [QueueID], onDelete: NoAction, onUpdate: NoAction)
-  CountersID     Int
-  counter        Counter  @relation(fields: [CountersID], references: [CountersID], onDelete: NoAction, onUpdate: NoAction)
-  UsersID        Int
-  user           User     @relation(fields: [UsersID], references: [UserID], onDelete: NoAction, onUpdate: NoAction)
-  CalledDateTime DateTime @default(now())
-
-  // ✅ add this
-  AnnouncedDateTime DateTime? @db.DateTime(0)
+  CallID             Int      @id @default(autoincrement())
+  QueueID            Int
+  queue              Queue    @relation(fields: [QueueID], references: [QueueID], onDelete: NoAction, onUpdate: NoAction)
+  CountersID         Int
+  counter            Counter  @relation(fields: [CountersID], references: [CountersID], onDelete: NoAction, onUpdate: NoAction)
+  UsersID            Int
+  user               User     @relation(fields: [UsersID], references: [UserID], onDelete: NoAction, onUpdate: NoAction)
+  CalledDateTime     DateTime @default(now())
+  AnnouncedDateTime  DateTime?
 
   @@index([QueueID])
   @@index([CountersID])
@@ -150,11 +146,10 @@ model Call {
   @@map("calls")
 }
 
-
 model QrScan {
-  id         Int       @id @default(autoincrement())
-  token      String    @unique @db.VarChar(255)
-  scanned    Boolean   @default(false) @db.TinyInt
+  id         Int      @id @default(autoincrement())
+  token      String   @unique
+  scanned    Boolean  @default(false)
   scanned_at DateTime?
   
   @@map("qr_scans")
@@ -162,18 +157,18 @@ model QrScan {
 
 model Notice {
   id   Int      @id @default(autoincrement())
-  note String?  @db.Text
-  date DateTime? @db.Date
+  note String?
+  date DateTime?
   
   @@map("notice")
 }
 
 model Video {
   id         Int     @id @default(autoincrement())
-  title      String  @db.VarChar(255)
-  url        String  @db.VarChar(255)
-  isLoop     Boolean @default(false) @db.TinyInt
-  isSelected Boolean @default(false) @db.TinyInt
+  title      String
+  url        String
+  isLoop     Boolean @default(false)
+  isSelected Boolean @default(false)
   
   @@map("videos")
 }
@@ -184,8 +179,8 @@ model AbuseLog {
   user          User     @relation(fields: [user_id], references: [UserID], onDelete: Cascade)
   queue_id      Int?
   queue         Queue?   @relation(fields: [queue_id], references: [QueueID], onDelete: SetNull)
-  abuse_type    String   @db.VarChar(50)
-  details       String?  @db.Text
+  abuse_type    String
+  details       String?
   auto_detected Boolean  @default(true)
   created_at    DateTime @default(now())
   
@@ -198,7 +193,7 @@ model Session {
   id            Int      @id @default(autoincrement())
   user_id       Int
   user          User     @relation(fields: [user_id], references: [UserID], onDelete: Cascade)
-  session_token String   @unique @db.VarChar(255)
+  session_token String   @unique
   expires_at    DateTime
   created_at    DateTime @default(now())
   
