@@ -84,7 +84,7 @@ export async function GET() {
       select: { ServiceID: true },
     });
 
-    const serviceIds = services.map((s) => s.ServiceID);
+    const serviceIds = services.map((s: { ServiceID: number }) => s.ServiceID);
 
     if (serviceIds.length === 0) {
       return NextResponse.json({
