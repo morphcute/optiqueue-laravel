@@ -25,11 +25,9 @@ type UserLite = {
   AssignedCounterID: number;
 };
 
-// ✅ GET /api/counters - OPTIMIZED
+// ✅ GET /api/counters - FIXED & COMPLETE
 export async function GET() {
   try {
-    const startTime = performance.now();
-
     const counters: CounterLite[] = await prisma.counter.findMany({
       select: {
         CountersID: true,
@@ -44,41 +42,43 @@ export async function GET() {
       orderBy: { CountersID: "asc" },
     });
 
-    const endTime = performance.now();
-    console.log(`Fetched counters in ${(endTime - startTime).toFixed(2)}ms`);
+    // Only fetch services that actually exist (filter out 0 and null)
+    const serviceIds = Array.from(
+      new Set(
+        counters
+          .flatMap((c: CounterLite) => [
+            c.AssignedService,
+            c.AssignedService1,
+            c.AssignedService2,
+            c.AssignedService3,
+            c.AssignedService4,
+          ])
+          .filter((id): id is number => Boolean(id) && id !== 0)
+      )
+    );
 
-    // 🔥 OPTIMIZATION 2: Get all service IDs at once
-    const serviceIds = new Set<number>();
-    for (const counter of counters) {
-      if (counter.AssignedService) serviceIds.add(counter.AssignedService);
-      if (counter.AssignedService1) serviceIds.add(counter.AssignedService1);
-      if (counter.AssignedService2) serviceIds.add(counter.AssignedService2);
-      if (counter.AssignedService3) serviceIds.add(counter.AssignedService3);
-      if (counter.AssignedService4) serviceIds.add(counter.AssignedService4);
+    let serviceMap = new Map<number, string>();
+    if (serviceIds.length > 0) {
+      const services: ServiceLite[] = await prisma.service.findMany({
+        where: { ServiceID: { in: serviceIds } },
+        select: { ServiceID: true, Name: true },
+      });
+      serviceMap = new Map(services.map((s: ServiceLite) => [s.ServiceID, s.Name]));
     }
 
-    const services: ServiceLite[] = await prisma.service.findMany({
-      where: { ServiceID: { in: Array.from(serviceIds) } },
-      select: { ServiceID: true, Name: true },
-    });
+    // Fetch users - removed status filter to avoid errors
+    let userMap = new Map<number, UserLite>();
+    const counterIds = counters.map((c: CounterLite) => c.CountersID);
 
-    const serviceMap = new Map<number, string>(
-      services.map((s: ServiceLite) => [s.ServiceID, s.Name])
-    );
-
-    const users: UserLite[] = await prisma.user.findMany({
-      where: {
-        status: "Active",
-        AssignedCounterID: {
-          in: counters.map((c: CounterLite) => c.CountersID), // ✅ no implicit any
+    if (counterIds.length > 0) {
+      const users: UserLite[] = await prisma.user.findMany({
+        where: {
+          AssignedCounterID: { in: counterIds },
         },
-      },
-      select: { UserID: true, Name: true, AssignedCounterID: true },
-    });
-
-    const userMap = new Map<number, UserLite>(
-      users.map((u: UserLite) => [u.AssignedCounterID, u])
-    );
+        select: { UserID: true, Name: true, AssignedCounterID: true },
+      });
+      userMap = new Map(users.map((u: UserLite) => [u.AssignedCounterID, u]));
+    }
 
     const result = counters.map((counter: CounterLite) => ({
       CountersID: counter.CountersID,
@@ -89,23 +89,29 @@ export async function GET() {
       AssignedService2: counter.AssignedService2,
       AssignedService3: counter.AssignedService3,
       AssignedService4: counter.AssignedService4,
-      serviceName: serviceMap.get(counter.AssignedService) || null,
-      serviceName1: serviceMap.get(counter.AssignedService1) || null,
-      serviceName2: serviceMap.get(counter.AssignedService2) || null,
-      serviceName3: serviceMap.get(counter.AssignedService3) || null,
-      serviceName4: serviceMap.get(counter.AssignedService4) || null,
+      serviceName: counter.AssignedService ? (serviceMap.get(counter.AssignedService) || null) : null,
+      serviceName1: counter.AssignedService1 ? (serviceMap.get(counter.AssignedService1) || null) : null,
+      serviceName2: counter.AssignedService2 ? (serviceMap.get(counter.AssignedService2) || null) : null,
+      serviceName3: counter.AssignedService3 ? (serviceMap.get(counter.AssignedService3) || null) : null,
+      serviceName4: counter.AssignedService4 ? (serviceMap.get(counter.AssignedService4) || null) : null,
       assignedUserId: userMap.get(counter.CountersID)?.UserID || null,
       assignedUserName: userMap.get(counter.CountersID)?.Name || null,
     }));
 
     return NextResponse.json({ counters: result });
   } catch (err) {
-    console.error("Error fetching counters:", err);
-    return NextResponse.json({ error: "Database error" }, { status: 500 });
+    console.error("❌ Error in GET /api/counters:", err);
+    return NextResponse.json(
+      {
+        error: "Database error",
+        details: err instanceof Error ? err.message : String(err),
+      },
+      { status: 500 }
+    );
   }
 }
 
-// ✅ POST /api/counters - OPTIMIZED
+// ✅ POST /api/counters - COMPLETE
 export async function POST(request: Request) {
   try {
     const body: unknown = await request.json();
@@ -116,7 +122,10 @@ export async function POST(request: Request) {
     };
 
     if (!counterName || counterName.trim() === "") {
-      return NextResponse.json({ error: "Counter name is required" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Counter name is required" },
+        { status: 400 }
+      );
     }
 
     const existing = await prisma.counter.count({
@@ -124,24 +133,39 @@ export async function POST(request: Request) {
     });
 
     if (existing > 0) {
-      return NextResponse.json({ error: "Counter name already exists" }, { status: 409 });
+      return NextResponse.json(
+        { error: "Counter name already exists" },
+        { status: 409 }
+      );
     }
 
     if (!assignedService || String(assignedService).trim() === "") {
-      return NextResponse.json({ error: "Main service is required" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Main service is required" },
+        { status: 400 }
+      );
     }
 
     const service1 = parseInt(String(assignedService), 10);
-    const service2 = extraServices?.[0] ? parseInt(String(extraServices[0]), 10) : 0;
-    const service3 = extraServices?.[1] ? parseInt(String(extraServices[1]), 10) : 0;
-    const service4 = extraServices?.[2] ? parseInt(String(extraServices[2]), 10) : 0;
+    const service2 = extraServices?.[0]
+      ? parseInt(String(extraServices[0]), 10)
+      : 0;
+    const service3 = extraServices?.[1]
+      ? parseInt(String(extraServices[1]), 10)
+      : 0;
+    const service4 = extraServices?.[2]
+      ? parseInt(String(extraServices[2]), 10)
+      : 0;
 
     const serviceExists = await prisma.service.count({
       where: { ServiceID: service1 },
     });
 
     if (serviceExists === 0) {
-      return NextResponse.json({ error: "Selected service does not exist" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Selected service does not exist" },
+        { status: 400 }
+      );
     }
 
     await prisma.counter.create({
