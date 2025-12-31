@@ -1,9 +1,11 @@
-// src/app/api/users/route.ts
+// src/app/api/users/route.ts - ✅ FIXED COUNTER JOIN
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 
-// ✅ GET /api/users
+export const dynamic = "force-dynamic";
+
+// ✅ GET /api/users - FIXED COUNTER JOIN
 export async function GET() {
   try {
     const rows = await prisma.$queryRaw<
@@ -16,10 +18,16 @@ export async function GET() {
         counterName: string | null;
       }>
     >`
-      SELECT u.UserID, u.Name, u.Email, u.Role, u.status, c.Name as counterName
-      FROM users u
-      LEFT JOIN counters c ON u.AssignedCounterID = c.CountersID
-      ORDER BY u.UserID ASC
+      SELECT 
+        u."UserID", 
+        u."Name", 
+        u."Email", 
+        u."Role", 
+        u."status", 
+        COALESCE(c."Name", NULL) as "counterName"
+      FROM "users" u
+      LEFT JOIN "counters" c ON u."AssignedCounterID" = c."CountersID"
+      ORDER BY u."UserID" ASC
     `;
     
     return NextResponse.json({ users: rows || [] });
@@ -29,7 +37,7 @@ export async function GET() {
   }
 }
 
-// ✅ POST /api/users
+// POST remains the same ✅
 export async function POST(req: Request) {
   try {
     const { name, email, password, role, assignedCounterId } = await req.json();
@@ -41,7 +49,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // ✅ If Staff → must assign counter
     if (role === "Staff" && !assignedCounterId) {
       return NextResponse.json(
         { error: "Staff users must be assigned to a counter" },
@@ -49,11 +56,9 @@ export async function POST(req: Request) {
       );
     }
 
-    // check duplicate name/email
-    const dup = await prisma.$queryRaw<
-      Array<{ UserID: number }>
-    >`
-      SELECT UserID FROM users WHERE Name = ${name} OR Email = ${email}
+    const dup = await prisma.$queryRaw<Array<{ UserID: number }>>`
+      SELECT "UserID" FROM "users" 
+      WHERE LOWER("Name") = LOWER(${name}) OR LOWER("Email") = LOWER(${email})
     `;
     
     if (dup.length > 0) {
@@ -63,14 +68,11 @@ export async function POST(req: Request) {
       );
     }
 
-    // check if counter already taken (only if provided)
     if (assignedCounterId) {
-      const taken = await prisma.$queryRaw<
-        Array<{ UserID: number }>
-      >`
-        SELECT UserID FROM users 
-        WHERE AssignedCounterID = ${assignedCounterId} 
-          AND status = 'Active'
+      const taken = await prisma.$queryRaw<Array<{ UserID: number }>>`
+        SELECT "UserID" FROM "users" 
+        WHERE "AssignedCounterID" = ${Number(assignedCounterId)} 
+          AND "status" = 'Active'
       `;
       
       if (taken.length > 0) {
@@ -81,19 +83,14 @@ export async function POST(req: Request) {
       }
     }
 
-    // hash password
     const hashedPassword = await bcrypt.hash(password, 10);
-
-    // ✅ Generate Username automatically from email (before @)
     const username = email.split("@")[0];
-
-    // ✅ If Admin has no counter → set AssignedCounterID = 0
     const counterValue = role === "Administrator" && !assignedCounterId
       ? 0
-      : assignedCounterId;
+      : Number(assignedCounterId || 0);
 
     await prisma.$executeRaw`
-      INSERT INTO users (Name, Username, Password, Email, Role, AssignedCounterID, status)
+      INSERT INTO "users" ("Name", "Username", "Password", "Email", "Role", "AssignedCounterID", "status")
       VALUES (${name}, ${username}, ${hashedPassword}, ${email}, ${role}, ${counterValue}, 'Active')
     `;
 

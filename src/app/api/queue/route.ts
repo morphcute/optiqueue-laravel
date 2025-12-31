@@ -1,6 +1,6 @@
-// src/app/api/queue/route.ts
+// src/app/api/queue/route.ts - ✅ VERCEL + POSTGRES
 import { NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
+import { prisma } from "@/lib/prisma";
 
 type QueueRow = {
   QueueID: number;
@@ -11,91 +11,70 @@ type QueueRow = {
   CalledDateTime: Date | null;
 };
 
-// Helper: get start/end of "today" in Asia/Manila as JS Date
 function getManilaDayBounds() {
   const now = new Date();
   const formatter = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Manila",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
+    year: "numeric", month: "2-digit", day: "2-digit",
   });
-
-  const [{ value: year }, , { value: month }, , { value: day }] =
-    formatter.formatToParts(now);
-
-  const startManila = new Date(`${year}-${month}-${day}T00:00:00+08:00`);
-  const endManila = new Date(`${year}-${month}-${day}T23:59:59.999+08:00`);
-
-  return { startManila, endManila };
+  const [{ value: year }, , { value: month }, , { value: day }] = formatter.formatToParts(now);
+  return {
+    startManila: new Date(`${year}-${month}-${day}T00:00:00+08:00`),
+    endManila: new Date(`${year}-${month}-${day}T23:59:59.999+08:00`)
+  };
 }
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
     const { startManila, endManila } = getManilaDayBounds();
+    
+    // ✅ DEBUG LOGS (Vercel Functions tab)
+    console.log("🕐 Vercel Queue API - Manila bounds:", {
+      start: startManila.toISOString(),
+      end: endManila.toISOString()
+    });
 
-    // 1) Mark all queues created before today's Manila midnight as missed
+    // Mark missed queues
     await prisma.$executeRaw`
-      UPDATE queues
-      SET Missed = 1
-      WHERE Missed = 0
-        AND Called = 0
-        AND CreatedDateTime < ${startManila}
+      UPDATE "queues" SET "Missed" = 1 
+      WHERE "Missed" = 0 AND "Called" = 0 AND "CreatedDateTime" < ${startManila}
     `;
 
-    // 2) Fetch only today's queues (Manila day) + today's calls
     const rows = await prisma.$queryRaw<QueueRow[]>`
       SELECT 
-        q.QueueID         AS "QueueID",
-        q.TicketNumber    AS "TicketNumber",
-        s.Name            AS "ServiceName",
-        q.CreatedDateTime AS "CreatedDateTime",
-        CASE
-          WHEN c.CallID IS NOT NULL THEN 'Called'
-          WHEN q.Missed = 1 THEN 'Missed'
-          ELSE 'Waiting'
-        END               AS "Status",
-        c.CalledDateTime  AS "CalledDateTime"
-      FROM queues q
-      LEFT JOIN calls c ON q.QueueID = c.QueueID
-      JOIN services s ON q.ServiceID = s.ServiceID
-      WHERE q.CreatedDateTime >= ${startManila}
-        AND q.CreatedDateTime <= ${endManila}
-        AND q.Missed = 0
-
-      UNION
-
-      SELECT 
-        q.QueueID         AS "QueueID",
-        q.TicketNumber    AS "TicketNumber",
-        s.Name            AS "ServiceName",
-        q.CreatedDateTime AS "CreatedDateTime",
-        'Called'          AS "Status",
-        c.CalledDateTime  AS "CalledDateTime"
-      FROM calls c
-      LEFT JOIN queues q ON c.QueueID = q.QueueID
-      LEFT JOIN services s ON q.ServiceID = s.ServiceID
-      WHERE c.CalledDateTime >= ${startManila}
-        AND c.CalledDateTime <= ${endManila}
-
-      ORDER BY "CreatedDateTime" ASC
+        q."QueueID", q."TicketNumber", s."Name" AS "ServiceName",
+        q."CreatedDateTime", 
+        CASE 
+          WHEN c."CallID" IS NOT NULL THEN 'Called'
+          WHEN q."Missed" = 1 THEN 'Missed' 
+          ELSE 'Waiting' 
+        END AS "Status",
+        c."CalledDateTime"
+      FROM "queues" q
+      LEFT JOIN "calls" c ON q."QueueID" = c."QueueID"
+      JOIN "services" s ON q."ServiceID" = s."ServiceID"
+      WHERE q."CreatedDateTime" >= ${startManila} 
+        AND q."CreatedDateTime" <= ${endManila}
+        AND q."Missed" = 0
+      ORDER BY q."CreatedDateTime" ASC
     `;
 
-    // 3) Deduplicate by QueueID
     const map = new Map<number, QueueRow>();
     for (const row of rows) {
-      if (!map.has(row.QueueID)) {
-        map.set(row.QueueID, row);
-      }
+      if (!map.has(row.QueueID)) map.set(row.QueueID, row);
     }
     const uniqueRows = Array.from(map.values());
 
-    return NextResponse.json({ queues: uniqueRows });
+    console.log("📊 Vercel Queue result:", { rawCount: rows.length, unique: uniqueRows.length });
+
+    return NextResponse.json({ 
+      queues: uniqueRows,
+      debug: { startManila: startManila.toISOString(), count: uniqueRows.length }
+    });
   } catch (err: any) {
-    console.error("Queue API error:", err.message);
-    return NextResponse.json(
-      { error: "Database query failed", details: err.message },
-      { status: 500 }
-    );
+    console.error("Vercel Queue API error:", err.message);
+    return NextResponse.json({ error: "Failed", details: err.message }, { status: 500 });
   }
 }
