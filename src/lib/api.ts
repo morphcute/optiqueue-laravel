@@ -71,7 +71,7 @@ export async function fetchDepartments() {
   }));
 }
 
-// ✅ SERVICES - FIXED: Plain object + string date
+// ✅ SERVICES - FIXED: Plain object + string date + department name
 export async function fetchServices(departmentId?: number) {
   const where = departmentId ? { departmentId } : {};
   const services = await prisma.service.findMany({
@@ -82,16 +82,22 @@ export async function fetchServices(departmentId?: number) {
       departmentId: true,
       Prefix: true,
       status: true,
-      datecreated: true
+      datecreated: true,
+      department: {
+        select: {
+          name: true
+        }
+      }
     },
     orderBy: { Name: 'asc' }
   });
 
-  // ✅ Transform Date → string
+  // ✅ Transform Date → string + include department name
   return services.map(service => ({
     ServiceID: service.ServiceID,
     Name: service.Name,
     departmentId: service.departmentId,
+    departmentName: service.department?.name || "N/A",
     Prefix: service.Prefix,
     status: service.status,
     datecreated: service.datecreated.toLocaleDateString()  // ✅ string
