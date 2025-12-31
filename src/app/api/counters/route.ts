@@ -3,12 +3,16 @@ import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
+type ServiceLite = {
+  ServiceID: number;
+  Name: string;
+};
+
 // ✅ GET /api/counters - OPTIMIZED
 export async function GET() {
   try {
     const startTime = performance.now();
 
-    // 🔥 OPTIMIZATION 1: Use Prisma relations instead of raw SQL with 5 JOINs
     const counters = await prisma.counter.findMany({
       select: {
         CountersID: true,
@@ -38,8 +42,8 @@ export async function GET() {
       if (counter.AssignedService4) serviceIds.add(counter.AssignedService4);
     }
 
-    // Get all services in ONE query
-    const services = await prisma.service.findMany({
+    // ✅ type the result so callbacks don't become implicit any
+    const services: ServiceLite[] = await prisma.service.findMany({
       where: {
         ServiceID: {
           in: Array.from(serviceIds),
@@ -51,7 +55,10 @@ export async function GET() {
       },
     });
 
-    const serviceMap = new Map(services.map((s) => [s.ServiceID, s.Name]));
+    // ✅ typed Map
+    const serviceMap = new Map<number, string>(
+      services.map((s) => [s.ServiceID, s.Name])
+    );
 
     // Get all active users assigned to counters
     const users = await prisma.user.findMany({
@@ -68,7 +75,9 @@ export async function GET() {
       },
     });
 
-    const userMap = new Map(users.map((u) => [u.AssignedCounterID, u]));
+    const userMap = new Map<number, (typeof users)[number]>(
+      users.map((u) => [u.AssignedCounterID, u])
+    );
 
     // 🔥 OPTIMIZATION 3: Transform in memory
     const result = counters.map((counter) => ({
@@ -104,7 +113,6 @@ export async function POST(request: Request) {
 
     const { counterName, assignedService, extraServices } = body;
 
-    // Validate input
     if (!counterName || counterName.trim() === "") {
       console.log("Validation failed: Counter name is empty");
       return NextResponse.json(
@@ -113,7 +121,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // 🔥 OPTIMIZATION: Use Prisma to check existence (better than raw query)
     const existing = await prisma.counter.count({
       where: {
         Name: counterName.trim(),
@@ -128,7 +135,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Main service is required
     if (!assignedService || assignedService === "") {
       console.log("Validation failed: Main service is required");
       return NextResponse.json(
@@ -137,15 +143,13 @@ export async function POST(request: Request) {
       );
     }
 
-    // Parse services (use 0 for empty)
-    const service1 = parseInt(String(assignedService));
-    const service2 = extraServices?.[0] ? parseInt(String(extraServices[0])) : 0;
-    const service3 = extraServices?.[1] ? parseInt(String(extraServices[1])) : 0;
-    const service4 = extraServices?.[2] ? parseInt(String(extraServices[2])) : 0;
+    const service1 = parseInt(String(assignedService), 10);
+    const service2 = extraServices?.[0] ? parseInt(String(extraServices[0]), 10) : 0;
+    const service3 = extraServices?.[1] ? parseInt(String(extraServices[1]), 10) : 0;
+    const service4 = extraServices?.[2] ? parseInt(String(extraServices[2]), 10) : 0;
 
     console.log("Parsed services:", { service1, service2, service3, service4 });
 
-    // 🔥 OPTIMIZATION: Use Prisma to verify service exists
     const serviceExists = await prisma.service.count({
       where: {
         ServiceID: service1,
@@ -162,7 +166,6 @@ export async function POST(request: Request) {
 
     console.log("Service validation passed. Inserting counter...");
 
-    // 🔥 OPTIMIZATION: Use Prisma create instead of raw execute
     await prisma.counter.create({
       data: {
         Name: counterName.trim(),
@@ -188,10 +191,7 @@ export async function POST(request: Request) {
     console.error("Full error details:", { errorMessage });
 
     return NextResponse.json(
-      {
-        error: "Failed to add counter",
-        details: errorMessage,
-      },
+      { error: "Failed to add counter", details: errorMessage },
       { status: 500 }
     );
   }
