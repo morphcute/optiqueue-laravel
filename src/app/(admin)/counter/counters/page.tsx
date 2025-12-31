@@ -2,6 +2,8 @@
 import CounterTable from "@/components/counters/counter-table";
 import { fetchCounters } from "@/lib/api"; // ✅ Use lib function
 
+export const revalidate = 0; // ✅ Disable caching - always fetch fresh data
+
 export default async function CounterListPage() {
   try {
     // ✅ Fetch counters from lib (which includes service names & users)

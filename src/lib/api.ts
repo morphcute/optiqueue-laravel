@@ -95,7 +95,7 @@ export async function fetchServices(departmentId?: number) {
   }));
 }
 
-// ✅ COUNTERS - FIXED: Fetches service names & assigned users
+// ✅ COUNTERS - FIXED: Fetches service names & assigned users (NO CACHE)
 export async function fetchCounters() {
   const counters = await prisma.counter.findMany({
     select: {
