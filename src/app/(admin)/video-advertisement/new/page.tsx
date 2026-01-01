@@ -26,10 +26,10 @@ export default function AddVideoPage() {
       return;
     }
 
-    // ✅ Validate file size (25MB for Hobby plan)
-    const MAX_SIZE = 25 * 1024 * 1024;
+    // ✅ Validate file size (20MB for Netlify)
+    const MAX_SIZE = 20 * 1024 * 1024;
     if (file.size > MAX_SIZE) {
-      toast.error(`File too large (${(file.size / 1024 / 1024).toFixed(1)}MB). Max 25MB.`);
+      toast.error(`File too large (${(file.size / 1024 / 1024).toFixed(1)}MB). Max 20MB.`);
       return;
     }
 
@@ -150,15 +150,15 @@ export default function AddVideoPage() {
                         <p className="text-xs text-muted-foreground">
                           Size: {(file.size / 1024 / 1024).toFixed(2)} MB
                         </p>
-                        {file.size > 25 * 1024 * 1024 && (
+                        {file.size > 20 * 1024 * 1024 && (
                           <p className="text-xs text-destructive mt-1">
-                            ⚠️ File exceeds 25MB limit
+                            ⚠️ File exceeds 20MB limit
                           </p>
                         )}
                       </div>
                     ) : (
                       <p className="text-xs text-muted-foreground mt-2">
-                        Supported: MP4, WebM, MOV, MPEG (Max 25MB)
+                        Supported: MP4, WebM, MOV, MPEG (Max 20MB)
                       </p>
                     )}
                   </div>
