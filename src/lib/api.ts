@@ -26,22 +26,35 @@ export type MonthlyAnalytics = {
 };
 
 // ============================================
-// HELPER: Get Manila day bounds
+// HELPER: Get Manila day bounds (FIXED)
 // ============================================
 function getManilaDayBounds() {
+  // Get timestamp now
   const now = new Date();
-  const formatter = new Intl.DateTimeFormat("en-CA", {
+  
+  // Format as Manila time string (YYYY-MM-DD)
+  const manilaFormatter = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Manila",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   });
-  const [{ value: year }, , { value: month }, , { value: day }] = 
-    formatter.formatToParts(now);
+  
+  const manilaDateString = manilaFormatter.format(now);
+  
+  // Create UTC dates from Manila date string
+  // Manila is UTC+8, so we need to calculate the correct UTC boundaries
+  const [year, month, day] = manilaDateString.split("-");
+  
+  // Manila start (00:00 Manila = 16:00 previous day UTC)
+  const startManila = new Date(`${year}-${month}-${day}T00:00:00+08:00`);
+  
+  // Manila end (23:59:59 Manila = 15:59:59 next day UTC)
+  const endManila = new Date(`${year}-${month}-${day}T23:59:59.999+08:00`);
   
   return {
-    startManila: new Date(`${year}-${month}-${day}T00:00:00+08:00`),
-    endManila: new Date(`${year}-${month}-${day}T23:59:59.999+08:00`),
+    startManila,
+    endManila,
   };
 }
 

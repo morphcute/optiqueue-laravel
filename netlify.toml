@@ -1,17 +1,13 @@
 [build]
   command = "pnpm run build"
   publish = ".next"
-  functions = ".netlify/functions"
-
-[functions]
-  node_bundler = "esbuild"
-
-[[redirects]]
-  from = "/api/*"
-  to = "/.netlify/functions/:splat"
-  status = 200
 
 [env]
   [env.production]
-    # Video upload timeout
-    functions = { node_bundler = "esbuild", external_node_modules = ["@prisma/client"] }
+    NODE_ENV = "production"
+
+[[headers]]
+  for = "/api/*"
+  [headers.values]
+    "Cache-Control" = "no-cache, no-store, must-revalidate"
+    "Content-Type" = "application/json"
