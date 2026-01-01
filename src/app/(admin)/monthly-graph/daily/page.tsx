@@ -4,15 +4,19 @@ import { useEffect, useState } from "react";
 import {
   LineChart,
   Line,
+  AreaChart,
+  Area,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
   Legend,
   ResponsiveContainer,
+  BarChart,
+  Bar,
 } from "recharts";
 import toast, { Toaster } from "react-hot-toast";
-import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
+import { Calendar, ChevronLeft, ChevronRight, TrendingUp } from "lucide-react";
 
 export default function DailyListPage() {
   const [data, setData] = useState<any[]>([]);
@@ -21,6 +25,8 @@ export default function DailyListPage() {
   const [avgDaily, setAvgDaily] = useState(0);
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [weekRange, setWeekRange] = useState("");
+  const [chartType, setChartType] = useState<"area" | "line" | "bar">("area");
+  const [maxDaily, setMaxDaily] = useState(0);
 
   useEffect(() => {
     fetchData();
@@ -45,24 +51,19 @@ export default function DailyListPage() {
   // Get week number in Manila timezone (ISO 8601)
   function getWeekNumber(date: Date) {
     const manilaDate = getManilaDate(date);
-    
-    // Create a proper date for the Manila date
+
     const year = manilaDate.getFullYear();
     const month = manilaDate.getMonth();
     const day = manilaDate.getDate();
-    
-    // Get day of week (0 = Sunday, 1 = Monday, etc.)
+
     const tempDate = new Date(year, month, day);
     const dayOfWeek = tempDate.getDay();
-    
-    // Calculate which Thursday of the week we're in
+
     const diff = tempDate.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1) + 3;
     const thursday = new Date(year, month, diff);
-    
-    // Get first day of year
+
     const yearStart = new Date(year, 0, 1);
-    
-    // Calculate week number
+
     const weekNum = Math.ceil(((thursday.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
     return weekNum;
   }
@@ -89,12 +90,11 @@ export default function DailyListPage() {
     const manilaDate = getManilaDate(selectedDate);
     let year = manilaDate.getFullYear();
     let week = getWeekNumber(manilaDate);
-    
-    // Handle week 53 - it belongs to next year as week 1
+
     if (week > 52) {
       week = 53;
     }
-    
+
     const range = getWeekRange(selectedDate);
     setWeekRange(range);
 
@@ -102,18 +102,19 @@ export default function DailyListPage() {
       const res = await fetch(`/api/analytics/daily?year=${year}&week=${week}`);
       if (res.ok) {
         const result = await res.json();
-        setData(result.data || []);
+        const chartData = result.data || [];
+        setData(chartData);
 
-        if (result.data && result.data.length > 0) {
-          const total = result.data.reduce(
-            (sum: number, item: any) => sum + item.count,
-            0
-          );
+        if (chartData && chartData.length > 0) {
+          const total = chartData.reduce((sum: number, item: any) => sum + item.count, 0);
+          const max = Math.max(...chartData.map((d: any) => d.count));
           setTotalQueues(total);
-          setAvgDaily(Math.round(total / result.data.length));
+          setMaxDaily(max);
+          setAvgDaily(Math.round(total / chartData.length));
         } else {
           setTotalQueues(0);
           setAvgDaily(0);
+          setMaxDaily(0);
         }
       } else {
         toast.error("Failed to load data");
@@ -152,7 +153,7 @@ export default function DailyListPage() {
           y={0}
           dy={12}
           textAnchor="middle"
-          className="fill-foreground text-[11px] sm:text-[13px] font-medium"
+          className="fill-gray-600 dark:fill-gray-400 text-[11px] sm:text-[12px] font-medium"
         >
           {payload.value}
         </text>
@@ -169,7 +170,7 @@ export default function DailyListPage() {
           y={0}
           dy={4}
           textAnchor="end"
-          className="fill-foreground text-[11px] sm:text-[13px]"
+          className="fill-gray-600 dark:fill-gray-400 text-[11px] sm:text-[12px]"
         >
           {payload.value}
         </text>
@@ -182,18 +183,10 @@ export default function DailyListPage() {
     if (active && payload && payload.length) {
       const data = payload[0].payload;
       return (
-        <div style={{
-          backgroundColor: "#1a1a1a",
-          border: "1px solid #333",
-          borderRadius: "6px",
-          padding: "8px 12px",
-          boxShadow: "0 4px 6px rgba(0, 0, 0, 0.3)"
-        }}>
-          <p style={{ color: "#fff", fontSize: "13px", fontWeight: 600, margin: "0 0 4px 0" }}>
-            {data.day}
-          </p>
-          <p style={{ color: "#60a5fa", fontSize: "12px", margin: 0 }}>
-            Queues: {data.count}
+        <div className="bg-white dark:bg-gray-900/95 border border-blue-500/30 rounded-xl p-4 shadow-2xl backdrop-blur-sm">
+          <p className="text-gray-900 dark:text-white font-bold text-sm mb-2">{data.day}</p>
+          <p className="text-blue-600 dark:text-blue-400 text-sm">
+            📊 Queues: <span className="font-bold">{data.count}</span>
           </p>
         </div>
       );
@@ -201,10 +194,44 @@ export default function DailyListPage() {
     return null;
   };
 
+  const StatCard = ({
+    label,
+    value,
+    icon,
+    gradient,
+  }: {
+    label: string;
+    value: number;
+    icon: React.ReactNode;
+    gradient: string;
+  }) => (
+    <div
+      className={`relative overflow-hidden rounded-xl p-6 sm:p-8 border border-gray-200 dark:border-gray-700 group transition-all hover:border-blue-500/50 bg-white dark:bg-transparent ${gradient}`}
+    >
+      <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+      <div className="absolute -right-12 -top-12 w-32 h-32 bg-blue-500/5 dark:bg-white/5 rounded-full blur-3xl group-hover:bg-blue-500/10 dark:group-hover:bg-white/10 transition-colors" />
+
+      <div className="relative z-10 flex items-start justify-between">
+        <div>
+          <p className="text-gray-600 dark:text-gray-400 text-xs sm:text-sm font-medium mb-2">{label}</p>
+          <p className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white">
+            {value.toLocaleString()}
+          </p>
+        </div>
+        <div className="p-3 rounded-xl bg-blue-50 dark:bg-white/10 group-hover:bg-blue-100 dark:group-hover:bg-white/20 transition-colors">
+          {icon}
+        </div>
+      </div>
+    </div>
+  );
+
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[300px]">
-        <p className="text-muted-foreground text-sm">Loading...</p>
+      <div className="w-full min-h-screen bg-gray-50 dark:bg-gradient-to-br dark:from-gray-950 dark:via-gray-900 dark:to-gray-950 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-gray-300 dark:border-gray-700 border-t-blue-500 rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-gray-600 dark:text-gray-400">Loading analytics...</p>
+        </div>
       </div>
     );
   }
@@ -214,127 +241,202 @@ export default function DailyListPage() {
   const displayYear = manilaDate.getFullYear();
 
   return (
-    <div className="w-full">
+    <div className="w-full min-h-screen bg-gray-50 dark:bg-gradient-to-br dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
       <Toaster position="top-center" />
-      <div className="mx-auto w-full max-w-7xl px-3 sm:px-4 lg:px-6 space-y-4 sm:space-y-6 pb-6">
-        {/* Header with Navigation */}
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+
+      {/* Animated Background Elements */}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-0 -right-1/4 w-96 h-96 bg-blue-500/10 dark:bg-blue-500/10 rounded-full blur-3xl animate-pulse" />
+        <div className="absolute -bottom-1/4 -left-1/4 w-96 h-96 bg-purple-500/10 dark:bg-purple-500/10 rounded-full blur-3xl animate-pulse" />
+      </div>
+
+      <div className="relative z-10 mx-auto w-full max-w-7xl px-3 sm:px-4 lg:px-6 space-y-6 sm:space-y-8 py-8 sm:py-12">
+        {/* Header */}
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
-              Daily Queue Statistics
-            </h1>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-              Week {weekNum} of {displayYear} ({weekRange})
+            <div className="flex items-center gap-3 mb-2">
+              <div className="p-2 rounded-lg bg-blue-500/20 dark:bg-blue-500/20 border border-blue-500/50 dark:border-blue-500/50">
+                <TrendingUp className="w-6 h-6 text-blue-600 dark:text-blue-400" />
+              </div>
+              <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white">
+                Daily Queue Statistics
+              </h1>
+            </div>
+            <p className="text-gray-600 dark:text-gray-400 text-sm sm:text-base">
+              Week {weekNum} of {displayYear} • {weekRange}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Navigation Controls */}
+          <div className="flex items-center gap-2 bg-white dark:bg-gray-800/50 backdrop-blur-sm border border-gray-200 dark:border-gray-700 rounded-xl p-3 shadow-sm">
             <button
               onClick={handlePreviousWeek}
-              className="p-2 bg-muted hover:bg-muted/80 rounded-lg transition-colors border border-border"
+              className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
               title="Previous Week"
             >
-              <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+              <ChevronLeft className="w-5 h-5" />
             </button>
-
             <div className="relative">
               <input
                 type="date"
                 value={selectedDate.toISOString().split("T")[0]}
                 onChange={handleDateChange}
-                className="px-3 sm:px-4 py-2 bg-background border border-border rounded-lg text-foreground text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-ring pr-9 sm:pr-10"
+                className="px-3 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
-              <Calendar className="w-4 h-4 absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+              <Calendar className="w-4 h-4 absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-400 pointer-events-none" />
             </div>
-
             <button
               onClick={handleNextWeek}
-              className="p-2 bg-muted hover:bg-muted/80 rounded-lg transition-colors border border-border"
+              className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
               title="Next Week"
             >
-              <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
+              <ChevronRight className="w-5 h-5" />
             </button>
           </div>
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
-          <div className="bg-card border border-border rounded-lg shadow-sm p-4 sm:p-6">
-            <p className="text-xs sm:text-sm text-muted-foreground mb-1">
-              Total Queues
-            </p>
-            <p className="text-2xl sm:text-3xl font-bold text-foreground">
-              {totalQueues}
-            </p>
-          </div>
-          <div className="bg-card border border-border rounded-lg shadow-sm p-4 sm:p-6">
-            <p className="text-xs sm:text-sm text-muted-foreground mb-1">
-              Average per Day
-            </p>
-            <p className="text-2xl sm:text-3xl font-bold text-foreground">
-              {avgDaily}
-            </p>
-          </div>
-          <div className="bg-card border border-border rounded-lg shadow-sm p-4 sm:p-6">
-            <p className="text-xs sm:text-sm text-muted-foreground mb-1">
-              Days with Data
-            </p>
-            <p className="text-2xl sm:text-3xl font-bold text-foreground">
-              {data.length}
-            </p>
-          </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+          <StatCard
+            label="Total Queues"
+            value={totalQueues}
+            icon={<Calendar className="w-6 h-6 text-blue-600 dark:text-blue-400" />}
+            gradient="bg-gradient-to-br from-blue-50 to-blue-100/50 dark:from-blue-900/30 dark:to-blue-900/10"
+          />
+          <StatCard
+            label="Average per Day"
+            value={avgDaily}
+            icon={<TrendingUp className="w-6 h-6 text-green-600 dark:text-green-400" />}
+            gradient="bg-gradient-to-br from-green-50 to-green-100/50 dark:from-green-900/30 dark:to-green-900/10"
+          />
+          <StatCard
+            label="Peak Day"
+            value={maxDaily}
+            icon={<TrendingUp className="w-6 h-6 text-purple-600 dark:text-purple-400" />}
+            gradient="bg-gradient-to-br from-purple-50 to-purple-100/50 dark:from-purple-900/30 dark:to-purple-900/10"
+          />
         </div>
 
-        {/* Chart Card */}
-        <div className="bg-card border border-border rounded-lg shadow-sm p-4 sm:p-6">
-          <h2 className="text-lg sm:text-xl font-semibold text-foreground mb-3 sm:mb-4">
-            Weekly Queue Trend
-          </h2>
-          {data.length > 0 ? (
-            <div className="h-[260px] sm:h-[320px] md:h-[380px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={data}>
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    stroke="hsl(var(--muted-foreground))"
-                    opacity={0.3}
-                    vertical={false}
-                  />
-                  <XAxis
-                    dataKey="day"
-                    tick={<CustomTick />}
-                    stroke="hsl(var(--muted-foreground))"
-                  />
-                  <YAxis
-                    tick={<CustomYTick />}
-                    allowDecimals={false}
-                    stroke="hsl(var(--muted-foreground))"
-                  />
-                  <Tooltip content={<CustomTooltip />} />
-                  <Legend
-                    wrapperStyle={{
-                      paddingTop: 12,
-                    }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="count"
-                    className="stroke-primary"
-                    strokeWidth={3}
-                    name="Queue Count"
-                    dot={{ className: "fill-primary", r: 4 }}
-                    activeDot={{ r: 6 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+        {/* Chart Controls */}
+        <div className="flex flex-wrap gap-2 bg-white dark:bg-gray-800/50 backdrop-blur-sm p-3 rounded-xl border border-gray-200 dark:border-gray-700 w-fit shadow-sm">
+          {(["area", "line", "bar"] as const).map((type) => (
+            <button
+              key={type}
+              onClick={() => setChartType(type)}
+              className={`px-4 py-2 rounded-lg font-medium text-sm transition-all capitalize ${
+                chartType === type
+                  ? "bg-blue-600 text-white shadow-lg shadow-blue-500/50"
+                  : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
+              }`}
+            >
+              {type} Chart
+            </button>
+          ))}
+        </div>
+
+        {/* Main Chart Card - DARKER BACKGROUND */}
+        <div className="relative overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 backdrop-blur-sm p-6 sm:p-8 shadow-xl">
+          <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 dark:from-blue-500/5 to-purple-500/5 dark:to-purple-500/5 pointer-events-none" />
+
+          <div className="relative z-10">
+            <div className="mb-6">
+              <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white mb-1">
+                Weekly Queue Trend
+              </h2>
+              <p className="text-sm text-gray-600 dark:text-gray-400">Daily progression for the selected week</p>
             </div>
-          ) : (
-            <div className="flex items-center justify-center h-[260px] sm:h-[320px]">
-              <p className="text-sm text-muted-foreground">
-                No data available for this week
+
+            {data.length > 0 ? (
+              <div className="h-[300px] sm:h-[400px] md:h-[500px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  {chartType === "area" ? (
+                    <AreaChart data={data} margin={{ top: 10, right: 30, left: 0, bottom: 40 }}>
+                      <defs>
+                        <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.8} />
+                          <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke="#d1d5db"
+                        className="dark:stroke-gray-700"
+                        opacity={0.3}
+                        vertical={false}
+                      />
+                      <XAxis dataKey="day" tick={<CustomTick />} stroke="#9ca3af" className="dark:stroke-gray-400" />
+                      <YAxis tick={<CustomYTick />} allowDecimals={false} stroke="#9ca3af" className="dark:stroke-gray-400" />
+                      <Tooltip content={<CustomTooltip />} />
+                      <Area
+                        type="monotone"
+                        dataKey="count"
+                        stroke="#3b82f6"
+                        strokeWidth={3}
+                        fillOpacity={1}
+                        fill="url(#colorCount)"
+                      />
+                    </AreaChart>
+                  ) : chartType === "line" ? (
+                    <LineChart data={data} margin={{ top: 10, right: 30, left: 0, bottom: 40 }}>
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke="#d1d5db"
+                        className="dark:stroke-gray-700"
+                        opacity={0.3}
+                        vertical={false}
+                      />
+                      <XAxis dataKey="day" tick={<CustomTick />} stroke="#9ca3af" className="dark:stroke-gray-400" />
+                      <YAxis tick={<CustomYTick />} allowDecimals={false} stroke="#9ca3af" className="dark:stroke-gray-400" />
+                      <Tooltip content={<CustomTooltip />} />
+                      <Line
+                        type="monotone"
+                        dataKey="count"
+                        stroke="#3b82f6"
+                        strokeWidth={3}
+                        dot={{ fill: "#3b82f6", r: 5 }}
+                        activeDot={{ r: 8 }}
+                      />
+                    </LineChart>
+                  ) : (
+                    <BarChart data={data} margin={{ top: 10, right: 30, left: 0, bottom: 40 }}>
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke="#d1d5db"
+                        className="dark:stroke-gray-700"
+                        opacity={0.3}
+                        vertical={false}
+                      />
+                      <XAxis dataKey="day" tick={<CustomTick />} stroke="#9ca3af" className="dark:stroke-gray-400" />
+                      <YAxis tick={<CustomYTick />} allowDecimals={false} stroke="#9ca3af" className="dark:stroke-gray-400" />
+                      <Tooltip content={<CustomTooltip />} />
+                      <Bar dataKey="count" fill="#3b82f6" radius={[8, 8, 0, 0]} />
+                    </BarChart>
+                  )}
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className="flex items-center justify-center h-[300px] sm:h-[400px]">
+                <p className="text-gray-500 dark:text-gray-400">No data available for this week</p>
+              </div>
+            )}
+
+            {/* Chart Footer */}
+            <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-800 flex items-center justify-between flex-wrap gap-4">
+              <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">
+                Data updated on {new Date().toLocaleDateString()}
               </p>
+              <div className="flex gap-4">
+                <div className="text-xs sm:text-sm">
+                  <p className="text-gray-600 dark:text-gray-400">Highest</p>
+                  <p className="text-lg font-bold text-blue-600 dark:text-blue-400">{maxDaily}</p>
+                </div>
+                <div className="text-xs sm:text-sm">
+                  <p className="text-gray-600 dark:text-gray-400">Average</p>
+                  <p className="text-lg font-bold text-green-600 dark:text-green-400">{avgDaily}</p>
+                </div>
+              </div>
             </div>
-          )}
+          </div>
         </div>
       </div>
     </div>

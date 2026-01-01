@@ -4,25 +4,28 @@ import { useEffect, useState } from "react";
 import {
   LineChart,
   Line,
+  AreaChart,
+  Area,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
   Legend,
   ResponsiveContainer,
+  BarChart,
+  Bar,
 } from "recharts";
 import toast, { Toaster } from "react-hot-toast";
-import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
+import { Calendar, ChevronLeft, ChevronRight, TrendingUp } from "lucide-react";
 
 export default function MonthlyListPage() {
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalQueues, setTotalQueues] = useState(0);
   const [avgMonthly, setAvgMonthly] = useState(0);
-
-  const [currentYear, setCurrentYear] = useState<number>(
-    new Date().getFullYear()
-  );
+  const [maxMonthly, setMaxMonthly] = useState(0);
+  const [currentYear, setCurrentYear] = useState<number>(new Date().getFullYear());
+  const [chartType, setChartType] = useState<"area" | "line" | "bar">("area");
 
   useEffect(() => {
     fetchData();
@@ -39,27 +42,21 @@ export default function MonthlyListPage() {
       }
 
       const result = await res.json();
-      console.log("monthly graph data:", currentYear, result.data);
-
       const incoming = result.data || [];
       setData(incoming);
 
       if (incoming.length > 0) {
-        const total = incoming.reduce(
-          (sum: number, item: any) => sum + item.count,
-          0
-        );
+        const total = incoming.reduce((sum: number, item: any) => sum + item.count, 0);
+        const max = Math.max(...incoming.map((d: any) => d.count));
+        const monthsWithData = incoming.filter((item: any) => item.count > 0).length;
+        
         setTotalQueues(total);
-
-        const monthsWithData = incoming.filter(
-          (item: any) => item.count > 0
-        ).length;
-        setAvgMonthly(
-          monthsWithData > 0 ? Math.round(total / monthsWithData) : 0
-        );
+        setMaxMonthly(max);
+        setAvgMonthly(monthsWithData > 0 ? Math.round(total / monthsWithData) : 0);
       } else {
         setTotalQueues(0);
         setAvgMonthly(0);
+        setMaxMonthly(0);
       }
     } catch (err) {
       console.error(err);
@@ -79,7 +76,7 @@ export default function MonthlyListPage() {
           dy={16}
           textAnchor="end"
           transform="rotate(-45)"
-          className="fill-foreground text-[11px] sm:text-[13px] font-medium"
+          className="fill-gray-600 dark:fill-gray-400 text-[11px] sm:text-[12px] font-medium"
         >
           {payload.value}
         </text>
@@ -96,7 +93,7 @@ export default function MonthlyListPage() {
           y={0}
           dy={4}
           textAnchor="end"
-          className="fill-foreground text-[11px] sm:text-[13px]"
+          className="fill-gray-600 dark:fill-gray-400 text-[11px] sm:text-[12px]"
         >
           {payload.value}
         </text>
@@ -108,12 +105,12 @@ export default function MonthlyListPage() {
     const { active, payload, label } = props;
     if (active && payload && payload.length) {
       return (
-        <div className="bg-popover border border-border rounded-lg p-2 shadow-lg">
-          <p className="text-popover-foreground font-semibold text-sm">
+        <div className="bg-white dark:bg-gray-900/95 border border-blue-500/30 rounded-xl p-4 shadow-2xl backdrop-blur-sm">
+          <p className="text-gray-900 dark:text-white font-bold text-sm mb-2">
             {label}
           </p>
-          <p className="text-primary text-sm">
-            Queues: {payload[0].value}
+          <p className="text-blue-600 dark:text-blue-400 text-sm">
+            📊 Queues: <span className="font-bold">{payload[0].value}</span>
           </p>
         </div>
       );
@@ -121,125 +118,238 @@ export default function MonthlyListPage() {
     return null;
   };
 
+  const StatCard = ({
+    label,
+    value,
+    icon,
+    gradient,
+  }: {
+    label: string;
+    value: number;
+    icon: React.ReactNode;
+    gradient: string;
+  }) => (
+    <div
+      className={`relative overflow-hidden rounded-xl p-6 sm:p-8 border border-gray-200 dark:border-gray-700 group transition-all hover:border-blue-500/50 bg-white dark:bg-transparent ${gradient}`}
+    >
+      <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+      <div className="absolute -right-12 -top-12 w-32 h-32 bg-blue-500/5 dark:bg-white/5 rounded-full blur-3xl group-hover:bg-blue-500/10 dark:group-hover:bg-white/10 transition-colors" />
+
+      <div className="relative z-10 flex items-start justify-between">
+        <div>
+          <p className="text-gray-600 dark:text-gray-400 text-xs sm:text-sm font-medium mb-2">{label}</p>
+          <p className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white">
+            {value.toLocaleString()}
+          </p>
+        </div>
+        <div className="p-3 rounded-xl bg-blue-50 dark:bg-white/10 group-hover:bg-blue-100 dark:group-hover:bg-white/20 transition-colors">
+          {icon}
+        </div>
+      </div>
+    </div>
+  );
+
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[300px]">
-        <p className="text-muted-foreground text-sm">Loading...</p>
+      <div className="w-full min-h-screen bg-gray-50 dark:bg-gradient-to-br dark:from-gray-950 dark:via-gray-900 dark:to-gray-950 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-gray-300 dark:border-gray-700 border-t-blue-500 rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-gray-600 dark:text-gray-400">Loading analytics...</p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="w-full">
+    <div className="w-full min-h-screen bg-gray-50 dark:bg-gradient-to-br dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
       <Toaster position="top-center" />
 
-      <div className="mx-auto w-full max-w-7xl px-3 sm:px-4 lg:px-6 space-y-4 sm:space-y-6 pb-6">
-        {/* Header with Year Navigation */}
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      {/* Animated Background Elements */}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-0 -right-1/4 w-96 h-96 bg-blue-500/10 dark:bg-blue-500/10 rounded-full blur-3xl animate-pulse" />
+        <div className="absolute -bottom-1/4 -left-1/4 w-96 h-96 bg-purple-500/10 dark:bg-purple-500/10 rounded-full blur-3xl animate-pulse" />
+      </div>
+
+      <div className="relative z-10 mx-auto w-full max-w-7xl px-3 sm:px-4 lg:px-6 space-y-6 sm:space-y-8 py-8 sm:py-12">
+        {/* Header */}
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
-              Monthly Queue Statistics
-            </h1>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-              January - December {currentYear}
+            <div className="flex items-center gap-3 mb-2">
+              <div className="p-2 rounded-lg bg-blue-500/20 dark:bg-blue-500/20 border border-blue-500/50 dark:border-blue-500/50">
+                <TrendingUp className="w-6 h-6 text-blue-600 dark:text-blue-400" />
+              </div>
+              <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white">
+                Monthly Queue Statistics
+              </h1>
+            </div>
+            <p className="text-gray-600 dark:text-gray-400 text-sm sm:text-base">
+              January - December {currentYear} • Year Overview
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Year Navigation */}
+          <div className="flex items-center gap-2 bg-white dark:bg-gray-800/50 backdrop-blur-sm border border-gray-200 dark:border-gray-700 rounded-xl p-2 shadow-sm">
             <button
               onClick={() => setCurrentYear((y) => y - 1)}
-              className="p-2 bg-muted hover:bg-muted/80 rounded-lg transition-colors border border-border"
+              className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
               title="Previous Year"
             >
-              <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+              <ChevronLeft className="w-5 h-5" />
             </button>
-            <div className="flex items-center justify-center gap-1 px-3 sm:px-4 py-2 bg-primary/10 text-primary rounded-lg font-medium min-w-[90px] sm:min-w-[100px] text-xs sm:text-sm">
-              <Calendar className="w-4 h-4" />
+            <div className="px-4 py-2 bg-gradient-to-r from-blue-500 to-purple-500 rounded-lg font-bold text-white min-w-[90px] text-center">
               {currentYear}
             </div>
             <button
               onClick={() => setCurrentYear((y) => y + 1)}
-              className="p-2 bg-muted hover:bg-muted/80 rounded-lg transition-colors border border-border"
+              className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
               title="Next Year"
             >
-              <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
+              <ChevronRight className="w-5 h-5" />
             </button>
           </div>
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
-          <div className="bg-card border border-border rounded-lg shadow-sm p-4 sm:p-6">
-            <p className="text-xs sm:text-sm text-muted-foreground mb-1">
-              Total Queues
-            </p>
-            <p className="text-2xl sm:text-3xl font-bold text-foreground">
-              {totalQueues}
-            </p>
-          </div>
-          <div className="bg-card border border-border rounded-lg shadow-sm p-4 sm:p-6">
-            <p className="text-xs sm:text-sm text-muted-foreground mb-1">
-              Average per Month
-            </p>
-            <p className="text-2xl sm:text-3xl font-bold text-foreground">
-              {avgMonthly}
-            </p>
-          </div>
-          <div className="bg-card border border-border rounded-lg shadow-sm p-4 sm:p-6">
-            <p className="text-xs sm:text-sm text-muted-foreground mb-1">
-              Months with Data
-            </p>
-            <p className="text-2xl sm:text-3xl font-bold text-foreground">
-              {data.filter((item: any) => item.count > 0).length}/12
-            </p>
-          </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+          <StatCard
+            label="Total Queues"
+            value={totalQueues}
+            icon={<Calendar className="w-6 h-6 text-blue-600 dark:text-blue-400" />}
+            gradient="bg-gradient-to-br from-blue-50 to-blue-100/50 dark:from-blue-900/30 dark:to-blue-900/10"
+          />
+          <StatCard
+            label="Average per Month"
+            value={avgMonthly}
+            icon={<TrendingUp className="w-6 h-6 text-green-600 dark:text-green-400" />}
+            gradient="bg-gradient-to-br from-green-50 to-green-100/50 dark:from-green-900/30 dark:to-green-900/10"
+          />
+          <StatCard
+            label="Peak Month"
+            value={maxMonthly}
+            icon={<TrendingUp className="w-6 h-6 text-purple-600 dark:text-purple-400" />}
+            gradient="bg-gradient-to-br from-purple-50 to-purple-100/50 dark:from-purple-900/30 dark:to-purple-900/10"
+          />
         </div>
 
-        {/* Line Chart Card */}
-        <div className="bg-card border border-border rounded-lg shadow-sm p-4 sm:p-6">
-          <h2 className="text-lg sm:text-xl font-semibold text-foreground mb-4 sm:mb-6">
-            Yearly Queue Trend
-          </h2>
-          <div className="h-[260px] sm:h-[340px] md:h-[420px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart
-                data={data}
-                margin={{ top: 5, right: 20, left: 10, bottom: 60 }}
-              >
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="hsl(var(--muted-foreground))"
-                  opacity={0.3}
-                  vertical={false}
-                />
-                <XAxis
-                  dataKey="month"
-                  tick={<CustomTick />}
-                  height={70}
-                  stroke="hsl(var(--muted-foreground))"
-                />
-                <YAxis
-                  tick={<CustomYTick />}
-                  allowDecimals={false}
-                  stroke="hsl(var(--muted-foreground))"
-                />
-                <Tooltip content={<CustomTooltip />} />
-                <Legend
-                  wrapperStyle={{
-                    paddingTop: 12,
-                  }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="count"
-                  className="stroke-primary"
-                  strokeWidth={3}
-                  name="Queue Count"
-                  dot={{ className: "fill-primary", r: 5 }}
-                  activeDot={{ r: 7 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
+        {/* Chart Controls */}
+        <div className="flex flex-wrap gap-2 bg-white dark:bg-gray-800/50 backdrop-blur-sm p-3 rounded-xl border border-gray-200 dark:border-gray-700 w-fit shadow-sm">
+          {(["area", "line", "bar"] as const).map((type) => (
+            <button
+              key={type}
+              onClick={() => setChartType(type)}
+              className={`px-4 py-2 rounded-lg font-medium text-sm transition-all capitalize ${
+                chartType === type
+                  ? "bg-blue-600 text-white shadow-lg shadow-blue-500/50"
+                  : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
+              }`}
+            >
+              {type} Chart
+            </button>
+          ))}
+        </div>
+
+        {/* Main Chart Card - DARKER BACKGROUND */}
+        <div className="relative overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 backdrop-blur-sm p-6 sm:p-8 shadow-xl">
+          <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 dark:from-blue-500/5 to-purple-500/5 dark:to-purple-500/5 pointer-events-none" />
+
+          <div className="relative z-10">
+            <div className="mb-6">
+              <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white mb-1">
+                Yearly Queue Trend
+              </h2>
+              <p className="text-sm text-gray-600 dark:text-gray-400">Monthly progression and performance metrics</p>
+            </div>
+
+            {data.length > 0 ? (
+              <div className="h-[300px] sm:h-[400px] md:h-[500px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  {chartType === "area" ? (
+                    <AreaChart data={data} margin={{ top: 10, right: 30, left: 0, bottom: 60 }}>
+                      <defs>
+                        <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.8} />
+                          <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke="#d1d5db"
+                        className="dark:stroke-gray-700"
+                        opacity={0.3}
+                        vertical={false}
+                      />
+                      <XAxis dataKey="month" tick={<CustomTick />} height={80} stroke="#9ca3af" className="dark:stroke-gray-400" />
+                      <YAxis tick={<CustomYTick />} allowDecimals={false} stroke="#9ca3af" className="dark:stroke-gray-400" />
+                      <Tooltip content={<CustomTooltip />} />
+                      <Area
+                        type="monotone"
+                        dataKey="count"
+                        stroke="#3b82f6"
+                        strokeWidth={3}
+                        fillOpacity={1}
+                        fill="url(#colorCount)"
+                      />
+                    </AreaChart>
+                  ) : chartType === "line" ? (
+                    <LineChart data={data} margin={{ top: 10, right: 30, left: 0, bottom: 60 }}>
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke="#d1d5db"
+                        className="dark:stroke-gray-700"
+                        opacity={0.3}
+                        vertical={false}
+                      />
+                      <XAxis dataKey="month" tick={<CustomTick />} height={80} stroke="#9ca3af" className="dark:stroke-gray-400" />
+                      <YAxis tick={<CustomYTick />} allowDecimals={false} stroke="#9ca3af" className="dark:stroke-gray-400" />
+                      <Tooltip content={<CustomTooltip />} />
+                      <Line
+                        type="monotone"
+                        dataKey="count"
+                        stroke="#3b82f6"
+                        strokeWidth={3}
+                        dot={{ fill: "#3b82f6", r: 5 }}
+                        activeDot={{ r: 8 }}
+                      />
+                    </LineChart>
+                  ) : (
+                    <BarChart data={data} margin={{ top: 10, right: 30, left: 0, bottom: 60 }}>
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke="#d1d5db"
+                        className="dark:stroke-gray-700"
+                        opacity={0.3}
+                        vertical={false}
+                      />
+                      <XAxis dataKey="month" tick={<CustomTick />} height={80} stroke="#9ca3af" className="dark:stroke-gray-400" />
+                      <YAxis tick={<CustomYTick />} allowDecimals={false} stroke="#9ca3af" className="dark:stroke-gray-400" />
+                      <Tooltip content={<CustomTooltip />} />
+                      <Bar dataKey="count" fill="#3b82f6" radius={[8, 8, 0, 0]} />
+                    </BarChart>
+                  )}
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className="flex items-center justify-center h-[300px] sm:h-[400px]">
+                <p className="text-gray-500 dark:text-gray-400">No data available for this year</p>
+              </div>
+            )}
+
+            {/* Chart Footer */}
+            <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-800 flex items-center justify-between flex-wrap gap-4">
+              <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">
+                Data updated on {new Date().toLocaleDateString()}
+              </p>
+              <div className="flex gap-4">
+                <div className="text-xs sm:text-sm">
+                  <p className="text-gray-600 dark:text-gray-400">Highest</p>
+                  <p className="text-lg font-bold text-blue-600 dark:text-blue-400">{maxMonthly}</p>
+                </div>
+                <div className="text-xs sm:text-sm">
+                  <p className="text-gray-600 dark:text-gray-400">Average</p>
+                  <p className="text-lg font-bold text-green-600 dark:text-green-400">{avgMonthly}</p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
