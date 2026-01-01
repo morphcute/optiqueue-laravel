@@ -16,7 +16,6 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Check if QR scan record exists and if it's been scanned
     const qrScan = await prisma.qrScan.findUnique({
       where: { token },
       select: {

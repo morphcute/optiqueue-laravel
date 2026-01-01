@@ -23,7 +23,6 @@ export async function POST(request: NextRequest) {
     let alreadyScanned = false;
 
     if (!existingQrScan) {
-      // First time: create record and mark scanned
       await prisma.qrScan.create({
         data: {
           token,
@@ -32,7 +31,6 @@ export async function POST(request: NextRequest) {
         },
       });
     } else if (!existingQrScan.scanned) {
-      // Not yet scanned: mark as scanned
       await prisma.qrScan.update({
         where: { token },
         data: {
@@ -41,7 +39,6 @@ export async function POST(request: NextRequest) {
         },
       });
     } else {
-      // Was scanned earlier
       alreadyScanned = true;
     }
 

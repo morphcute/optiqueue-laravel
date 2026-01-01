@@ -62,8 +62,7 @@ function TicketContent() {
   const [error, setError] = useState<string | null>(null);
   const [ticket, setTicket] = useState<ApiTicket | null>(null);
 
-  // First: mark QR as scanned.
-  // If it was already scanned before, immediately redirect and never show ticket UI.
+  // Mark QR as scanned; if it was scanned before, redirect this device
   useEffect(() => {
     if (!token) return;
 
@@ -82,7 +81,6 @@ function TicketContent() {
 
         if (data.alreadyScanned) {
           setRedirecting(true);
-          // Replace current entry so /ticket?... isn't kept in history
           window.location.replace("/display/users-ticket");
         }
       } catch (err) {
@@ -113,7 +111,7 @@ function TicketContent() {
     return data.ticket;
   };
 
-  // Load and poll ticket ONLY if we are not redirecting
+  // Load and poll ticket if not redirecting
   useEffect(() => {
     if (redirecting) return;
     if (token === undefined) return;
@@ -145,7 +143,7 @@ function TicketContent() {
         const t = await fetchTicket(token, controller.signal);
         setTicket(t);
       } catch {
-        // ignore polling errors during refresh
+        // ignore polling errors
       }
     }, 5000);
 
@@ -157,7 +155,6 @@ function TicketContent() {
 
   const status: TicketStatus | null = ticket ? mapStatus(ticket) : null;
 
-  // While redirecting, do not render the full ticket UI
   if (redirecting) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-200">

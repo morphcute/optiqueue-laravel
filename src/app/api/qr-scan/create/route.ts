@@ -7,7 +7,7 @@ const prisma = new PrismaClient();
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { token } = body;
+    const { token } = body as { token?: string };
 
     if (!token) {
       return NextResponse.json(
@@ -16,7 +16,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check if QR scan record already exists
     const existingQrScan = await prisma.qrScan.findUnique({
       where: { token },
     });
@@ -29,7 +28,6 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Create new QR scan record
     await prisma.qrScan.create({
       data: {
         token,
