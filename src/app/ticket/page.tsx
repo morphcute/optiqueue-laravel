@@ -58,10 +58,12 @@ function TicketContent() {
   const token = searchParams.get("token") ?? undefined;
 
   const [loading, setLoading] = useState(true);
+  const [redirecting, setRedirecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ticket, setTicket] = useState<ApiTicket | null>(null);
 
-  // Mark QR as scanned; if already scanned, redirect to /display/users-ticket
+  // First: mark QR as scanned.
+  // If it was already scanned before, immediately redirect and never show ticket UI.
   useEffect(() => {
     if (!token) return;
 
@@ -79,7 +81,9 @@ function TicketContent() {
         };
 
         if (data.alreadyScanned) {
-          window.location.href = "/display/users-ticket";
+          setRedirecting(true);
+          // Replace current entry so /ticket?... isn't kept in history
+          window.location.replace("/display/users-ticket");
         }
       } catch (err) {
         console.error("Failed to mark QR as scanned:", err);
@@ -109,7 +113,9 @@ function TicketContent() {
     return data.ticket;
   };
 
+  // Load and poll ticket ONLY if we are not redirecting
   useEffect(() => {
+    if (redirecting) return;
     if (token === undefined) return;
 
     if (!token) {
@@ -147,9 +153,18 @@ function TicketContent() {
       controller.abort();
       clearInterval(interval);
     };
-  }, [token]);
+  }, [token, redirecting]);
 
   const status: TicketStatus | null = ticket ? mapStatus(ticket) : null;
+
+  // While redirecting, do not render the full ticket UI
+  if (redirecting) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-200">
+        Redirecting to your ticket display…
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-slate-50 flex items-center justify-center px-4 py-10">
@@ -200,7 +215,7 @@ function TicketContent() {
 
             {!loading && !error && ticket && status && (
               <div className="grid gap-8 md:grid-cols-[2fr,1.4fr]">
-                {/* Left: main ticket info */}
+                {/* left */}
                 <section className="flex flex-col gap-6">
                   <div>
                     <p className="text-xs font-semibold text-slate-400 uppercase tracking-[0.25em] mb-2">
@@ -270,7 +285,7 @@ function TicketContent() {
                   </div>
                 </section>
 
-                {/* Right: guidance */}
+                {/* right */}
                 <aside className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 flex flex-col gap-4">
                   <p className="text-xs font-semibold text-slate-400 uppercase tracking-[0.2em] mb-1">
                     What to expect
