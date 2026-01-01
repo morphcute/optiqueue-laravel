@@ -47,7 +47,7 @@ const nav: NavItem[] = [
     id: "call",
     title: "Call",
     icon: Phone,
-    roles: ["Staff"], // Only Staff
+    roles: ["Staff", "Administrator"], // Both Staff and Admin
     items: [
       { title: "Queue", href: "/call/queue" },
       { title: "Call Window", href: "/call/window" },

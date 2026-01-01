@@ -253,7 +253,7 @@ export default function GenerateTicketPage() {
             </div>
 
             <div className="bg-slate-700/50 rounded-xl p-6 mb-8 border border-slate-600">
-              <div className="grid grid-cols-2 gap-6 mb-6">
+              <div className="grid grid-cols-2 gap-6 mb-6 text-center">
                 <div>
                   <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Department</p>
                   <p className="text-lg font-bold text-white">{selectedDepartmentName}</p>
@@ -263,12 +263,19 @@ export default function GenerateTicketPage() {
                   <p className="text-lg font-bold text-white">{selectedServiceName}</p>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div className="flex items-center gap-2 text-slate-300">
+
+              {/* ✅ FIXED: Show ticket number prominently - CENTERED */}
+              <div className="bg-blue-600/30 border border-blue-500/50 rounded-lg p-6 mb-6 text-center">
+                <p className="text-xs font-semibold text-blue-300 uppercase tracking-wider mb-3">Your Ticket Number</p>
+                <p className="text-6xl font-black text-blue-300 font-mono tracking-wider">{ticketData.ticketNumber}</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 text-sm text-center">
+                <div className="flex flex-col items-center gap-2 text-slate-300">
                   <Clock className="w-4 h-4 text-blue-400" />
                   <span>{isMounted ? currentTime : "Loading..."}</span>
                 </div>
-                <div className="flex items-center gap-2 text-slate-300">
+                <div className="flex flex-col items-center gap-2 text-slate-300">
                   <Users className="w-4 h-4 text-blue-400" />
                   <span>{ticketData.waiting} ahead in queue</span>
                 </div>

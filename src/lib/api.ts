@@ -9,6 +9,8 @@ export type DashboardStats = {
   todayServed: number;
   totalServed: number;
   activeQueue: number;
+  avgWaitTime: number;
+  peakHour: string;
   asOf: string;
 };
 
@@ -53,12 +55,66 @@ function getManilaDayBounds() {
   };
 }
 
+// ✅ Calculate average wait time in minutes
+function calculateAverageWaitTime(calls: any[]): number {
+  if (calls.length === 0) return 0;
+
+  const totalWaitTime = calls.reduce((sum, call) => {
+    if (call.CalledDateTime && call.AnnouncedDateTime) {
+      const waitMs = new Date(call.AnnouncedDateTime).getTime() - new Date(call.CalledDateTime).getTime();
+      return sum + Math.max(0, waitMs); // Ensure non-negative
+    }
+    return sum;
+  }, 0);
+
+  const avgWaitMs = totalWaitTime / calls.length;
+  return Math.round(avgWaitMs / 60000); // Convert to minutes
+}
+
+// ✅ Calculate peak hour (hour with most calls)
+function calculatePeakHour(calls: any[]): string {
+  if (calls.length === 0) return "N/A";
+
+  // Group calls by hour
+  const hourCounts: { [key: number]: number } = {};
+
+  calls.forEach((call) => {
+    const date = new Date(call.CalledDateTime);
+    const hour = date.getHours();
+    hourCounts[hour] = (hourCounts[hour] || 0) + 1;
+  });
+
+  // Find hour with most calls
+  let peakHour = 0;
+  let maxCalls = 0;
+
+  for (const [hour, count] of Object.entries(hourCounts)) {
+    if (count > maxCalls) {
+      maxCalls = count;
+      peakHour = parseInt(hour);
+    }
+  }
+
+  // Format as "2-4 PM" style
+  const startHour = peakHour;
+  const endHour = Math.min(peakHour + 2, 23);
+
+  const formatHour = (h: number) => {
+    if (h === 0) return "12 AM";
+    if (h === 12) return "12 PM";
+    if (h < 12) return `${h} AM`;
+    return `${h - 12} PM`;
+  };
+
+  return `${formatHour(startHour)}-${formatHour(endHour)}`;
+}
+
 // ✅ DASHBOARD - Uses Manila timezone boundaries
 export async function fetchDashboardStats(): Promise<DashboardStats> {
   const { startManila, endManila } = getManilaDayBounds();
   const now = new Date();
 
-  const [todayQueued, todayServed, totalServed, todayMissed] = await Promise.all([
+  const [todayQueued, todayServed, totalServed, todayMissed, todaysCalls] = await Promise.all([
     prisma.queue.count({ 
       where: { CreatedDateTime: { gte: startManila, lte: endManila } } 
     }),
@@ -71,10 +127,19 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
         CreatedDateTime: { gte: startManila, lte: endManila },
         was_no_show: true 
       } 
+    }),
+    prisma.call.findMany({
+      where: { CalledDateTime: { gte: startManila, lte: endManila } },
+      select: {
+        CalledDateTime: true,
+        AnnouncedDateTime: true,
+      }
     })
   ]);
 
   const activeQueue = Math.max(0, todayQueued - todayServed);
+  const avgWaitTime = calculateAverageWaitTime(todaysCalls);
+  const peakHour = calculatePeakHour(todaysCalls);
 
   return {
     todayQueued,
@@ -82,6 +147,8 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
     todayMissed,
     totalServed,
     activeQueue,
+    avgWaitTime,
+    peakHour,
     asOf: now.toISOString()
   };
 }

@@ -72,6 +72,7 @@ function CallWindowContent() {
   }, [counterid]);
 
   // Fetch assigned services (poll)
+
   useEffect(() => {
     if (!counterid) return;
 
@@ -82,10 +83,15 @@ function CallWindowContent() {
 
         if (data.status === "success") {
           setAssignedServices(data.data || []);
-          // If selectedService is null, pick first assigned
-          if (!selectedService && (data.data || []).length > 0) {
-            setSelectedService(String(data.data[0].id));
-          }
+          
+          // ✅ FIXED: Only set selectedService if it's null AND we have services
+          // Don't reset it if user already selected one
+          setSelectedService((prev) => {
+            if (prev) return prev; // Keep user's selection
+            
+            // Only pick first if nothing selected yet
+            return (data.data || []).length > 0 ? String(data.data[0].id) : null;
+          });
         }
       } catch (err) {
         console.error("Failed to fetch assigned services:", err);
@@ -95,7 +101,6 @@ function CallWindowContent() {
     fetchAssignedServices();
     const interval = setInterval(fetchAssignedServices, 3000);
     return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [counterid]);
 
   // Fetch all services for transfer

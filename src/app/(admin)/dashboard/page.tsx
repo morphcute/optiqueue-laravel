@@ -18,7 +18,7 @@ import Link from "next/link";
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-// ✅ FIXED: Format time in Manila timezone
+// ✅ Format time in Manila timezone
 function formatTime(date: Date) {
   return date.toLocaleTimeString("en-US", {
     timeZone: "Asia/Manila",
@@ -28,7 +28,7 @@ function formatTime(date: Date) {
   });
 }
 
-// ✅ FIXED: Format date in Manila timezone
+// ✅ Format date in Manila timezone
 function formatLongDate(date: Date) {
   return date.toLocaleDateString("en-US", {
     timeZone: "Asia/Manila",
@@ -38,7 +38,7 @@ function formatLongDate(date: Date) {
   });
 }
 
-// ✅ FIXED: Format short date in Manila timezone
+// ✅ Format short date in Manila timezone
 function formatShortDate(date: Date) {
   return date.toLocaleDateString("en-US", {
     timeZone: "Asia/Manila",
@@ -163,7 +163,7 @@ export default async function DashboardPage() {
             </div>
           </div>
 
-          {/* Average Wait (static) */}
+          {/* Average Wait Time - NOW REAL DATA */}
           <div className="group bg-gradient-to-br from-orange-500/10 to-orange-500/5 border border-orange-500/20 rounded-xl p-3 sm:p-4 hover:shadow-lg hover:shadow-orange-500/10 transition-all duration-300">
             <div className="flex items-start justify-between mb-2">
               <div className="p-2 bg-orange-500/10 rounded-lg group-hover:scale-110 transition-transform">
@@ -178,7 +178,7 @@ export default async function DashboardPage() {
                 Avg Wait Time
               </p>
               <p className="text-xl sm:text-2xl font-bold text-foreground">
-                ~5m
+                ~{stats.avgWaitTime}m
               </p>
               <p className="text-[11px] sm:text-xs text-muted-foreground mt-1">
                 Current estimate
@@ -186,7 +186,7 @@ export default async function DashboardPage() {
             </div>
           </div>
 
-          {/* Peak Hour (static) */}
+          {/* Peak Hour - NOW REAL DATA */}
           <div className="group bg-gradient-to-br from-violet-500/10 to-violet-500/5 border border-violet-500/20 rounded-xl p-3 sm:p-4 hover:shadow-lg hover:shadow-violet-500/10 transition-all duration-300">
             <div className="flex items-start justify-between mb-2">
               <div className="p-2 bg-violet-500/10 rounded-lg group-hover:scale-110 transition-transform">
@@ -201,7 +201,7 @@ export default async function DashboardPage() {
                 Peak Hour
               </p>
               <p className="text-xl sm:text-2xl font-bold text-foreground">
-                2-4 PM
+                {stats.peakHour}
               </p>
               <p className="text-[11px] sm:text-xs text-muted-foreground mt-1">
                 Busiest today
