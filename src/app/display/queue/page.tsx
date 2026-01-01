@@ -129,32 +129,43 @@ export default function QueueDisplayPage() {
     fetchCounters();
   }, []);
 
-  // Videos (refresh list)
   useEffect(() => {
-    const fetchVideos = async () => {
-      try {
-        const res = await fetch("/api/videos", { cache: "no-store" });
-        const data = await res.json();
-        const playableVideos = (data.videos || []).filter((v: Video) => v.isSelected === 1 || v.isLoop === 1);
-
-        setVideos((prev) => {
-          const prevIds = prev.map((v) => v.id).sort().join(",");
-          const newIds = playableVideos.map((v: Video) => v.id).sort().join(",");
-          if (prevIds !== newIds) {
-            setCurrentVideoIndex(0);
-            return playableVideos;
-          }
-          return prev;
-        });
-      } catch (err) {
-        console.error("Failed to fetch videos:", err);
+  const fetchVideos = async () => {
+    try {
+      const res = await fetch("/api/videos", { cache: "no-store" });
+      const data = await res.json();
+      
+      // ✅ FIXED: Check if there's a selected video first
+      const selectedVideo = (data.videos || []).find((v: Video) => v.isSelected === 1);
+      
+      let playableVideos: Video[];
+      
+      if (selectedVideo) {
+        // If a video is selected, ONLY play that one
+        playableVideos = [selectedVideo];
+      } else {
+        // If no video is selected, play all loop videos
+        playableVideos = (data.videos || []).filter((v: Video) => v.isLoop === 1);
       }
-    };
 
-    fetchVideos();
-    const videoInterval = setInterval(fetchVideos, 5000);
-    return () => clearInterval(videoInterval);
-  }, []);
+      setVideos((prev) => {
+        const prevIds = prev.map((v) => v.id).sort().join(",");
+        const newIds = playableVideos.map((v: Video) => v.id).sort().join(",");
+        if (prevIds !== newIds) {
+          setCurrentVideoIndex(0);
+          return playableVideos;
+        }
+        return prev;
+      });
+    } catch (err) {
+      console.error("Failed to fetch videos:", err);
+    }
+  };
+
+  fetchVideos();
+  const videoInterval = setInterval(fetchVideos, 5000);
+  return () => clearInterval(videoInterval);
+}, []);
 
   // Video playback
   useEffect(() => {
