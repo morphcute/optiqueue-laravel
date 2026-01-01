@@ -1,8 +1,11 @@
-// src/app/api/videos/select/route.ts
+// ============================================
+// FILE 2: src/app/api/videos/select/route.ts
+// ============================================
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
-// ✅ GET /api/videos/select?id=25 - Select a video by ID
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
@@ -10,28 +13,23 @@ export async function GET(req: Request) {
 
     if (!videoId) {
       return NextResponse.json(
-        { error: "Video ID required in ?id=<videoId>" },
+        { error: "Video ID required" },
         { status: 400 }
       );
     }
 
     const id = parseInt(videoId);
-    console.log("Selecting video ID:", id);
 
-    // ✅ First check if video exists
-    const checkVideo = await prisma.$queryRaw<Array<{ id: number }>>`
-      SELECT id FROM videos WHERE id = ${id} LIMIT 1
-    `;
+    // Check if video exists
+    const videoExists = await prisma.video.findUnique({
+      where: { id },
+      select: { id: true, title: true }
+    });
 
-    if (!checkVideo || checkVideo.length === 0) {
-      // List all available videos
-      const allVideos = await prisma.$queryRaw<
-        Array<{
-          id: number;
-          title: string;
-          url: string;
-        }>
-      >`SELECT id, title, url FROM videos`;
+    if (!videoExists) {
+      const allVideos = await prisma.video.findMany({
+        select: { id: true, title: true, url: true }
+      });
 
       return NextResponse.json(
         {
@@ -42,34 +40,36 @@ export async function GET(req: Request) {
       );
     }
 
-    // ✅ Deselect all videos first
-    await prisma.$executeRaw`UPDATE videos SET isSelected = 0`;
-    console.log("Deselected all videos");
-
-    // ✅ Select the specified video
-    await prisma.$executeRaw`UPDATE videos SET isSelected = 1 WHERE id = ${id}`;
-    console.log("Selected video:", id);
-
-    // ✅ Return updated video
-    const video = await prisma.$queryRaw<
-      Array<{
-        id: number;
-        title: string;
-        url: string;
-        isLoop: number;
-        isSelected: number;
-      }>
-    >`SELECT id, title, url, isLoop, isSelected FROM videos WHERE id = ${id}`;
+    // Deselect all, then select the requested one
+    await prisma.video.updateMany({ data: { isSelected: false } });
+    
+    const video = await prisma.video.update({
+      where: { id },
+      data: { isSelected: true },
+      select: {
+        id: true,
+        title: true,
+        url: true,
+        isLoop: true,
+        isSelected: true
+      }
+    });
 
     return NextResponse.json({
       success: true,
-      message: `Video "${video[0]?.title}" is now selected for display`,
-      video: video[0],
+      message: `Video "${video.title}" is now selected`,
+      video: {
+        id: video.id,
+        title: video.title,
+        url: video.url,
+        isLoop: video.isLoop ? 1 : 0,
+        isSelected: video.isSelected ? 1 : 0,
+      }
     });
   } catch (err) {
     console.error("Error selecting video:", err);
     return NextResponse.json(
-      { error: "Database error", details: String(err) },
+      { error: "Database error", details: err instanceof Error ? err.message : String(err) },
       { status: 500 }
     );
   }

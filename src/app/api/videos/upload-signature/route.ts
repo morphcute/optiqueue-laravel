@@ -1,3 +1,6 @@
+// ============================================
+// FILE 3: src/app/api/videos/upload-signature/route.ts
+// ============================================
 import { NextResponse } from "next/server";
 import cloudinary from "@/lib/cloudinary";
 
