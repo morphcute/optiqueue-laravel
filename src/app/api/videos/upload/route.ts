@@ -1,21 +1,11 @@
 // ============================================
-// src/app/api/videos/upload/route.ts - STREAMING
+// src/app/api/videos/upload/route.ts
 // ============================================
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { createWriteStream } from "fs";
-import { mkdir } from "fs/promises";
+import { writeFile, mkdir } from "fs/promises";
 import path from "path";
 import { v4 as uuidv4 } from "uuid";
-
-export const config = {
-  api: {
-    bodyParser: {
-      sizeLimit: "25mb",
-    },
-  },
-  maxDuration: 60,
-};
 
 export async function POST(req: Request): Promise<Response> {
   try {
@@ -65,20 +55,12 @@ export async function POST(req: Request): Promise<Response> {
     const fileName = `${uuidv4()}-${file.name}`;
     const filePath = path.join(uploadDir, fileName);
 
-    // ✅ Stream file to disk (memory efficient)
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
+    // ✅ Convert file to buffer and save (Vercel compatible)
+    const bytes = await file.arrayBuffer();
+    const buffer = Buffer.from(bytes);
     
-    // Write file
-    const writeStream = createWriteStream(filePath);
-    writeStream.write(buffer);
-    writeStream.end();
-
-    // Wait for write to complete
-    await new Promise<void>((resolve, reject) => {
-      writeStream.on("finish", () => resolve());
-      writeStream.on("error", reject);
-    });
+    // Write file to disk
+    await writeFile(filePath, buffer);
 
     const url = `/uploads/videos/${fileName}`;
 
