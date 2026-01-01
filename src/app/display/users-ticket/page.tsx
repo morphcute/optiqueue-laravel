@@ -75,6 +75,7 @@ export default function GenerateTicketPage() {
   );
   const [loadingDepartments, setLoadingDepartments] = useState(true);
   const [loadingServices, setLoadingServices] = useState(false);
+  const [qrScanned, setQrScanned] = useState(false);
 
   const [currentTime, setCurrentTime] = useState<string>("");
   const [currentDateTime, setCurrentDateTime] = useState<string>("");
@@ -105,6 +106,7 @@ export default function GenerateTicketPage() {
     setServices([]);
     setTicketData(null);
     setTicketMethod(null);
+    setQrScanned(false);
   };
 
   // After print dialog closes, go back to step 1
@@ -115,58 +117,54 @@ export default function GenerateTicketPage() {
   }, []);
 
   // Poll for QR scan status when on mobile ticket screen (Step 5)
-useEffect(() => {
-  if (step !== 5 || !ticketData?.token) return;
+  useEffect(() => {
+    if (step !== 5 || !ticketData?.token) return;
 
-  console.log("🔍 Starting QR scan polling for token:", ticketData.token);
+    console.log("🔍 Starting QR scan polling for token:", ticketData.token);
 
-  let pollInterval: NodeJS.Timeout;
-  let isPolling = true;
+    let pollInterval: NodeJS.Timeout;
+    let isPolling = true;
 
-  const checkQRScanStatus = async () => {
-    if (!isPolling) return;
+    const checkQRScanStatus = async () => {
+      if (!isPolling) return;
 
-    try {
-      const response = await fetch(
-        `/api/qr-scan/check?token=${encodeURIComponent(ticketData.token)}`
-      );
-      const data = await response.json();
+      try {
+        const response = await fetch(
+          `/api/qr-scan/check?token=${encodeURIComponent(ticketData.token)}`
+        );
+        const data = await response.json();
 
-      console.log("📊 Polling response:", data);
+        console.log("📊 Polling response:", data);
 
-      if (data.scanned) {
-        isPolling = false;
-        clearInterval(pollInterval);
+        if (data.scanned) {
+          isPolling = false;
+          clearInterval(pollInterval);
 
-        console.log("✅ QR Code was scanned! Redirecting kiosk...");
+          console.log("✅ QR Code was scanned! Redirecting kiosk...");
 
-        toast.success("QR Code scanned! Returning to start...", {
-          duration: 2000,
-          icon: "✅",
-        });
+          // UPDATE UI STATE
+          setQrScanned(true);
 
-        // KIOSK REDIRECT - balik sa start/department selection
-        setTimeout(() => {
-          console.log("🔄 Redirecting to: /display/users-ticket");
-          window.location.replace("/display/users-ticket");
-        }, 2000);
+          // KIOSK REDIRECT - balik sa start/department selection
+          setTimeout(() => {
+            console.log("🔄 Redirecting to: /display/users-ticket");
+            window.location.replace("/display/users-ticket");
+          }, 2000);
+        }
+      } catch (error) {
+        console.error("❌ Error checking QR scan status:", error);
       }
-    } catch (error) {
-      console.error("❌ Error checking QR scan status:", error);
-    }
-  };
+    };
 
-  checkQRScanStatus();
-  pollInterval = setInterval(checkQRScanStatus, 2000);
+    checkQRScanStatus();
+    pollInterval = setInterval(checkQRScanStatus, 2000);
 
-  return () => {
-    console.log("🛑 Stopping QR scan polling");
-    isPolling = false;
-    clearInterval(pollInterval);
-  };
-}, [step, ticketData?.token]);
-
-
+    return () => {
+      console.log("🛑 Stopping QR scan polling");
+      isPolling = false;
+      clearInterval(pollInterval);
+    };
+  }, [step, ticketData?.token]);
 
   // Load departments on mount
   useEffect(() => {
@@ -485,98 +483,118 @@ useEffect(() => {
               </div>
             </div>
 
-            {/* description */}
+            {/* description - DYNAMIC BASED ON SCAN STATUS */}
             <div className="flex flex-col items-center gap-3 sm:gap-4 mb-6 sm:mb-8">
-              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-emerald-500/20 flex items-center justify-center animate-pulse">
-                <Smartphone className="w-6 h-6 sm:w-7 sm:h-7 text-emerald-400" />
-              </div>
-              <p className="text-base sm:text-lg font-semibold text-white">
-                Waiting for QR scan...
-              </p>
-              <p className="text-xs sm:text-sm text-slate-400 text-center max-w-md px-4">
-                Scan the QR code with your phone to automatically open your
-                live ticket. The kiosk will detect when you scan.
-              </p>
+              {!qrScanned ? (
+                <>
+                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-emerald-500/20 flex items-center justify-center animate-pulse">
+                    <Smartphone className="w-6 h-6 sm:w-7 sm:h-7 text-emerald-400" />
+                  </div>
+                  <p className="text-base sm:text-lg font-semibold text-white">
+                    Waiting for QR scan...
+                  </p>
+                  <p className="text-xs sm:text-sm text-slate-400 text-center max-w-md px-4">
+                    Scan the QR code with your phone to automatically open your
+                    live ticket. The kiosk will detect when you scan.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-green-500/30 flex items-center justify-center animate-bounce">
+                    <Check className="w-6 h-6 sm:w-7 sm:h-7 text-green-400" />
+                  </div>
+                  <p className="text-base sm:text-lg font-semibold text-green-400">
+                    QR Code Scanned Successfully! ✓
+                  </p>
+                  <p className="text-xs sm:text-sm text-slate-300 text-center max-w-md px-4">
+                    Returning to start screen...
+                  </p>
+                </>
+              )}
             </div>
 
-            {/* QR */}
-            <div className="text-center mb-6 sm:mb-8">
-              <p className="text-xs sm:text-sm font-semibold text-slate-400 uppercase tracking-wider mb-3 sm:mb-4">
-                Service
-              </p>
-              <p className="text-xl sm:text-2xl font-bold text-white mb-4 sm:mb-6 px-4">
-                {selectedServiceName}
-              </p>
+            {/* QR - Only show if not scanned yet */}
+            {!qrScanned && (
+              <>
+                <div className="text-center mb-6 sm:mb-8">
+                  <p className="text-xs sm:text-sm font-semibold text-slate-400 uppercase tracking-wider mb-3 sm:mb-4">
+                    Service
+                  </p>
+                  <p className="text-xl sm:text-2xl font-bold text-white mb-4 sm:mb-6 px-4">
+                    {selectedServiceName}
+                  </p>
 
-              <div className="flex flex-col items-center my-4">
-                <div className="bg-white p-3 sm:p-5 inline-block border-4 border-purple-500 rounded-2xl shadow-xl">
-                  <QRCode
-                    value={ticketUrl}
-                    size={180}
-                    className="sm:w-[230px] sm:h-[230px]"
-                    level="H"
-                  />
+                  <div className="flex flex-col items-center my-4">
+                    <div className="bg-white p-3 sm:p-5 inline-block border-4 border-purple-500 rounded-2xl shadow-xl">
+                      <QRCode
+                        value={ticketUrl}
+                        size={180}
+                        className="sm:w-[230px] sm:h-[230px]"
+                        level="H"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-center gap-2 mt-4">
+                      <button
+                        onClick={() =>
+                          ticketUrl && navigator.clipboard.writeText(ticketUrl)
+                        }
+                        className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-full bg-slate-700 text-xs text-slate-200 hover:bg-slate-600 touch-manipulation"
+                      >
+                        <Zap className="w-3 h-3" />
+                        Copy ticket link
+                      </button>
+                    </div>
+
+                    <p className="text-xs sm:text-sm text-slate-400 mt-4 px-4">
+                      Scan the QR with your phone camera or QR app to open your
+                      live ticket status.
+                    </p>
+                  </div>
                 </div>
 
-                <div className="flex items-center justify-center gap-2 mt-4">
-                  <button
-                    onClick={() =>
-                      ticketUrl && navigator.clipboard.writeText(ticketUrl)
-                    }
-                    className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-full bg-slate-700 text-xs text-slate-200 hover:bg-slate-600 touch-manipulation"
-                  >
-                    <Zap className="w-3 h-3" />
-                    Copy ticket link
-                  </button>
+                {/* details */}
+                <div className="bg-purple-900/30 border border-purple-500/30 rounded-xl p-4 sm:p-6 mb-6 sm:mb-8">
+                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3 sm:mb-4">
+                    Your Ticket Details
+                  </p>
+                  <div className="grid grid-cols-3 gap-3 sm:gap-4">
+                    <div>
+                      <p className="text-xs sm:text-sm text-slate-400 mb-1">
+                        Ticket #
+                      </p>
+                      <p className="text-lg sm:text-2xl font-bold text-purple-400">
+                        {ticketData.ticketNumber}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs sm:text-sm text-slate-400 mb-1">
+                        Position
+                      </p>
+                      <p className="text-lg sm:text-2xl font-bold text-purple-400">
+                        #{ticketData.position}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs sm:text-sm text-slate-400 mb-1">
+                        Ahead
+                      </p>
+                      <p className="text-lg sm:text-2xl font-bold text-purple-400">
+                        {ticketData.waiting}
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
-                <p className="text-xs sm:text-sm text-slate-400 mt-4 px-4">
-                  Scan the QR with your phone camera or QR app to open your
-                  live ticket status.
-                </p>
-              </div>
-            </div>
-
-            {/* details */}
-            <div className="bg-purple-900/30 border border-purple-500/30 rounded-xl p-4 sm:p-6 mb-6 sm:mb-8">
-              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3 sm:mb-4">
-                Your Ticket Details
-              </p>
-              <div className="grid grid-cols-3 gap-3 sm:gap-4">
-                <div>
-                  <p className="text-xs sm:text-sm text-slate-400 mb-1">
-                    Ticket #
-                  </p>
-                  <p className="text-lg sm:text-2xl font-bold text-purple-400">
-                    {ticketData.ticketNumber}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs sm:text-sm text-slate-400 mb-1">
-                    Position
-                  </p>
-                  <p className="text-lg sm:text-2xl font-bold text-purple-400">
-                    #{ticketData.position}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs sm:text-sm text-slate-400 mb-1">
-                    Ahead
-                  </p>
-                  <p className="text-lg sm:text-2xl font-bold text-purple-400">
-                    {ticketData.waiting}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <button
-              onClick={resetFlow}
-              className="w-full bg-gradient-to-r from-purple-600 to-purple-700 text-white py-3 sm:py-4 rounded-xl font-bold text-base sm:text-lg hover:shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-center gap-2 touch-manipulation"
-            >
-              <Check className="w-5 h-5" />
-              Cancel & Start Over
-            </button>
+                <button
+                  onClick={resetFlow}
+                  className="w-full bg-gradient-to-r from-purple-600 to-purple-700 text-white py-3 sm:py-4 rounded-xl font-bold text-base sm:text-lg hover:shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-center gap-2 touch-manipulation"
+                >
+                  <Check className="w-5 h-5" />
+                  Cancel & Start Over
+                </button>
+              </>
+            )}
           </div>
         </div>
       </div>
