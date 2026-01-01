@@ -25,17 +25,47 @@ export type MonthlyAnalytics = {
   year: string;
 };
 
-// ✅ DASHBOARD - Perfect
+// ============================================
+// HELPER: Get Manila day bounds
+// ============================================
+function getManilaDayBounds() {
+  const now = new Date();
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const [{ value: year }, , { value: month }, , { value: day }] = 
+    formatter.formatToParts(now);
+  
+  return {
+    startManila: new Date(`${year}-${month}-${day}T00:00:00+08:00`),
+    endManila: new Date(`${year}-${month}-${day}T23:59:59.999+08:00`),
+  };
+}
+
+// ============================================
+// DASHBOARD - Uses Manila timezone
+// ============================================
 export async function fetchDashboardStats(): Promise<DashboardStats> {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const { startManila, endManila } = getManilaDayBounds();
   const now = new Date();
 
   const [todayQueued, todayServed, totalServed, todayMissed] = await Promise.all([
-    prisma.queue.count({ where: { CreatedDateTime: { gte: today } } }),
-    prisma.call.count({ where: { CalledDateTime: { gte: today } } }),
+    prisma.queue.count({ 
+      where: { CreatedDateTime: { gte: startManila, lte: endManila } } 
+    }),
+    prisma.call.count({ 
+      where: { CalledDateTime: { gte: startManila, lte: endManila } } 
+    }),
     prisma.call.count(),
-    prisma.queue.count({ where: { CreatedDateTime: { gte: today }, was_no_show: true } })
+    prisma.queue.count({ 
+      where: { 
+        CreatedDateTime: { gte: startManila, lte: endManila },
+        was_no_show: true 
+      } 
+    })
   ]);
 
   const activeQueue = Math.max(0, todayQueued - todayServed);
@@ -50,7 +80,9 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
   };
 }
 
-// ✅ DEPARTMENTS - FIXED: Plain object + string date
+// ============================================
+// DEPARTMENTS
+// ============================================
 export async function fetchDepartments() {
   const departments = await prisma.department.findMany({
     select: {
@@ -62,16 +94,17 @@ export async function fetchDepartments() {
     orderBy: { name: 'asc' }
   });
 
-  // ✅ Transform Date → string for DepartmentTable
   return departments.map(dept => ({
     departmentId: dept.departmentId,
     name: dept.name,
-    datecreated: dept.datecreated.toLocaleDateString(),  // ✅ string
+    datecreated: dept.datecreated.toLocaleDateString(),
     status: dept.status
   }));
 }
 
-// ✅ SERVICES - FIXED: Plain object + string date + department name
+// ============================================
+// SERVICES - Includes Instructions & DefaultNumber
+// ============================================
 export async function fetchServices(departmentId?: number) {
   const where = departmentId ? { departmentId } : {};
   const services = await prisma.service.findMany({
@@ -83,6 +116,8 @@ export async function fetchServices(departmentId?: number) {
       Prefix: true,
       status: true,
       datecreated: true,
+      DefaultNumber: true,      // ✅ Included
+      Instructions: true,        // ✅ Included
       department: {
         select: {
           name: true
@@ -92,7 +127,6 @@ export async function fetchServices(departmentId?: number) {
     orderBy: { Name: 'asc' }
   });
 
-  // ✅ Transform Date → string + include department name
   return services.map(service => ({
     ServiceID: service.ServiceID,
     Name: service.Name,
@@ -100,11 +134,15 @@ export async function fetchServices(departmentId?: number) {
     departmentName: service.department?.name || "N/A",
     Prefix: service.Prefix,
     status: service.status,
-    datecreated: service.datecreated.toLocaleDateString()  // ✅ string
+    datecreated: service.datecreated.toLocaleDateString(),
+    DefaultNumber: service.DefaultNumber,        // ✅ Included
+    Instructions: service.Instructions || "",    // ✅ Included
   }));
 }
 
-// ✅ COUNTERS - FIXED: Fetches service names & assigned users (NO CACHE)
+// ============================================
+// COUNTERS - Fetches service names & assigned users
+// ============================================
 export async function fetchCounters() {
   const counters = await prisma.counter.findMany({
     select: {
@@ -184,7 +222,9 @@ export async function fetchCounters() {
   }));
 }
 
-// ✅ USERS - Perfect (no dates)
+// ============================================
+// USERS
+// ============================================
 export async function fetchUsers() {
   return prisma.user.findMany({
     select: {
@@ -202,11 +242,18 @@ export async function fetchUsers() {
   });
 }
 
-// ✅ MONTHLY ANALYTICS - Perfect
+// ============================================
+// MONTHLY ANALYTICS - Uses Manila timezone
+// ============================================
 export async function fetchMonthlyAnalytics(year?: string): Promise<MonthlyAnalytics> {
-  const targetYear = year || new Date().getFullYear().toString();
-  const startDate = new Date(`${targetYear}-01-01`);
-  const endDate = new Date(`${parseInt(targetYear) + 1}-01-01`);
+  const targetYear = year || new Date().toLocaleString("en-PH", { 
+    timeZone: "Asia/Manila",
+    year: "numeric"
+  });
+  
+  // Create date bounds in Manila timezone
+  const startDate = new Date(`${targetYear}-01-01T00:00:00+08:00`);
+  const endDate = new Date(`${parseInt(targetYear) + 1}-01-01T00:00:00+08:00`);
 
   const monthlyData = await prisma.queue.groupBy({
     by: ['CreatedDateTime'],

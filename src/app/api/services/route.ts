@@ -1,5 +1,10 @@
+// ============================================
+// src/app/api/services/route.ts - COMPLETE
+// ============================================
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
@@ -75,6 +80,9 @@ export async function POST(request: Request) {
     const body = await request.json();
     const departmentId = Number(body.departmentId);
     const serviceName = String(body.serviceName || "").trim();
+    const prefix = String(body.prefix || "A").trim();           // ✅ Added
+    const instructions = body.instructions || null;              // ✅ Added
+    const defaultNumber = Number(body.defaultNumber) || 1000;    // ✅ Added
 
     if (!departmentId || !serviceName) {
       return NextResponse.json(
@@ -112,13 +120,14 @@ export async function POST(request: Request) {
       );
     }
 
-    // ✅ Create service
+    // ✅ Create service with all fields
     await prisma.service.create({
       data: {
         departmentId,
         Name: serviceName,
-        DefaultNumber: 1000,
-        Prefix: "A",
+        DefaultNumber: defaultNumber,     // ✅ Added
+        Prefix: prefix,                   // ✅ Added
+        Instructions: instructions,       // ✅ Added
         status: "Active",
       },
     });

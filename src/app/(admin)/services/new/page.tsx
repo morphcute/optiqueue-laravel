@@ -11,6 +11,7 @@ export default function AddServicePage() {
   const [serviceName, setServiceName] = useState("");
   const [instructions, setInstructions] = useState("");
   const [prefix, setPrefix] = useState("");
+  const [defaultNumber, setDefaultNumber] = useState(1000);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
@@ -52,6 +53,7 @@ export default function AddServicePage() {
           serviceName,
           instructions,
           prefix,
+          defaultNumber,
         }),
       });
 
@@ -152,6 +154,24 @@ export default function AddServicePage() {
                     />
                     <p className="text-xs text-muted-foreground mt-1">
                       Prefix for queue numbers (e.g., A-001, B-002)
+                    </p>
+                  </div>
+
+                  {/* Default Number ✅ ADDED */}
+                  <div>
+                    <label className="block text-sm font-medium text-foreground mb-2">
+                      Default Starting Number
+                    </label>
+                    <input
+                      type="number"
+                      value={defaultNumber}
+                      onChange={(e) => setDefaultNumber(Number(e.target.value))}
+                      className="w-full px-3 sm:px-4 py-2.5 rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring text-sm sm:text-base"
+                      placeholder="1000"
+                      min="1"
+                    />
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Starting number for queue tickets (e.g., 1000 = A-1000)
                     </p>
                   </div>
 
