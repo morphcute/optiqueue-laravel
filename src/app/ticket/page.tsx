@@ -1,3 +1,4 @@
+// app/ticket/page.tsx
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
@@ -60,17 +61,26 @@ function TicketContent() {
   const [error, setError] = useState<string | null>(null);
   const [ticket, setTicket] = useState<ApiTicket | null>(null);
 
-  // Mark QR as scanned when page loads
+  // Mark QR as scanned; if already scanned, redirect to /display/users-ticket
   useEffect(() => {
     if (!token) return;
 
     const markQRScanned = async () => {
       try {
-        await fetch("/api/qr-scan/mark", {
+        const res = await fetch("/api/qr-scan/mark", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ token }),
         });
+
+        const data = (await res.json()) as {
+          success?: boolean;
+          alreadyScanned?: boolean;
+        };
+
+        if (data.alreadyScanned) {
+          window.location.href = "/display/users-ticket";
+        }
       } catch (err) {
         console.error("Failed to mark QR as scanned:", err);
       }
@@ -129,7 +139,7 @@ function TicketContent() {
         const t = await fetchTicket(token, controller.signal);
         setTicket(t);
       } catch {
-        // ignore polling errors
+        // ignore polling errors during refresh
       }
     }, 5000);
 
@@ -190,7 +200,7 @@ function TicketContent() {
 
             {!loading && !error && ticket && status && (
               <div className="grid gap-8 md:grid-cols-[2fr,1.4fr]">
-                {/* left */}
+                {/* Left: main ticket info */}
                 <section className="flex flex-col gap-6">
                   <div>
                     <p className="text-xs font-semibold text-slate-400 uppercase tracking-[0.25em] mb-2">
@@ -260,7 +270,7 @@ function TicketContent() {
                   </div>
                 </section>
 
-                {/* right */}
+                {/* Right: guidance */}
                 <aside className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 flex flex-col gap-4">
                   <p className="text-xs font-semibold text-slate-400 uppercase tracking-[0.2em] mb-1">
                     What to expect
