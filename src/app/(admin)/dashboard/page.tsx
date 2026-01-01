@@ -15,6 +15,10 @@ import {
 import { fetchDashboardStats } from "@/lib/api";
 import Link from "next/link";
 
+// ✅ CRITICAL: These exports prevent static generation and caching
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 function formatLongDate(iso: string | number | Date) {
   const d = new Date(iso);
   return d.toLocaleDateString(undefined, {

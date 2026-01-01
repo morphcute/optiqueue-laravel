@@ -4,8 +4,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 
-// ✅ Disable caching for all functions on Vercel
-export const revalidate = 0;
 
 export type DashboardStats = {
   todayQueued: number;
