@@ -115,49 +115,49 @@ export default function GenerateTicketPage() {
   }, []);
 
   // Poll for QR scan status when on mobile ticket screen (Step 5)
-  useEffect(() => {
-    if (step !== 5 || !ticketData?.token) return;
+useEffect(() => {
+  if (step !== 5 || !ticketData?.token) return;
 
-    let pollInterval: NodeJS.Timeout;
-    let isPolling = true;
+  let pollInterval: NodeJS.Timeout;
+  let isPolling = true;
 
-    const checkQRScanStatus = async () => {
-      if (!isPolling) return;
+  const checkQRScanStatus = async () => {
+    if (!isPolling) return;
 
-      try {
-        const response = await fetch(
-          `/api/qr-scan/check?token=${encodeURIComponent(ticketData.token)}`
-        );
-        const data = await response.json();
+    try {
+      const response = await fetch(
+        `/api/qr-scan/check?token=${encodeURIComponent(ticketData.token)}`
+      );
+      const data = await response.json();
 
-        if (data.scanned) {
-          isPolling = false;
-          clearInterval(pollInterval);
+      if (data.scanned) {
+        isPolling = false;
+        clearInterval(pollInterval);
 
-          toast.success("QR Code scanned! Redirecting...", {
-            duration: 2000,
-            icon: "📱",
-          });
+        toast.success("QR Code scanned! Returning to start...", {
+          duration: 2000,
+          icon: "✅",
+        });
 
-          setTimeout(() => {
-            window.location.href = `/ticket?token=${encodeURIComponent(
-              ticketData.token
-            )}`;
-          }, 100);
-        }
-      } catch (error) {
-        console.error("Error checking QR scan status:", error);
+        // KIOSK REDIRECT - balik sa start/department selection
+        setTimeout(() => {
+          window.location.href = "/display/users-ticket";
+        }, 2000);
       }
-    };
+    } catch (error) {
+      console.error("Error checking QR scan status:", error);
+    }
+  };
 
-    checkQRScanStatus();
-    pollInterval = setInterval(checkQRScanStatus, 2000);
+  checkQRScanStatus();
+  pollInterval = setInterval(checkQRScanStatus, 2000);
 
-    return () => {
-      isPolling = false;
-      clearInterval(pollInterval);
-    };
-  }, [step, ticketData?.token]);
+  return () => {
+    isPolling = false;
+    clearInterval(pollInterval);
+  };
+}, [step, ticketData?.token]);
+
 
   // Load departments on mount
   useEffect(() => {

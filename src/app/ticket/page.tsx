@@ -58,31 +58,20 @@ function TicketContent() {
   const token = searchParams.get("token") ?? undefined;
 
   const [loading, setLoading] = useState(true);
-  const [redirecting, setRedirecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ticket, setTicket] = useState<ApiTicket | null>(null);
 
-  // Mark QR as scanned; if it was scanned before, redirect this device
+  // Mark QR as scanned - student phone only sees this page
   useEffect(() => {
     if (!token) return;
 
     const markQRScanned = async () => {
       try {
-        const res = await fetch("/api/qr-scan/mark", {
+        await fetch("/api/qr-scan/mark", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ token }),
         });
-
-        const data = (await res.json()) as {
-          success?: boolean;
-          alreadyScanned?: boolean;
-        };
-
-        if (data.alreadyScanned) {
-          setRedirecting(true);
-          window.location.replace("/display/users-ticket");
-        }
       } catch (err) {
         console.error("Failed to mark QR as scanned:", err);
       }
@@ -111,9 +100,8 @@ function TicketContent() {
     return data.ticket;
   };
 
-  // Load and poll ticket if not redirecting
+  // Load and poll ticket
   useEffect(() => {
-    if (redirecting) return;
     if (token === undefined) return;
 
     if (!token) {
@@ -151,17 +139,9 @@ function TicketContent() {
       controller.abort();
       clearInterval(interval);
     };
-  }, [token, redirecting]);
+  }, [token]);
 
   const status: TicketStatus | null = ticket ? mapStatus(ticket) : null;
-
-  if (redirecting) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-200">
-        Redirecting to your ticket display…
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-slate-50 flex items-center justify-center px-4 py-10">
