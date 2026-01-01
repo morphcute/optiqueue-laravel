@@ -26,10 +26,10 @@ export default function AddVideoPage() {
       return;
     }
 
-    // ✅ Validate file size (100MB)
-    const MAX_SIZE = 100 * 1024 * 1024;
+    // ✅ Validate file size (30MB for Hobby plan)
+    const MAX_SIZE = 30 * 1024 * 1024;
     if (file.size > MAX_SIZE) {
-      toast.error("File size exceeds 100MB limit");
+      toast.error("File size exceeds 30MB limit. Please use a smaller video.");
       return;
     }
 
@@ -150,15 +150,15 @@ export default function AddVideoPage() {
                         <p className="text-xs text-muted-foreground">
                           Size: {(file.size / 1024 / 1024).toFixed(2)} MB
                         </p>
-                        {file.size > 100 * 1024 * 1024 && (
+                        {file.size > 30 * 1024 * 1024 && (
                           <p className="text-xs text-destructive mt-1">
-                            ⚠️ File exceeds 100MB limit
+                            ⚠️ File exceeds 30MB limit
                           </p>
                         )}
                       </div>
                     ) : (
                       <p className="text-xs text-muted-foreground mt-2">
-                        Supported formats: MP4, WebM, MOV, MPEG (Max 100MB)
+                        Supported formats: MP4, WebM, MOV, MPEG (Max 30MB)
                       </p>
                     )}
                   </div>
