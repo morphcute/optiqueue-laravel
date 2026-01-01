@@ -15,31 +15,49 @@ import {
 import { fetchDashboardStats } from "@/lib/api";
 import Link from "next/link";
 
-// ✅ CRITICAL: These exports prevent static generation and caching
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-function formatLongDate(iso: string | number | Date) {
-  const d = new Date(iso);
-  return d.toLocaleDateString(undefined, {
+// ✅ FIXED: Format time in Manila timezone
+function formatTime(date: Date) {
+  return date.toLocaleTimeString("en-US", {
+    timeZone: "Asia/Manila",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true
+  });
+}
+
+// ✅ FIXED: Format date in Manila timezone
+function formatLongDate(date: Date) {
+  return date.toLocaleDateString("en-US", {
+    timeZone: "Asia/Manila",
     year: "numeric",
     month: "long",
     day: "numeric",
   });
 }
 
-function formatTime(iso: string | number | Date) {
-  const d = new Date(iso);
-  return d.toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
+// ✅ FIXED: Format short date in Manila timezone
+function formatShortDate(date: Date) {
+  return date.toLocaleDateString("en-US", {
+    timeZone: "Asia/Manila",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
   });
 }
 
 export default async function DashboardPage() {
   const stats = await fetchDashboardStats();
-  const todayStr = formatLongDate(stats.asOf);
-  const currentTime = formatTime(new Date());
+  
+  // ✅ Create date in Manila timezone
+  const now = new Date();
+  const manilaTime = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Manila" }));
+  
+  const todayStr = formatLongDate(manilaTime);
+  const currentTime = formatTime(manilaTime);
+  const shortDate = formatShortDate(manilaTime);
 
   const totalToday = stats.todayQueued + stats.todayMissed + stats.todayServed;
   const completionRate =
@@ -70,11 +88,7 @@ export default async function DashboardPage() {
                 <div className="flex items-center gap-2 px-3 py-1.5 bg-background/80 backdrop-blur-sm border border-border rounded-lg shadow-sm">
                   <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
                   <span className="text-[11px] sm:text-xs font-medium">
-                    {new Date().toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })}
+                    {shortDate}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 px-3 py-1.5 bg-background/80 backdrop-blur-sm border border-border rounded-lg shadow-sm">

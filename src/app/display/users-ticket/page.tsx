@@ -35,23 +35,63 @@ interface TicketData {
   position: number;
 }
 
+// ✅ FIXED: Format time in Manila timezone
+function formatManilaTime(date: Date) {
+  return date.toLocaleTimeString("en-US", {
+    timeZone: "Asia/Manila",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true
+  });
+}
+
+// ✅ FIXED: Format date and time in Manila timezone
+function formatManilaDateTime(date: Date) {
+  return date.toLocaleString("en-US", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
 export default function GenerateTicketPage() {
   const [step, setStep] = useState(1);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [services, setServices] = useState<Service[]>([]);
-  const [selectedDepartment, setSelectedDepartment] = useState<number | null>(
-    null
-  );
+  const [selectedDepartment, setSelectedDepartment] = useState<number | null>(null);
   const [selectedDepartmentName, setSelectedDepartmentName] = useState("");
   const [selectedService, setSelectedService] = useState<number | null>(null);
   const [selectedServiceName, setSelectedServiceName] = useState("");
   const [ticketData, setTicketData] = useState<TicketData | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [ticketMethod, setTicketMethod] = useState<"print" | "mobile" | null>(
-    null
-  );
+  const [ticketMethod, setTicketMethod] = useState<"print" | "mobile" | null>(null);
   const [loadingDepartments, setLoadingDepartments] = useState(true);
   const [loadingServices, setLoadingServices] = useState(false);
+  
+  // ✅ FIXED: Only render time on client to avoid hydration mismatch
+  const [currentTime, setCurrentTime] = useState<string>("");
+  const [currentDateTime, setCurrentDateTime] = useState<string>("");
+  const [isMounted, setIsMounted] = useState(false);
+
+  // ✅ FIXED: Set mounted flag and update Manila time
+  useEffect(() => {
+    setIsMounted(true);
+    
+    const updateTime = () => {
+      const now = new Date();
+      setCurrentTime(formatManilaTime(now));
+      setCurrentDateTime(formatManilaDateTime(now));
+    };
+    
+    updateTime(); // Set immediately
+    const interval = setInterval(updateTime, 1000); // Update every second
+    
+    return () => clearInterval(interval);
+  }, []);
 
   const resetFlow = () => {
     setStep(1);
@@ -177,8 +217,7 @@ export default function GenerateTicketPage() {
   // Build QR URL using LAN/production base so phones can open it
   const ticketUrl = useMemo(() => {
     if (!ticketData?.token) return "";
-    const baseUrl =
-      process.env.NEXT_PUBLIC_APP_URL ?? window.location.origin;
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? window.location.origin;
     return `${baseUrl}/ticket?token=${encodeURIComponent(ticketData.token)}`;
   }, [ticketData?.token]);
 
@@ -191,9 +230,7 @@ export default function GenerateTicketPage() {
           <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-8 py-6 rounded-t-2xl flex justify-between items-center shadow-xl">
             <div>
               <h1 className="text-2xl font-bold">Ticket Ready!</h1>
-              <p className="text-blue-100 text-sm mt-1">
-                Your ticket is ready to print
-              </p>
+              <p className="text-blue-100 text-sm mt-1">Your ticket is ready to print</p>
             </div>
             <button
               onClick={resetFlow}
@@ -210,38 +247,26 @@ export default function GenerateTicketPage() {
                 <span className="text-white font-bold text-2xl">M</span>
               </div>
               <div>
-                <h2 className="text-xl font-bold text-white">
-                  MANUEL S. ENVERGA UNIVERSITY
-                </h2>
-                <p className="text-sm text-slate-300">
-                  FOUNDATION-CANDELARIA, INC.
-                </p>
+                <h2 className="text-xl font-bold text-white">MANUEL S. ENVERGA UNIVERSITY</h2>
+                <p className="text-sm text-slate-300">FOUNDATION-CANDELARIA, INC.</p>
               </div>
             </div>
 
             <div className="bg-slate-700/50 rounded-xl p-6 mb-8 border border-slate-600">
               <div className="grid grid-cols-2 gap-6 mb-6">
                 <div>
-                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-                    Department
-                  </p>
-                  <p className="text-lg font-bold text-white">
-                    {selectedDepartmentName}
-                  </p>
+                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Department</p>
+                  <p className="text-lg font-bold text-white">{selectedDepartmentName}</p>
                 </div>
                 <div>
-                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-                    Service
-                  </p>
-                  <p className="text-lg font-bold text-white">
-                    {selectedServiceName}
-                  </p>
+                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Service</p>
+                  <p className="text-lg font-bold text-white">{selectedServiceName}</p>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4 text-sm">
                 <div className="flex items-center gap-2 text-slate-300">
                   <Clock className="w-4 h-4 text-blue-400" />
-                  <span>{new Date().toLocaleTimeString()}</span>
+                  <span>{isMounted ? currentTime : "Loading..."}</span>
                 </div>
                 <div className="flex items-center gap-2 text-slate-300">
                   <Users className="w-4 h-4 text-blue-400" />
@@ -270,38 +295,23 @@ export default function GenerateTicketPage() {
             <div className="flex items-center justify-center mb-6">
               <div className="w-16 h-16 bg-blue-600 rounded-full mr-4" />
               <div className="text-left">
-                <h2 className="text-2xl font-bold">
-                  MANUEL S. ENVERGA UNIVERSITY
-                </h2>
+                <h2 className="text-2xl font-bold">MANUEL S. ENVERGA UNIVERSITY</h2>
                 <p className="text-sm">FOUNDATION - CANDELARIA INC.</p>
               </div>
             </div>
 
             <div className="border-y-4 border-gray-300 py-8 my-8">
               <p className="text-sm text-gray-600 mb-2">Ticket Number</p>
-              <p className="text-8xl font-bold text-blue-600 my-6">
-                {ticketData.ticketNumber}
-              </p>
+              <p className="text-8xl font-bold text-blue-600 my-6">{ticketData.ticketNumber}</p>
               <p className="text-lg text-gray-700">
-                {new Date().toLocaleString("en-US", {
-                  year: "numeric",
-                  month: "2-digit",
-                  day: "2-digit",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  hour12: true,
-                })}
+                {isMounted ? currentDateTime : ""}
               </p>
             </div>
 
-            <p className="text-xl font-semibold mb-6">
-              People waiting ahead: {ticketData.waiting}
-            </p>
+            <p className="text-xl font-semibold mb-6">People waiting ahead: {ticketData.waiting}</p>
 
             <div className="mb-6">
-              <p className="text-lg font-semibold mb-2">
-                {selectedDepartmentName}
-              </p>
+              <p className="text-lg font-semibold mb-2">{selectedDepartmentName}</p>
               <p className="text-base text-gray-700">{selectedServiceName}</p>
             </div>
           </div>
@@ -336,9 +346,7 @@ export default function GenerateTicketPage() {
         <div className="max-w-2xl mx-auto">
           <div className="bg-gradient-to-r from-purple-600 to-purple-700 text-white px-8 py-6 rounded-t-2xl shadow-xl">
             <h1 className="text-2xl font-bold">Scan to Get Your Ticket</h1>
-            <p className="text-purple-100 text-sm mt-1">
-              Use your phone camera to open your ticket
-            </p>
+            <p className="text-purple-100 text-sm mt-1">Use your phone camera to open your ticket</p>
           </div>
 
           <div className="bg-slate-800 rounded-b-2xl shadow-2xl p-8 border border-slate-700">
@@ -347,12 +355,8 @@ export default function GenerateTicketPage() {
                 <span className="text-white font-bold text-2xl">M</span>
               </div>
               <div>
-                <h2 className="text-lg font-bold text-white">
-                  MANUEL S. ENVERGA UNIVERSITY
-                </h2>
-                <p className="text-sm text-slate-300">
-                  FOUNDATION-CANDELARIA, INC.
-                </p>
+                <h2 className="text-lg font-bold text-white">MANUEL S. ENVERGA UNIVERSITY</h2>
+                <p className="text-sm text-slate-300">FOUNDATION-CANDELARIA, INC.</p>
               </div>
             </div>
 
@@ -360,22 +364,15 @@ export default function GenerateTicketPage() {
               <div className="w-14 h-14 rounded-full bg-emerald-500/20 flex items-center justify-center">
                 <Check className="w-7 h-7 text-emerald-400" />
               </div>
-              <p className="text-lg font-semibold text-white">
-                Ticket sent to your phone
-              </p>
+              <p className="text-lg font-semibold text-white">Ticket sent to your phone</p>
               <p className="text-sm text-slate-400 text-center max-w-md">
-                Keep the ticket page open on your device to track your position
-                and hear announcements when your number is called.
+                Keep the ticket page open on your device to track your position and hear announcements when your number is called.
               </p>
             </div>
 
             <div className="text-center mb-8">
-              <p className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-4">
-                Service
-              </p>
-              <p className="text-2xl font-bold text-white mb-6">
-                {selectedServiceName}
-              </p>
+              <p className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-4">Service</p>
+              <p className="text-2xl font-bold text-white mb-6">{selectedServiceName}</p>
 
               <div className="flex flex-col items-center my-4">
                 <div className="bg-white p-5 inline-block border-4 border-purple-500 rounded-2xl shadow-xl">
@@ -384,9 +381,7 @@ export default function GenerateTicketPage() {
 
                 <div className="flex items-center justify-center gap-2 mt-4">
                   <button
-                    onClick={() =>
-                      ticketUrl && navigator.clipboard.writeText(ticketUrl)
-                    }
+                    onClick={() => ticketUrl && navigator.clipboard.writeText(ticketUrl)}
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-700 text-xs text-slate-200 hover:bg-slate-600 touch-manipulation"
                   >
                     <Zap className="w-3 h-3" />
@@ -395,34 +390,25 @@ export default function GenerateTicketPage() {
                 </div>
 
                 <p className="text-sm text-slate-400 mt-4">
-                  Scan the QR with your phone camera or QR app to open your
-                  live ticket status.
+                  Scan the QR with your phone camera or QR app to open your live ticket status.
                 </p>
               </div>
             </div>
 
             <div className="bg-purple-900/30 border border-purple-500/30 rounded-xl p-6 mb-8">
-              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-4">
-                Your Ticket Details
-              </p>
+              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-4">Your Ticket Details</p>
               <div className="grid grid-cols-3 gap-4">
                 <div>
                   <p className="text-sm text-slate-400 mb-1">Ticket #</p>
-                  <p className="text-2xl font-bold text-purple-400">
-                    {ticketData.ticketNumber}
-                  </p>
+                  <p className="text-2xl font-bold text-purple-400">{ticketData.ticketNumber}</p>
                 </div>
                 <div>
                   <p className="text-sm text-slate-400 mb-1">Position</p>
-                  <p className="text-2xl font-bold text-purple-400">
-                    #{ticketData.position}
-                  </p>
+                  <p className="text-2xl font-bold text-purple-400">#{ticketData.position}</p>
                 </div>
                 <div>
                   <p className="text-sm text-slate-400 mb-1">Ahead</p>
-                  <p className="text-2xl font-bold text-purple-400">
-                    {ticketData.waiting}
-                  </p>
+                  <p className="text-2xl font-bold text-purple-400">{ticketData.waiting}</p>
                 </div>
               </div>
             </div>
@@ -448,12 +434,8 @@ export default function GenerateTicketPage() {
         <div className="max-w-2xl mx-auto">
           <div className="bg-gradient-to-r from-emerald-600 to-emerald-700 text-white px-8 py-6 rounded-t-2xl flex justify-between items-center shadow-xl">
             <div>
-              <h1 className="text-2xl font-bold">
-                How would you like your ticket?
-              </h1>
-              <p className="text-emerald-100 text-sm mt-1">
-                Choose your preferred method
-              </p>
+              <h1 className="text-2xl font-bold">How would you like your ticket?</h1>
+              <p className="text-emerald-100 text-sm mt-1">Choose your preferred method</p>
             </div>
             <button
               onClick={handleBack}
@@ -470,12 +452,8 @@ export default function GenerateTicketPage() {
                 <span className="text-white font-bold text-2xl">M</span>
               </div>
               <div>
-                <h2 className="text-lg font-bold text-white">
-                  MANUEL S. ENVERGA UNIVERSITY
-                </h2>
-                <p className="text-sm text-slate-300">
-                  FOUNDATION-CANDELARIA, INC.
-                </p>
+                <h2 className="text-lg font-bold text-white">MANUEL S. ENVERGA UNIVERSITY</h2>
+                <p className="text-sm text-slate-300">FOUNDATION-CANDELARIA, INC.</p>
               </div>
             </div>
 
@@ -485,15 +463,9 @@ export default function GenerateTicketPage() {
               </div>
               <div className="text-sm">
                 <p className="text-slate-300">
-                  You are about to join the{" "}
-                  <span className="font-semibold text-white">
-                    {selectedServiceName}
-                  </span>{" "}
-                  queue in {selectedDepartmentName}.
+                  You are about to join the <span className="font-semibold text-white">{selectedServiceName}</span> queue in {selectedDepartmentName}.
                 </p>
-                <p className="text-slate-400">
-                  Your exact position will be shown on the ticket.
-                </p>
+                <p className="text-slate-400">Your exact position will be shown on the ticket.</p>
               </div>
             </div>
 
@@ -510,9 +482,7 @@ export default function GenerateTicketPage() {
                   </div>
                   <div>
                     <h3 className="font-bold text-xl mb-2">Print Ticket</h3>
-                    <p className="text-sm text-blue-100">
-                      Get a physical paper ticket
-                    </p>
+                    <p className="text-sm text-blue-100">Get a physical paper ticket</p>
                   </div>
                   {isGenerating && <Zap className="w-5 h-5 animate-spin" />}
                 </div>
@@ -530,9 +500,7 @@ export default function GenerateTicketPage() {
                   </div>
                   <div>
                     <h3 className="font-bold text-xl mb-2">Mobile Ticket</h3>
-                    <p className="text-sm text-purple-100">
-                      Scan QR with your phone
-                    </p>
+                    <p className="text-sm text-purple-100">Scan QR with your phone</p>
                   </div>
                   {isGenerating && <Zap className="w-5 h-5 animate-spin" />}
                 </div>
@@ -557,9 +525,7 @@ export default function GenerateTicketPage() {
           <div className="bg-gradient-to-r from-amber-600 to-amber-700 text-white px-8 py-6 rounded-t-2xl flex justify-between items-center shadow-xl">
             <div>
               <h1 className="text-2xl font-bold">Select a Service</h1>
-              <p className="text-amber-100 text-sm mt-1">
-                Choose from available services
-              </p>
+              <p className="text-amber-100 text-sm mt-1">Choose from available services</p>
             </div>
             <button
               onClick={handleBack}
@@ -576,22 +542,14 @@ export default function GenerateTicketPage() {
                 <span className="text-white font-bold text-2xl">M</span>
               </div>
               <div>
-                <h2 className="text-xl font-bold text-white">
-                  MANUEL S. ENVERGA UNIVERSITY
-                </h2>
-                <p className="text-sm text-slate-300">
-                  FOUNDATION-CANDELARIA, INC.
-                </p>
+                <h2 className="text-xl font-bold text-white">MANUEL S. ENVERGA UNIVERSITY</h2>
+                <p className="text-sm text-slate-300">FOUNDATION-CANDELARIA, INC.</p>
               </div>
             </div>
 
             <div className="mb-8">
-              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-                Department
-              </p>
-              <p className="text-3xl font-bold text-white">
-                {selectedDepartmentName}
-              </p>
+              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Department</p>
+              <p className="text-3xl font-bold text-white">{selectedDepartmentName}</p>
             </div>
 
             <div className="space-y-3">
@@ -605,17 +563,13 @@ export default function GenerateTicketPage() {
               ) : services.length === 0 ? (
                 <div className="text-center py-12">
                   <AlertCircle className="w-8 h-8 text-red-400 mx-auto mb-3" />
-                  <p className="text-slate-400">
-                    No services available for this department
-                  </p>
+                  <p className="text-slate-400">No services available for this department</p>
                 </div>
               ) : (
                 services.map((service) => (
                   <button
                     key={service.ServiceID}
-                    onClick={() =>
-                      handleServiceSelect(service.ServiceID, service.Name)
-                    }
+                    onClick={() => handleServiceSelect(service.ServiceID, service.Name)}
                     className="w-full group relative overflow-hidden bg-gradient-to-r from-amber-600 to-amber-700 text-white py-5 px-8 rounded-xl font-bold text-lg hover:shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-between touch-manipulation"
                   >
                     <span>{service.Name}</span>
@@ -637,9 +591,7 @@ export default function GenerateTicketPage() {
       <div className="max-w-6xl mx-auto">
         <div className="bg-gradient-to-r from-cyan-600 to-cyan-700 text-white px-8 py-6 rounded-t-2xl shadow-xl">
           <h1 className="text-3xl font-bold">Queue Management System</h1>
-          <p className="text-cyan-100 text-sm mt-1">
-            Select a department to get started
-          </p>
+          <p className="text-cyan-100 text-sm mt-1">Select a department to get started</p>
         </div>
 
         <div className="bg-slate-800 rounded-b-2xl shadow-2xl p-12 border border-slate-700">
@@ -648,12 +600,8 @@ export default function GenerateTicketPage() {
               <span className="text-white font-bold text-4xl">M</span>
             </div>
             <div>
-              <h2 className="text-3xl font-bold text-white">
-                MANUEL S. ENVERGA UNIVERSITY
-              </h2>
-              <p className="text-lg text-slate-300 mt-2">
-                FOUNDATION-CANDELARIA, INC.
-              </p>
+              <h2 className="text-3xl font-bold text-white">MANUEL S. ENVERGA UNIVERSITY</h2>
+              <p className="text-lg text-slate-300 mt-2">FOUNDATION-CANDELARIA, INC.</p>
               <p className="text-sm text-slate-400 mt-1">Quezon, Philippines</p>
             </div>
           </div>
@@ -675,9 +623,7 @@ export default function GenerateTicketPage() {
               departments.map((dept) => (
                 <button
                   key={dept.departmentId}
-                  onClick={() =>
-                    handleDepartmentSelect(dept.departmentId, dept.name)
-                  }
+                  onClick={() => handleDepartmentSelect(dept.departmentId, dept.name)}
                   className="group relative overflow-hidden bg-gradient-to-br from-cyan-600 to-cyan-700 text-white py-12 px-6 rounded-2xl font-bold text-lg hover:shadow-2xl hover:scale-105 transition-all duration-300 uppercase tracking-wider touch-manipulation"
                 >
                   <div className="absolute inset-0 bg-white/0 group-hover:bg-white/10 transition-colors" />
@@ -688,14 +634,10 @@ export default function GenerateTicketPage() {
           </div>
 
           <div className="text-center text-slate-400 text-sm space-y-2 pt-8 border-t border-slate-700">
-            <p>
-              Welcome to the Manuel S. Enverga University Foundation -
-              Candelaria Inc. Queuing System.
-            </p>
+            <p>Welcome to the Manuel S. Enverga University Foundation - Candelaria Inc. Queuing System.</p>
             <p>We are committed to providing efficient and courteous service.</p>
             <p className="text-xs text-slate-500 mt-4">
-              © 2025 Manuel S. Enverga University Foundation - Candelaria Inc.
-              All Rights Reserved.
+              © 2025 Manuel S. Enverga University Foundation - Candelaria Inc. All Rights Reserved.
             </p>
           </div>
         </div>

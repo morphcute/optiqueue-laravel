@@ -2,6 +2,9 @@
   command = "pnpm run build"
   publish = ".next"
 
+[build.environment]
+  TZ = "Asia/Manila"
+
 [env]
   [env.production]
     NODE_ENV = "production"
