@@ -21,11 +21,13 @@ export default function UserTable({ users }: { users: any[] }) {
     >
       {users.map((user) => (
         <tr key={user.UserID} className="border-b border-gray-700">
-          {/* Removed UserID column */}
           <td className="px-6 py-4">{user.Name}</td>
           <td className="px-6 py-4">{user.Email}</td>
           <td className="px-6 py-4">{user.Role}</td>
-          <td className="px-6 py-4">{user.counterName || "—"}</td>
+          <td className="px-6 py-4">
+            {/* ✅ FIXED: Changed from user.counterName to user.AssignedCounterName */}
+            {user.AssignedCounterName || "—"}
+          </td>
           <td className="px-6 py-4">
             <span
               className={`px-3 py-1 rounded text-sm ${

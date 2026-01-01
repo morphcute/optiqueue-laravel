@@ -234,10 +234,10 @@ export async function fetchCounters() {
 }
 
 // ============================================
-// USERS
+// USERS - Now includes assigned counter information
 // ============================================
 export async function fetchUsers() {
-  return prisma.user.findMany({
+  const users = await prisma.user.findMany({
     select: {
       UserID: true,
       Name: true,
@@ -247,10 +247,43 @@ export async function fetchUsers() {
       status: true,
       LoggedIn: true,
       total_queues_created: true,
-      total_no_shows: true
+      total_no_shows: true,
+      AssignedCounterID: true, // ✅ Added
     },
     orderBy: { Name: 'asc' }
   });
+
+  // Get all unique counter IDs
+  const counterIds = Array.from(
+    new Set(users.map(u => u.AssignedCounterID).filter(id => id && id !== 0))
+  );
+
+  // Fetch counter names if we have IDs
+  let counterMap = new Map<number, string>();
+  if (counterIds.length > 0) {
+    const counters = await prisma.counter.findMany({
+      where: { CountersID: { in: counterIds } },
+      select: { CountersID: true, Name: true }
+    });
+    counterMap = new Map(counters.map(c => [c.CountersID, c.Name]));
+  }
+
+  // Map users with counter names
+  return users.map(user => ({
+    UserID: user.UserID,
+    Name: user.Name,
+    Username: user.Username,
+    Email: user.Email,
+    Role: user.Role,
+    status: user.status,
+    LoggedIn: user.LoggedIn,
+    total_queues_created: user.total_queues_created,
+    total_no_shows: user.total_no_shows,
+    AssignedCounterID: user.AssignedCounterID,
+    AssignedCounterName: user.AssignedCounterID 
+      ? counterMap.get(user.AssignedCounterID) || null 
+      : null
+  }));
 }
 
 // ============================================
