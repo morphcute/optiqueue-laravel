@@ -69,10 +69,14 @@ export async function POST(req: Request): Promise<Response> {
     });
 
     // Save to database with Cloudinary URL
-    await prisma.$executeRaw`
-      INSERT INTO videos (title, url, isLoop, isSelected) 
-      VALUES (${title}, ${uploadResult.secure_url}, ${loop ? 1 : 0}, 0)
-    `;
+    await prisma.video.create({
+      data: {
+        title: title,
+        url: uploadResult.secure_url,
+        isLoop: loop,
+        isSelected: false,
+      },
+    });
 
     return NextResponse.json({
       success: true,
