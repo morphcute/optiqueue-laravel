@@ -76,6 +76,7 @@ export default function GenerateTicketPage() {
   const [loadingDepartments, setLoadingDepartments] = useState(true);
   const [loadingServices, setLoadingServices] = useState(false);
   const [qrScanned, setQrScanned] = useState(false);
+  const [tempToken, setTempToken] = useState<string>("");
 
   const [currentTime, setCurrentTime] = useState<string>("");
   const [currentDateTime, setCurrentDateTime] = useState<string>("");
@@ -107,6 +108,7 @@ export default function GenerateTicketPage() {
     setTicketData(null);
     setTicketMethod(null);
     setQrScanned(false);
+    setTempToken("");
   };
 
   // After print dialog closes, go back to step 1
@@ -118,9 +120,9 @@ export default function GenerateTicketPage() {
 
   // Poll for QR scan status when on mobile ticket screen (Step 5)
   useEffect(() => {
-    if (step !== 5 || !ticketData?.token) return;
+    if (step !== 5 || !tempToken) return;
 
-    console.log("🔍 Starting QR scan polling for token:", ticketData.token);
+    console.log("🔍 Starting QR scan polling for token:", tempToken);
 
     let pollInterval: NodeJS.Timeout;
     let isPolling = true;
@@ -130,7 +132,7 @@ export default function GenerateTicketPage() {
 
       try {
         const response = await fetch(
-          `/api/qr-scan/check?token=${encodeURIComponent(ticketData.token)}`
+          `/api/qr-scan/check?token=${encodeURIComponent(tempToken)}`
         );
         const data = await response.json();
 
@@ -140,16 +142,10 @@ export default function GenerateTicketPage() {
           isPolling = false;
           clearInterval(pollInterval);
 
-          console.log("✅ QR Code was scanned! Redirecting kiosk...");
+          console.log("✅ QR Code was scanned! Generating ticket...");
 
-          // UPDATE UI STATE
-          setQrScanned(true);
-
-          // KIOSK REDIRECT - balik sa start/department selection
-          setTimeout(() => {
-            console.log("🔄 Redirecting to: /display/users-ticket");
-            window.location.replace("/display/users-ticket");
-          }, 2000);
+          // NOW GENERATE THE TICKET
+          await generateActualTicket();
         }
       } catch (error) {
         console.error("❌ Error checking QR scan status:", error);
@@ -164,7 +160,51 @@ export default function GenerateTicketPage() {
       isPolling = false;
       clearInterval(pollInterval);
     };
-  }, [step, ticketData?.token]);
+  }, [step, tempToken]);
+
+  // Generate actual ticket after QR scan
+  const generateActualTicket = async () => {
+    if (!selectedService) return;
+
+    try {
+      const res = await fetch("/api/queue/generate-ticket", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          serviceid: selectedService,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (data.status === "success") {
+        const waitingAhead = Math.max(0, data.waiting - 1);
+
+        setTicketData({
+          ticketNumber: data.ticketNumber,
+          waiting: waitingAhead,
+          token: data.token,
+          queueId: data.queueId,
+          position: data.waiting,
+        });
+
+        // Show success state
+        setQrScanned(true);
+
+        // Redirect after 5 seconds
+        setTimeout(() => {
+          console.log("🔄 Redirecting to: /display/users-ticket");
+          window.location.replace("/display/users-ticket");
+        }, 5000);
+      } else {
+        console.error("API Error:", data);
+        toast.error(data.message || "Failed to generate ticket");
+      }
+    } catch (err) {
+      console.error("Failed to generate ticket:", err);
+      toast.error("Error generating ticket");
+    }
+  };
 
   // Load departments on mount
   useEffect(() => {
@@ -220,48 +260,61 @@ export default function GenerateTicketPage() {
     setIsGenerating(true);
 
     try {
-      const res = await fetch("/api/queue/generate-ticket", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          serviceid: selectedService,
-        }),
-      });
-
-      const data = await res.json();
-
-      if (data.status === "success") {
-        const waitingAhead = Math.max(0, data.waiting - 1);
-
-        setTicketData({
-          ticketNumber: data.ticketNumber,
-          waiting: waitingAhead,
-          token: data.token,
-          queueId: data.queueId,
-          position: data.waiting,
+      if (method === "print") {
+        // For print, generate ticket immediately
+        const res = await fetch("/api/queue/generate-ticket", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            serviceid: selectedService,
+          }),
         });
 
-        if (method === "mobile") {
-          try {
-            await fetch("/api/qr-scan/create", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ token: data.token }),
-            });
-          } catch (error) {
-            console.error("Failed to create QR scan record:", error);
-          }
+        const data = await res.json();
+
+        if (data.status === "success") {
+          const waitingAhead = Math.max(0, data.waiting - 1);
+
+          setTicketData({
+            ticketNumber: data.ticketNumber,
+            waiting: waitingAhead,
+            token: data.token,
+            queueId: data.queueId,
+            position: data.waiting,
+          });
+
+          setStep(4);
+          toast.success("✅ Ticket generated successfully!");
+        } else {
+          console.error("API Error:", data);
+          toast.error(data.message || "Failed to generate ticket");
+        }
+      } else {
+        // For mobile, just generate a temporary token for QR
+        // NO TICKET GENERATION YET - only after scan
+        const randomToken =
+          Math.random().toString(36).substring(2, 15) +
+          Math.random().toString(36).substring(2, 15);
+
+        setTempToken(randomToken);
+
+        // Create QR scan record
+        try {
+          await fetch("/api/qr-scan/create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token: randomToken }),
+          });
+        } catch (error) {
+          console.error("Failed to create QR scan record:", error);
         }
 
-        setStep(method === "print" ? 4 : 5);
-        toast.success("✅ Ticket generated successfully!");
-      } else {
-        console.error("API Error:", data);
-        toast.error(data.message || "Failed to generate ticket");
+        setStep(5);
+        toast.success("✅ QR Code ready! Scan to generate ticket.");
       }
     } catch (err) {
-      console.error("Failed to generate ticket:", err);
-      toast.error("Error generating ticket");
+      console.error("Failed to process request:", err);
+      toast.error("Error processing request");
     } finally {
       setIsGenerating(false);
     }
@@ -282,11 +335,11 @@ export default function GenerateTicketPage() {
   const handlePrint = () => window.print();
 
   const ticketUrl = useMemo(() => {
-    if (!ticketData?.token) return "";
+    if (!tempToken) return "";
     const baseUrl =
       process.env.NEXT_PUBLIC_APP_URL ?? window.location.origin;
-    return `${baseUrl}/ticket?token=${encodeURIComponent(ticketData.token)}`;
-  }, [ticketData?.token]);
+    return `${baseUrl}/ticket?token=${encodeURIComponent(tempToken)}`;
+  }, [tempToken]);
 
   // ==================== STEP 4: PRINT TICKET ====================
   if (step === 4 && ticketData) {
@@ -450,7 +503,7 @@ export default function GenerateTicketPage() {
   }
 
   // ==================== STEP 5: MOBILE QR CODE ====================
-  if (step === 5 && ticketData) {
+  if (step === 5) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-3 sm:p-6">
         <Toaster position="top-center" />
@@ -458,10 +511,12 @@ export default function GenerateTicketPage() {
           {/* header */}
           <div className="bg-gradient-to-r from-purple-600 to-purple-700 text-white px-4 sm:px-8 py-4 sm:py-6 rounded-t-2xl shadow-xl">
             <h1 className="text-xl sm:text-2xl font-bold">
-              Scan to Get Your Ticket
+              {!qrScanned ? "Scan to Get Your Ticket" : "Ticket Generated!"}
             </h1>
             <p className="text-purple-100 text-xs sm:text-sm mt-1">
-              Use your phone camera to open your ticket
+              {!qrScanned
+                ? "Use your phone camera to open your ticket"
+                : "Your ticket has been created"}
             </p>
           </div>
 
@@ -494,8 +549,8 @@ export default function GenerateTicketPage() {
                     Waiting for QR scan...
                   </p>
                   <p className="text-xs sm:text-sm text-slate-400 text-center max-w-md px-4">
-                    Scan the QR code with your phone to automatically open your
-                    live ticket. The kiosk will detect when you scan.
+                    Scan the QR code with your phone. Your ticket will be
+                    generated automatically after scanning.
                   </p>
                 </>
               ) : (
@@ -507,13 +562,13 @@ export default function GenerateTicketPage() {
                     QR Code Scanned Successfully! ✓
                   </p>
                   <p className="text-xs sm:text-sm text-slate-300 text-center max-w-md px-4">
-                    Returning to start screen...
+                    Ticket generated! Returning to start in 5 seconds...
                   </p>
                 </>
               )}
             </div>
 
-            {/* QR - Only show if not scanned yet */}
+            {/* Show QR Code when not scanned */}
             {!qrScanned && (
               <>
                 <div className="text-center mb-6 sm:mb-8">
@@ -547,42 +602,8 @@ export default function GenerateTicketPage() {
                     </div>
 
                     <p className="text-xs sm:text-sm text-slate-400 mt-4 px-4">
-                      Scan the QR with your phone camera or QR app to open your
-                      live ticket status.
+                      Scan the QR code to generate your ticket instantly.
                     </p>
-                  </div>
-                </div>
-
-                {/* details */}
-                <div className="bg-purple-900/30 border border-purple-500/30 rounded-xl p-4 sm:p-6 mb-6 sm:mb-8">
-                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3 sm:mb-4">
-                    Your Ticket Details
-                  </p>
-                  <div className="grid grid-cols-3 gap-3 sm:gap-4">
-                    <div>
-                      <p className="text-xs sm:text-sm text-slate-400 mb-1">
-                        Ticket #
-                      </p>
-                      <p className="text-lg sm:text-2xl font-bold text-purple-400">
-                        {ticketData.ticketNumber}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs sm:text-sm text-slate-400 mb-1">
-                        Position
-                      </p>
-                      <p className="text-lg sm:text-2xl font-bold text-purple-400">
-                        #{ticketData.position}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs sm:text-sm text-slate-400 mb-1">
-                        Ahead
-                      </p>
-                      <p className="text-lg sm:text-2xl font-bold text-purple-400">
-                        {ticketData.waiting}
-                      </p>
-                    </div>
                   </div>
                 </div>
 
@@ -594,6 +615,51 @@ export default function GenerateTicketPage() {
                   Cancel & Start Over
                 </button>
               </>
+            )}
+
+            {/* Show ticket details after scan */}
+            {qrScanned && ticketData && (
+              <div className="bg-purple-900/30 border border-purple-500/30 rounded-xl p-4 sm:p-6">
+                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3 sm:mb-4 text-center">
+                  Generated Ticket Details
+                </p>
+                <div className="grid grid-cols-3 gap-3 sm:gap-4 mb-4">
+                  <div className="text-center">
+                    <p className="text-xs sm:text-sm text-slate-400 mb-1">
+                      Ticket #
+                    </p>
+                    <p className="text-lg sm:text-2xl font-bold text-green-400">
+                      {ticketData.ticketNumber}
+                    </p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-xs sm:text-sm text-slate-400 mb-1">
+                      Position
+                    </p>
+                    <p className="text-lg sm:text-2xl font-bold text-green-400">
+                      #{ticketData.position}
+                    </p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-xs sm:text-sm text-slate-400 mb-1">
+                      Ahead
+                    </p>
+                    <p className="text-lg sm:text-2xl font-bold text-green-400">
+                      {ticketData.waiting}
+                    </p>
+                  </div>
+                </div>
+                <div className="text-center mt-4 pt-4 border-t border-slate-700">
+                  <p className="text-xs text-slate-400">Department</p>
+                  <p className="text-sm font-semibold text-white mt-1">
+                    {selectedDepartmentName}
+                  </p>
+                  <p className="text-xs text-slate-400 mt-2">Service</p>
+                  <p className="text-sm font-semibold text-white mt-1">
+                    {selectedServiceName}
+                  </p>
+                </div>
+              </div>
             )}
           </div>
         </div>
@@ -700,7 +766,7 @@ export default function GenerateTicketPage() {
                       Mobile Ticket
                     </h3>
                     <p className="text-xs sm:text-sm text-purple-100">
-                      Scan QR with your phone
+                      Scan QR to generate ticket
                     </p>
                   </div>
                   {isGenerating && <Zap className="w-5 h-5 animate-spin" />}
@@ -709,7 +775,7 @@ export default function GenerateTicketPage() {
             </div>
 
             <p className="text-center text-slate-400 text-xs sm:text-sm mt-6 sm:mt-8">
-              Both methods work equally. Choose whichever you prefer.
+              Mobile ticket will be generated after scanning the QR code.
             </p>
           </div>
         </div>
