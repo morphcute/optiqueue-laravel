@@ -118,6 +118,8 @@ export default function GenerateTicketPage() {
 useEffect(() => {
   if (step !== 5 || !ticketData?.token) return;
 
+  console.log("🔍 Starting QR scan polling for token:", ticketData.token);
+
   let pollInterval: NodeJS.Timeout;
   let isPolling = true;
 
@@ -130,9 +132,13 @@ useEffect(() => {
       );
       const data = await response.json();
 
+      console.log("📊 Polling response:", data);
+
       if (data.scanned) {
         isPolling = false;
         clearInterval(pollInterval);
+
+        console.log("✅ QR Code was scanned! Redirecting kiosk...");
 
         toast.success("QR Code scanned! Returning to start...", {
           duration: 2000,
@@ -141,11 +147,12 @@ useEffect(() => {
 
         // KIOSK REDIRECT - balik sa start/department selection
         setTimeout(() => {
-          window.location.href = "/display/users-ticket";
+          console.log("🔄 Redirecting to: /display/users-ticket");
+          window.location.replace("/display/users-ticket");
         }, 2000);
       }
     } catch (error) {
-      console.error("Error checking QR scan status:", error);
+      console.error("❌ Error checking QR scan status:", error);
     }
   };
 
@@ -153,10 +160,12 @@ useEffect(() => {
   pollInterval = setInterval(checkQRScanStatus, 2000);
 
   return () => {
+    console.log("🛑 Stopping QR scan polling");
     isPolling = false;
     clearInterval(pollInterval);
   };
 }, [step, ticketData?.token]);
+
 
 
   // Load departments on mount
