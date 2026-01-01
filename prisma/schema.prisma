@@ -201,3 +201,15 @@ model Session {
   @@index([user_id])
   @@map("sessions")
 }
+
+
+model LoginSettings {
+  id              Int      @id @default(1) // Only one record
+  title           String   @default("Welcome to OptiQueue")
+  description     String   @default("Sign in to manage queues, counters, and analytics.")
+  backgroundUrl   String   @default("https://images.pexels.com/photos/1181400/pexels-photo-1181400.jpeg")
+  bannerText      String   @default("Smart, real-time queuing for modern schools.")
+  updatedAt       DateTime @updatedAt
+  
+  @@map("login_settings")
+}

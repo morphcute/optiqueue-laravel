@@ -1,103 +1,90 @@
-import Image from "next/image";
+// src/app/page.tsx
+import { Metadata } from "next";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  CardFooter,
+} from "@/components/ui/card";
+import { LoginForm } from "@/components/login-form";
+import { FcGoogle } from "react-icons/fc";
+
+export const metadata: Metadata = {
+  title: "Login | OptiQueue",
+};
+
+export const dynamic = "force-dynamic";
+
+async function googleLoginAction() {
+  "use server";
+  // TODO: integrate Google provider (NextAuth/Auth.js) and map to User + Session
+}
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const settings = {
+    title: "Welcome to OptiQueue",
+    description: "Sign in to manage queues, counters, and analytics.",
+    backgroundUrl:
+      "https://images.pexels.com/photos/1181400/pexels-photo-1181400.jpeg",
+    bannerText: "Smart, real-time queuing for modern schools.",
+  };
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+  return (
+    <div
+      className="relative min-h-screen flex items-center justify-center px-4"
+      style={{
+        backgroundImage: `url(${settings.backgroundUrl})`,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+      }}
+    >
+      <div className="absolute inset-0 bg-gradient-to-br from-background/90 via-background/80 to-background/95" />
+
+      <div className="relative z-10 w-full max-w-md">
+        <Card className="backdrop-blur-xl bg-background/80 border-border/70 shadow-2xl">
+          <CardHeader className="space-y-1">
+            <CardTitle className="text-2xl font-bold">
+              {settings.title}
+            </CardTitle>
+            <CardDescription>{settings.description}</CardDescription>
+          </CardHeader>
+
+          <CardContent className="space-y-6">
+            <form action={googleLoginAction} className="space-y-4">
+              <Button
+                type="submit"
+                variant="outline"
+                className="w-full flex items-center justify-center gap-2"
+              >
+                <FcGoogle className="h-5 w-5" />
+                <span>Continue with Google</span>
+              </Button>
+            </form>
+
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <div className="h-px flex-1 bg-border" />
+              <span>or continue with email</span>
+              <div className="h-px flex-1 bg-border" />
+              <div className="h-px flex-1 bg-border" />
+            </div>
+
+            <LoginForm />
+          </CardContent>
+
+          <CardFooter className="flex justify-between text-xs text-muted-foreground">
+            <span>© {new Date().getFullYear()} OptiQueue</span>
+          </CardFooter>
+        </Card>
+
+        {settings.bannerText && (
+          <p className="mt-4 text-center text-xs text-muted-foreground">
+            {settings.bannerText}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

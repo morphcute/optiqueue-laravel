@@ -1,34 +1,32 @@
-// src/app/admin/layout.tsx
-"use client";
+// src/app/(admin)/layout.tsx
+import { ReactNode } from "react";
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
+import AdminLayoutClient from "../(admin)/layout.client";
 
-import { useState } from "react";
-import { SidebarProvider } from "@/components/ui/sidebar";
-import { AppSidebar } from "@/components/ui/app-sidebar";
-import { HeaderBar } from "@/components/ui/header-bar";
+export const dynamic = "force-dynamic";
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+export default async function AdminLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const currentUser = await getCurrentUser();
+  
+  // Redirect if no user
+  if (!currentUser) {
+    redirect("/");
+  }
 
-  return (
-    <SidebarProvider defaultOpen={sidebarOpen}>
-      <div className="flex min-h-screen w-full">
-        {/* Sidebar */}
-        {sidebarOpen && <AppSidebar />}
+  // Redirect students to public queue
+  if (currentUser.Role === "Student") {
+    redirect("/public-queue");
+  }
 
-        {/* Main Area */}
-        <div className="flex flex-1 flex-col w-full">
-          {/* Top Header Bar */}
-          <HeaderBar
-            sidebarOpen={sidebarOpen}
-            onToggleSidebar={() => setSidebarOpen((v) => !v)}
-          />
+  // Only allow Admin and Staff
+  if (currentUser.Role !== "Administrator" && currentUser.Role !== "Staff") {
+    redirect("/");
+  }
 
-          {/* Page Content */}
-          <main className="flex-1 p-6 bg-background text-foreground w-full">
-            {children}
-          </main>
-        </div>
-      </div>
-    </SidebarProvider>
-  );
+  return <AdminLayoutClient currentUser={currentUser}>{children}</AdminLayoutClient>;
 }

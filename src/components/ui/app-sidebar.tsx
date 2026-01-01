@@ -1,7 +1,6 @@
-// src/app/components/ui/app-sidebar.tsx
+// src/components/ui/app-sidebar.tsx
 "use client";
 
-import { ThemeToggle } from "./theme-toggle";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -33,24 +32,32 @@ import {
 
 type ChildItem = { title: string; href: string };
 type NavItem =
-  | { id: string; title: string; href: string; icon: any }
-  | { id: string; title: string; icon: any; items: ChildItem[] };
+  | { id: string; title: string; href: string; icon: any; roles: string[] }
+  | { id: string; title: string; icon: any; items: ChildItem[]; roles: string[] };
 
 const nav: NavItem[] = [
-  { id: "dash", title: "Dashboard", href: "/dashboard", icon: Home },
+  { 
+    id: "dash", 
+    title: "Dashboard", 
+    href: "/dashboard", 
+    icon: Home,
+    roles: ["Administrator", "Staff"] // Both can access
+  },
   {
     id: "call",
     title: "Call",
     icon: Phone,
+    roles: ["Staff"], // Only Staff
     items: [
       { title: "Queue", href: "/call/queue" },
-      { title: "Call Window", href: "/call/window" }, // special-cased below
+      { title: "Call Window", href: "/call/window" },
     ],
   },
   {
     id: "dept",
     title: "Department",
     icon: GraduationCap,
+    roles: ["Administrator"], // Only Admin
     items: [
       { title: "Department List", href: "/department/departments" },
       { title: "Add Department", href: "/department/new" },
@@ -60,6 +67,7 @@ const nav: NavItem[] = [
     id: "svc",
     title: "Services",
     icon: Briefcase,
+    roles: ["Administrator"], // Only Admin
     items: [
       { title: "Services List", href: "/services/service" },
       { title: "Add Service", href: "/services/new" },
@@ -69,6 +77,7 @@ const nav: NavItem[] = [
     id: "ctr",
     title: "Counter",
     icon: ClipboardList,
+    roles: ["Administrator"], // Only Admin
     items: [
       { title: "Counter List", href: "/counter/counters" },
       { title: "Add Counter", href: "/counter/new" },
@@ -78,6 +87,7 @@ const nav: NavItem[] = [
     id: "usr",
     title: "Users",
     icon: Users,
+    roles: ["Administrator"], // Only Admin
     items: [
       { title: "Users List", href: "/users/user" },
       { title: "Add Users", href: "/users/new" },
@@ -87,6 +97,7 @@ const nav: NavItem[] = [
     id: "graph",
     title: "Monthly Graph",
     icon: BarChart2,
+    roles: ["Administrator"], // Only Admin
     items: [
       { title: "Daily List", href: "/monthly-graph/daily" },
       { title: "Monthly List", href: "/monthly-graph/monthly" },
@@ -96,6 +107,7 @@ const nav: NavItem[] = [
     id: "ads",
     title: "Video Advertisement",
     icon: Video,
+    roles: ["Administrator"], // Only Admin
     items: [
       { title: "List of Videos", href: "/video-advertisement/list" },
       { title: "Add Video", href: "/video-advertisement/new" },
@@ -104,22 +116,37 @@ const nav: NavItem[] = [
   },
 ];
 
-export function AppSidebar() {
+type AppSidebarProps = {
+  user: {
+    UserID: number;
+    FullName: string;
+    Email: string;
+    Role: string;
+    CounterID?: number;
+  };
+};
+
+export function AppSidebar({ user }: AppSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
+
+  // Filter navigation based on user role
+  const filteredNav = useMemo(() => {
+    return nav.filter((item) => item.roles.includes(user.Role));
+  }, [user.Role]);
 
   const isActive = (href: string) =>
     pathname === href || pathname?.startsWith(href + "/");
 
   const autoOpenIds = useMemo(() => {
     const ids = new Set<string>();
-    nav.forEach((item) => {
+    filteredNav.forEach((item) => {
       if ("items" in item && item.items.some((c) => isActive(c.href))) {
         ids.add(item.id);
       }
     });
     return ids;
-  }, [pathname]);
+  }, [pathname, filteredNav]);
 
   const [open, setOpen] = useState<Record<string, boolean>>({});
   useEffect(() => {
@@ -137,10 +164,9 @@ export function AppSidebar() {
   const toggleSection = (id: string) =>
     setOpen((s) => ({ ...s, [id]: !s[id] }));
 
-  // For now, hard-code the IDs; later you can replace with session values.
-  const userId = 1;
-  const counterId = 1;
-  const serviceId = 1;
+  // Use real user data
+  const userId = user.UserID;
+  const counterId = user.CounterID || 1;
 
   return (
     <Sidebar className="bg-sidebar text-sidebar-foreground">
@@ -149,7 +175,6 @@ export function AppSidebar() {
           <div className="text-2xl font-extrabold tracking-tight">
             OptiQueue
           </div>
-          <ThemeToggle />
         </div>
       </SidebarHeader>
 
@@ -161,7 +186,7 @@ export function AppSidebar() {
 
           <SidebarGroupContent>
             <SidebarMenu>
-              {nav.map((item) => {
+              {filteredNav.map((item) => {
                 if ("href" in item) {
                   const active = isActive(item.href);
                   return (
@@ -245,7 +270,7 @@ export function AppSidebar() {
                                   type="button"
                                   onClick={() =>
                                     router.push(
-                                      `/call/window?userid=${userId}&counterid=${counterId}&serviceid=${serviceId}`
+                                      `/call/window?userid=${userId}&counterid=${counterId}`
                                     )
                                   }
                                   className={`group flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] transition w-full text-left
@@ -275,7 +300,7 @@ export function AppSidebar() {
                             <li key={child.href}>
                               <Link
                                 href={child.href}
-                                className={`group flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] transition
+                                className={`group flex items-center gap-2 rounded-md px-2 py-1.5 text[13px] transition
                                   ${
                                     active
                                       ? "bg-primary/10 text-primary ring-1 ring-sidebar-ring"
@@ -307,7 +332,7 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="border-t bg-sidebar">
-        <div className="px-3 py-2 text-xs text-muted-foreground">
+        <div className="px-3 py-2 text-xs text-muted-foreground text-center">
           © {new Date().getFullYear()} OptiQueue
         </div>
       </SidebarFooter>
