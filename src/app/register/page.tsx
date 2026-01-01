@@ -2,18 +2,16 @@
 import { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Card,
   CardHeader,
   CardTitle,
   CardDescription,
-  CardContent,
 } from "@/components/ui/card";
 import Link from "next/link";
 import bcrypt from "bcryptjs";
+import { revalidatePath } from "next/cache";
+import { RegistrationForm } from "@/components/registration-form";
 
 export const metadata: Metadata = {
   title: "Student Registration | OptiQueue",
@@ -29,97 +27,144 @@ async function registerAction(formData: FormData) {
   const username = formData.get("username") as string;
   const password = formData.get("password") as string;
 
-  if (!name || !email || !username || !password) return;
+  // Validate inputs
+  if (!name || !email || !username || !password) {
+    return { error: "All fields are required" };
+  }
 
-  const hashed = await bcrypt.hash(password, 10);
+  // Validate password length
+  if (password.length < 8) {
+    return { error: "Password must be at least 8 characters long" };
+  }
 
-  await prisma.user.create({
-    data: {
-      Name: name,
-      Email: email,
-      Username: username,
-      Password: hashed,
-      Role: "Student", // Fixed to Student only
-      AssignedCounterID: 0,
-    },
-  });
+  try {
+    // Check if username already exists
+    const existingUsername = await prisma.user.findFirst({
+      where: { Username: username }
+    });
 
-  redirect("/");
+    if (existingUsername) {
+      return { error: "Username already exists. Please choose a different username." };
+    }
+
+    // Check if email already exists
+    const existingEmail = await prisma.user.findFirst({
+      where: { Email: email }
+    });
+
+    if (existingEmail) {
+      return { error: "Email already registered. Please use a different email or sign in." };
+    }
+
+    // Hash password
+    const hashed = await bcrypt.hash(password, 10);
+
+    // Create user
+    await prisma.user.create({
+      data: {
+        Name: name,
+        Email: email,
+        Username: username,
+        Password: hashed,
+        Role: "Student", // Fixed to Student only
+        AssignedCounterID: 0,
+        status: "Active",
+        LoggedIn: "No",
+        total_queues_created: 0,
+        total_no_shows: 0,
+        total_canceled: 0,
+        is_suspended: false,
+        queue_credits: 10,
+      },
+    });
+
+    revalidatePath("/");
+    return { success: true };
+  } catch (error) {
+    console.error("Registration error:", error);
+    return { error: "An error occurred during registration. Please try again." };
+  }
 }
 
 export default function RegisterPage() {
   return (
-    <div className="relative min-h-screen flex items-center justify-center px-4 py-12 overflow-hidden">
-      {/* Animated gradient background */}
-      <div className="absolute inset-0 bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-700">
-        <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC4xIj48cGF0aCBkPSJNMzYgMzRjMC0yLjIxIDEuNzktNCA0LTRzNCAxLjc5IDQgNC0xLjc5IDQtNCA0LTQtMS43OS00LTR6bTAgMTBjMC0yLjIxIDEuNzktNCA0LTRzNCAxLjc5IDQgNC0xLjc5IDQtNCA0LTQtMS43OS00LTR6bTEwIDBjMC0yLjIxIDEuNzktNCA0LTRzNCAxLjc5IDQgNC0xLjc5IDQtNCA0LTQtMS43OS00LTR6Ii8+PC9nPjwvZz48L3N2Zz4=')] opacity-20"></div>
-      </div>
+    <div className="relative min-h-screen flex items-center justify-center px-4 py-12">
+      {/* Background */}
+      <div className="absolute inset-0 bg-gradient-to-br from-slate-100 via-blue-50 to-gray-100 dark:from-gray-900 dark:via-slate-900 dark:to-gray-950"></div>
+      
+      {/* Subtle pattern */}
+      <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PHBhdHRlcm4gaWQ9ImdyaWQiIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTSAwIDEwIEwgNDAgMTAgTSAxMCAwIEwgMTAgNDAgTSAwIDIwIEwgNDAgMjAgTSAyMCAwIEwgMjAgNDAgTSAwIDMwIEwgNDAgMzAgTSAzMCAwIEwgMzAgNDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLW9wYWNpdHk9IjAuMDIiIHN0cm9rZS13aWR0aD0iMSIvPjwvcGF0dGVybj48L2RlZnM+PHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgZmlsbD0idXJsKCNncmlkKSIvPjwvc3ZnPg==')] opacity-60"></div>
 
-      {/* Floating orbs */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute w-96 h-96 bg-blue-400/30 rounded-full blur-3xl -top-48 -left-48 animate-pulse"></div>
-        <div className="absolute w-96 h-96 bg-green-400/30 rounded-full blur-3xl -bottom-48 -right-48 animate-pulse" style={{ animationDelay: '1.5s' }}></div>
-        <div className="absolute w-72 h-72 bg-teal-400/20 rounded-full blur-3xl top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 animate-pulse" style={{ animationDelay: '0.75s' }}></div>
-      </div>
-
-      <div className="relative z-10 w-full max-w-6xl grid lg:grid-cols-2 gap-8 items-center">
-        {/* Left side - Welcome section */}
-        <div className="hidden lg:block text-white space-y-8">
+      <div className="relative z-10 w-full max-w-6xl grid lg:grid-cols-2 gap-12 items-center">
+        {/* Left side - Benefits */}
+        <div className="hidden lg:block space-y-8">
           <div className="space-y-4">
-            <div className="inline-flex items-center gap-2 bg-white/20 backdrop-blur-sm px-4 py-2 rounded-full border border-white/30">
-              <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></span>
-              <span className="text-sm font-medium">Student Registration</span>
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg">
+                <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                </svg>
+              </div>
+              <div>
+                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Student Registration</h1>
+              </div>
             </div>
             
-            <h1 className="text-6xl font-bold leading-tight">
-              Join
-              <span className="block bg-gradient-to-r from-white via-cyan-200 to-emerald-200 bg-clip-text text-transparent">
-                OptiQueue
-              </span>
-            </h1>
-            
-            <p className="text-xl text-teal-100">
-              Create your student account and start managing your queues efficiently
+            <p className="text-lg text-gray-600 dark:text-gray-300 leading-relaxed">
+              Join OptiQueue and say goodbye to long waiting lines at school service counters
             </p>
           </div>
 
-          {/* Benefits */}
-          <div className="space-y-4 mt-12">
-            <h3 className="text-lg font-semibold mb-6">What you'll get:</h3>
+          <div className="space-y-4 pt-4">
+            <h3 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Benefits for Students</h3>
             
-            <div className="flex items-center gap-4 group">
-              <div className="w-12 h-12 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-2xl flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
-                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
+            <div className="space-y-3">
+              <div className="flex items-start gap-4 p-4 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+                <div className="w-10 h-10 bg-blue-100 dark:bg-blue-900/50 rounded-lg flex items-center justify-center flex-shrink-0">
+                  <svg className="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                  </svg>
+                </div>
+                <div>
+                  <h4 className="font-semibold text-gray-900 dark:text-white mb-1">Virtual Queue Access</h4>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">Join queues remotely for registrar, cashier, library, and other services</p>
+                </div>
               </div>
-              <div>
-                <p className="font-medium text-lg">Queue Management</p>
-                <p className="text-teal-200 text-sm">Join and track your position in real-time</p>
-              </div>
-            </div>
 
-            <div className="flex items-center gap-4 group">
-              <div className="w-12 h-12 bg-gradient-to-br from-emerald-400 to-green-500 rounded-2xl flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
-                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                </svg>
+              <div className="flex items-start gap-4 p-4 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+                <div className="w-10 h-10 bg-green-100 dark:bg-green-900/50 rounded-lg flex items-center justify-center flex-shrink-0">
+                  <svg className="w-5 h-5 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                  </svg>
+                </div>
+                <div>
+                  <h4 className="font-semibold text-gray-900 dark:text-white mb-1">Real-Time Notifications</h4>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">Get notified when it's your turn - no need to wait physically in line</p>
+                </div>
               </div>
-              <div>
-                <p className="font-medium text-lg">Smart Notifications</p>
-                <p className="text-teal-200 text-sm">Get notified when it's your turn</p>
-              </div>
-            </div>
 
-            <div className="flex items-center gap-4 group">
-              <div className="w-12 h-12 bg-gradient-to-br from-teal-400 to-cyan-500 rounded-2xl flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
-                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
+              <div className="flex items-start gap-4 p-4 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+                <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/50 rounded-lg flex items-center justify-center flex-shrink-0">
+                  <svg className="w-5 h-5 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </div>
+                <div>
+                  <h4 className="font-semibold text-gray-900 dark:text-white mb-1">Save Time</h4>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">Check queue status and estimated wait times before heading to the counter</p>
+                </div>
               </div>
-              <div>
-                <p className="font-medium text-lg">Time Savings</p>
-                <p className="text-teal-200 text-sm">No more waiting in physical lines</p>
+
+              <div className="flex items-start gap-4 p-4 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+                <div className="w-10 h-10 bg-orange-100 dark:bg-orange-900/50 rounded-lg flex items-center justify-center flex-shrink-0">
+                  <svg className="w-5 h-5 text-orange-600 dark:text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                </div>
+                <div>
+                  <h4 className="font-semibold text-gray-900 dark:text-white mb-1">Queue History</h4>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">Track your past transactions and service requests</p>
+                </div>
               </div>
             </div>
           </div>
@@ -127,135 +172,7 @@ export default function RegisterPage() {
 
         {/* Right side - Registration form */}
         <div className="w-full">
-          <Card className="backdrop-blur-2xl bg-white/95 dark:bg-gray-900/95 border-0 shadow-2xl rounded-3xl overflow-hidden">
-            <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500"></div>
-            
-            <CardHeader className="space-y-2 pt-8 pb-6">
-              <CardTitle className="text-3xl font-bold bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">
-                Create Student Account
-              </CardTitle>
-              <CardDescription className="text-base">
-                Fill in your details to get started with OptiQueue
-              </CardDescription>
-            </CardHeader>
-
-            <CardContent className="space-y-6 pb-8">
-              <form action={registerAction} className="space-y-5">
-                {/* Full Name */}
-                <div className="space-y-2">
-                  <Label htmlFor="name" className="text-sm font-medium">
-                    Full Name
-                  </Label>
-                  <div className="relative">
-                    <div className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                      </svg>
-                    </div>
-                    <Input
-                      id="name"
-                      name="name"
-                      placeholder="Juan Dela Cruz"
-                      className="pl-11 h-12 transition-all duration-200 focus:ring-2 focus:ring-emerald-500"
-                      required
-                    />
-                  </div>
-                </div>
-
-                {/* Email */}
-                <div className="space-y-2">
-                  <Label htmlFor="email" className="text-sm font-medium">
-                    Email Address
-                  </Label>
-                  <div className="relative">
-                    <div className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                      </svg>
-                    </div>
-                    <Input
-                      id="email"
-                      name="email"
-                      type="email"
-                      placeholder="student@school.edu"
-                      className="pl-11 h-12 transition-all duration-200 focus:ring-2 focus:ring-emerald-500"
-                      autoComplete="email"
-                      required
-                    />
-                  </div>
-                </div>
-
-                {/* Username */}
-                <div className="space-y-2">
-                  <Label htmlFor="username" className="text-sm font-medium">
-                    Username
-                  </Label>
-                  <div className="relative">
-                    <div className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                      </svg>
-                    </div>
-                    <Input
-                      id="username"
-                      name="username"
-                      placeholder="juandc2024"
-                      className="pl-11 h-12 transition-all duration-200 focus:ring-2 focus:ring-emerald-500"
-                      required
-                    />
-                  </div>
-                </div>
-
-                {/* Password */}
-                <div className="space-y-2">
-                  <Label htmlFor="password" className="text-sm font-medium">
-                    Password
-                  </Label>
-                  <div className="relative">
-                    <div className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                      </svg>
-                    </div>
-                    <Input
-                      id="password"
-                      name="password"
-                      type="password"
-                      placeholder="••••••••"
-                      className="pl-11 h-12 transition-all duration-200 focus:ring-2 focus:ring-emerald-500"
-                      autoComplete="new-password"
-                      required
-                    />
-                  </div>
-                </div>
-
-                {/* Submit Button */}
-                <Button
-                  type="submit"
-                  className="w-full h-12 text-base font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 transition-all duration-200 hover:scale-105 hover:shadow-xl"
-                >
-                  Create Account
-                </Button>
-              </form>
-
-              {/* Footer */}
-              <div className="pt-4 border-t space-y-4">
-                <p className="text-center text-sm text-muted-foreground">
-                  Already have an account?{" "}
-                  <Link
-                    href="/"
-                    className="font-medium text-emerald-600 hover:text-emerald-700 hover:underline transition-colors"
-                  >
-                    Sign in here
-                  </Link>
-                </p>
-                
-                <p className="text-center text-xs text-muted-foreground">
-                  By creating an account, you agree to our Terms of Service and Privacy Policy
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+          <RegistrationForm registerAction={registerAction} />
         </div>
       </div>
     </div>

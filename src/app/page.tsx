@@ -7,9 +7,11 @@ import {
   CardTitle,
   CardDescription,
   CardContent,
+  CardFooter,
 } from "@/components/ui/card";
 import { LoginForm } from "@/components/login-form";
 import { FcGoogle } from "react-icons/fc";
+import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Login | OptiQueue",
@@ -32,64 +34,72 @@ export default function Home() {
   };
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center px-4 py-12 overflow-hidden">
-      {/* Animated gradient background */}
-      <div className="absolute inset-0 bg-gradient-to-br from-violet-600 via-purple-600 to-indigo-700">
-        <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC4xIj48cGF0aCBkPSJNMzYgMzRjMC0yLjIxIDEuNzktNCA0LTRzNCAxLjc5IDQgNC0xLjc5IDQtNCA0LTQtMS43OS00LTR6bTAgMTBjMC0yLjIxIDEuNzktNCA0LTRzNCAxLjc5IDQgNC0xLjc5IDQtNCA0LTQtMS43OS00LTR6bTEwIDBjMC0yLjIxIDEuNzktNCA0LTRzNCAxLjc5IDQgNC0xLjc5IDQtNCA0LTQtMS43OS00LTR6Ii8+PC9nPjwvZz48L3N2Zz4=')] opacity-20"></div>
+    <div className="relative min-h-screen flex items-center justify-center px-4 py-12">
+      {/* Background with overlay */}
+      <div
+        className="absolute inset-0 bg-cover bg-center"
+        style={{
+          backgroundImage: `url(${settings.backgroundUrl})`,
+        }}
+      >
+        <div className="absolute inset-0 bg-gradient-to-br from-blue-900/85 via-slate-900/80 to-gray-900/90"></div>
       </div>
 
-      {/* Floating particles effect */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute w-96 h-96 bg-pink-500/30 rounded-full blur-3xl -top-48 -left-48 animate-pulse"></div>
-        <div className="absolute w-96 h-96 bg-cyan-500/30 rounded-full blur-3xl -bottom-48 -right-48 animate-pulse" style={{ animationDelay: '1s' }}></div>
-      </div>
+      {/* Subtle grid pattern */}
+      <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PHBhdHRlcm4gaWQ9ImdyaWQiIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTSAwIDEwIEwgNDAgMTAgTSAxMCAwIEwgMTAgNDAgTSAwIDIwIEwgNDAgMjAgTSAyMCAwIEwgMjAgNDAgTSAwIDMwIEwgNDAgMzAgTSAzMCAwIEwgMzAgNDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS1vcGFjaXR5PSIwLjAzIiBzdHJva2Utd2lkdGg9IjEiLz48L3BhdHRlcm4+PC9kZWZzPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9InVybCgjZ3JpZCkiLz48L3N2Zz4=')] opacity-40"></div>
 
-      <div className="relative z-10 w-full max-w-6xl grid lg:grid-cols-2 gap-8 items-center">
-        {/* Left side - Branding */}
-        <div className="hidden lg:block text-white space-y-6">
-          <div className="space-y-4">
-            <h1 className="text-6xl font-bold bg-gradient-to-r from-white to-purple-200 bg-clip-text text-transparent">
-              OptiQueue
-            </h1>
-            <p className="text-2xl text-purple-100">
-              {settings.bannerText}
+      <div className="relative z-10 w-full max-w-6xl grid lg:grid-cols-2 gap-12 items-center">
+        {/* Left side - Branding & Info */}
+        <div className="hidden lg:block text-white space-y-8">
+          <div className="space-y-6">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 bg-blue-500 rounded-xl flex items-center justify-center shadow-lg">
+                <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                </svg>
+              </div>
+              <h1 className="text-4xl font-bold">OptiQueue</h1>
+            </div>
+            
+            <p className="text-xl text-blue-100 leading-relaxed">
+              Streamline your school's service counters with intelligent queue management
             </p>
           </div>
-          
-          <div className="space-y-4 mt-12">
-            <div className="flex items-start gap-4 bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/20">
-              <div className="w-12 h-12 bg-gradient-to-br from-pink-400 to-purple-600 rounded-xl flex items-center justify-center flex-shrink-0">
-                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+
+          <div className="space-y-5 pt-4">
+            <div className="flex items-start gap-4 p-5 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20">
+              <div className="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center flex-shrink-0 mt-1">
+                <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
               </div>
               <div>
-                <h3 className="font-semibold text-lg">Real-time Updates</h3>
-                <p className="text-purple-200 text-sm">Track queue status instantly</p>
+                <h3 className="font-semibold text-lg mb-1">Real-Time Tracking</h3>
+                <p className="text-blue-200 text-sm leading-relaxed">Monitor queue positions and wait times instantly across all service counters</p>
               </div>
             </div>
 
-            <div className="flex items-start gap-4 bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/20">
-              <div className="w-12 h-12 bg-gradient-to-br from-cyan-400 to-blue-600 rounded-xl flex items-center justify-center flex-shrink-0">
-                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="flex items-start gap-4 p-5 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20">
+              <div className="w-10 h-10 bg-green-500 rounded-lg flex items-center justify-center flex-shrink-0 mt-1">
+                <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                </svg>
+              </div>
+              <div>
+                <h3 className="font-semibold text-lg mb-1">Multi-Counter Management</h3>
+                <p className="text-blue-200 text-sm leading-relaxed">Coordinate registrar, cashier, accounting, and other service counters efficiently</p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-4 p-5 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20">
+              <div className="w-10 h-10 bg-purple-500 rounded-lg flex items-center justify-center flex-shrink-0 mt-1">
+                <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                 </svg>
               </div>
               <div>
-                <h3 className="font-semibold text-lg">Smart Analytics</h3>
-                <p className="text-purple-200 text-sm">Data-driven insights</p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-4 bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/20">
-              <div className="w-12 h-12 bg-gradient-to-br from-amber-400 to-orange-600 rounded-xl flex items-center justify-center flex-shrink-0">
-                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
-                </svg>
-              </div>
-              <div>
-                <h3 className="font-semibold text-lg">Easy Management</h3>
-                <p className="text-purple-200 text-sm">Intuitive interface for all users</p>
+                <h3 className="font-semibold text-lg mb-1">Data & Analytics</h3>
+                <p className="text-blue-200 text-sm leading-relaxed">Track peak hours, average wait times, and service efficiency metrics</p>
               </div>
             </div>
           </div>
@@ -97,49 +107,61 @@ export default function Home() {
 
         {/* Right side - Auth Card */}
         <div className="w-full">
-          <Card className="backdrop-blur-2xl bg-white/95 dark:bg-gray-900/95 border-0 shadow-2xl rounded-3xl overflow-hidden">
-            <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-500"></div>
-            
-            <CardHeader className="space-y-2 pt-8 pb-6">
-              <CardTitle className="text-3xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
-                {settings.title}
+          <Card className="backdrop-blur-xl bg-white/95 dark:bg-gray-900/95 border-gray-200/50 shadow-2xl">
+            <CardHeader className="space-y-2">
+              <CardTitle className="text-2xl font-bold text-gray-900 dark:text-white">
+                Sign In
               </CardTitle>
               <CardDescription className="text-base">
-                {settings.description}
+                Access your OptiQueue account to manage queues and services
               </CardDescription>
             </CardHeader>
 
-            <CardContent className="space-y-6 pb-8">
+            <CardContent className="space-y-6">
               {/* Google Sign In */}
               <form action={googleLoginAction}>
                 <Button
                   type="submit"
                   variant="outline"
-                  className="w-full h-12 flex items-center justify-center gap-3 text-base font-medium hover:bg-gray-50 dark:hover:bg-gray-800 transition-all duration-200 hover:scale-105 hover:shadow-lg"
+                  className="w-full h-11 flex items-center justify-center gap-3 text-base font-medium hover:bg-gray-50 dark:hover:bg-gray-800 border-2"
                 >
-                  <FcGoogle className="h-6 w-6" />
+                  <FcGoogle className="h-5 w-5" />
                   <span>Continue with Google</span>
                 </Button>
               </form>
 
               {/* Divider */}
-              <div className="flex items-center gap-4">
-                <div className="h-px flex-1 bg-gradient-to-r from-transparent via-gray-300 to-transparent" />
-                <span className="text-sm text-muted-foreground font-medium">or continue with email</span>
-                <div className="h-px flex-1 bg-gradient-to-r from-transparent via-gray-300 to-transparent" />
+              <div className="flex items-center gap-3">
+                <div className="h-px flex-1 bg-gray-300 dark:bg-gray-700" />
+                <span className="text-sm text-gray-500 dark:text-gray-400">or</span>
+                <div className="h-px flex-1 bg-gray-300 dark:bg-gray-700" />
               </div>
 
               {/* Login Form */}
               <LoginForm />
-
-              {/* Footer */}
-              <div className="pt-4 border-t">
-                <p className="text-center text-sm text-muted-foreground">
-                  © {new Date().getFullYear()} OptiQueue. All rights reserved.
-                </p>
-              </div>
             </CardContent>
+
+            <CardFooter className="flex flex-col gap-4 border-t pt-6">
+              <div className="flex items-center justify-center gap-2 text-sm">
+                <span className="text-gray-600 dark:text-gray-400">Don't have an account?</span>
+                <Link
+                  href="/register"
+                  className="font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 hover:underline"
+                >
+                  Register as Student
+                </Link>
+              </div>
+              
+              <p className="text-center text-xs text-gray-500 dark:text-gray-400">
+                © {new Date().getFullYear()} OptiQueue. All rights reserved.
+              </p>
+            </CardFooter>
           </Card>
+
+          {/* Mobile branding */}
+          <p className="lg:hidden mt-6 text-center text-sm text-white/90">
+            {settings.bannerText}
+          </p>
         </div>
       </div>
     </div>
