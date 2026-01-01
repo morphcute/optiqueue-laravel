@@ -2,27 +2,36 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
+// ✅ Force dynamic rendering - no caching
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 // ✅ GET /api/videos
 export async function GET() {
   try {
-    const rows = await prisma.$queryRaw<
-      Array<{
-        id: number;
-        title: string;
-        url: string;
-        isLoop: number;
-        isSelected: number;
-      }>
-    >`
-      SELECT id, title, url, isLoop, isSelected 
-      FROM videos 
-      ORDER BY id DESC
-    `;
+    const videos = await prisma.video.findMany({
+      select: {
+        id: true,
+        title: true,
+        url: true,
+        isLoop: true,
+        isSelected: true,
+      },
+      orderBy: {
+        id: 'desc'
+      }
+    });
 
-    return NextResponse.json({ videos: rows });
+    return NextResponse.json({ videos });
   } catch (err) {
     console.error("Error fetching videos:", err);
-    return NextResponse.json({ error: "Database error" }, { status: 500 });
+    return NextResponse.json(
+      { 
+        error: "Database error", 
+        details: err instanceof Error ? err.message : String(err) 
+      }, 
+      { status: 500 }
+    );
   }
 }
 
@@ -33,11 +42,16 @@ export async function PUT(req: Request) {
 
     // Reset mode handler
     if (reset === "select") {
-      await prisma.$executeRaw`UPDATE videos SET isSelected = 0`;
+      await prisma.video.updateMany({
+        data: { isSelected: false }
+      });
       return NextResponse.json({ success: true });
     }
+    
     if (reset === "loop") {
-      await prisma.$executeRaw`UPDATE videos SET isLoop = 0`;
+      await prisma.video.updateMany({
+        data: { isLoop: false }
+      });
       return NextResponse.json({ success: true });
     }
 
@@ -45,21 +59,32 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: "Video ID required" }, { status: 400 });
     }
 
+    // If selecting a video, unselect all others first
     if (selected) {
-      // If selecting a video, unselect others
-      await prisma.$executeRaw`UPDATE videos SET isSelected = 0`;
+      await prisma.video.updateMany({
+        data: { isSelected: false }
+      });
     }
 
-    await prisma.$executeRaw`
-      UPDATE videos 
-      SET isLoop = ${loop ? 1 : 0}, isSelected = ${selected ? 1 : 0} 
-      WHERE id = ${id}
-    `;
+    // Update the specific video
+    await prisma.video.update({
+      where: { id: Number(id) },
+      data: {
+        isLoop: loop === true || loop === 1,
+        isSelected: selected === true || selected === 1
+      }
+    });
 
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error("Error updating video:", err);
-    return NextResponse.json({ error: "Database error" }, { status: 500 });
+    return NextResponse.json(
+      { 
+        error: "Database error", 
+        details: err instanceof Error ? err.message : String(err) 
+      }, 
+      { status: 500 }
+    );
   }
 }
 
@@ -67,15 +92,24 @@ export async function PUT(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const { id } = await req.json();
+    
     if (!id) {
       return NextResponse.json({ error: "Video ID required" }, { status: 400 });
     }
 
-    await prisma.$executeRaw`DELETE FROM videos WHERE id = ${id}`;
+    await prisma.video.delete({
+      where: { id: Number(id) }
+    });
 
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error("Error deleting video:", err);
-    return NextResponse.json({ error: "Database error" }, { status: 500 });
+    return NextResponse.json(
+      { 
+        error: "Database error", 
+        details: err instanceof Error ? err.message : String(err) 
+      }, 
+      { status: 500 }
+    );
   }
 }
