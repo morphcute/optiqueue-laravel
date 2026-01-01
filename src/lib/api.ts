@@ -1,9 +1,7 @@
-// ============================================
-// src/lib/api.ts - COMPLETE & FIXED
-// ============================================
+// lib/api.ts - FIXED VERSION
+
 import "server-only";
 import { prisma } from "@/lib/prisma";
-
 
 export type DashboardStats = {
   todayQueued: number;
@@ -23,14 +21,12 @@ export type MonthlyAnalytics = {
   year: string;
 };
 
-// ============================================
-// HELPER: Get Manila day bounds (FIXED)
-// ============================================
+// ✅ FIXED: Get Manila day bounds correctly
 function getManilaDayBounds() {
-  // Get timestamp now
+  // Get current time
   const now = new Date();
   
-  // Format as Manila time string (YYYY-MM-DD)
+  // Get Manila date string (YYYY-MM-DD)
   const manilaFormatter = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Manila",
     year: "numeric",
@@ -39,16 +35,17 @@ function getManilaDayBounds() {
   });
   
   const manilaDateString = manilaFormatter.format(now);
-  
-  // Create UTC dates from Manila date string
-  // Manila is UTC+8, so we need to calculate the correct UTC boundaries
   const [year, month, day] = manilaDateString.split("-");
   
-  // Manila start (00:00 Manila = 16:00 previous day UTC)
+  // ✅ FIX: Create proper Manila timezone boundaries
+  // Manila midnight (00:00) = Previous day 16:00 UTC
+  // Manila end of day (23:59:59) = Same day 15:59:59 UTC
   const startManila = new Date(`${year}-${month}-${day}T00:00:00+08:00`);
-  
-  // Manila end (23:59:59 Manila = 15:59:59 next day UTC)
   const endManila = new Date(`${year}-${month}-${day}T23:59:59.999+08:00`);
+  
+  console.log('📅 Manila Date:', manilaDateString);
+  console.log('⏰ Start (Manila 00:00):', startManila.toISOString(), '→', startManila.toLocaleString('en-US', { timeZone: 'Asia/Manila' }));
+  console.log('⏰ End (Manila 23:59):', endManila.toISOString(), '→', endManila.toLocaleString('en-US', { timeZone: 'Asia/Manila' }));
   
   return {
     startManila,
@@ -56,9 +53,7 @@ function getManilaDayBounds() {
   };
 }
 
-// ============================================
-// DASHBOARD - Uses Manila timezone
-// ============================================
+// ✅ DASHBOARD - Uses Manila timezone boundaries
 export async function fetchDashboardStats(): Promise<DashboardStats> {
   const { startManila, endManila } = getManilaDayBounds();
   const now = new Date();
@@ -91,9 +86,7 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
   };
 }
 
-// ============================================
-// DEPARTMENTS
-// ============================================
+// ✅ DEPARTMENTS
 export async function fetchDepartments() {
   const departments = await prisma.department.findMany({
     select: {
@@ -113,9 +106,7 @@ export async function fetchDepartments() {
   }));
 }
 
-// ============================================
-// SERVICES - Includes Instructions & DefaultNumber
-// ============================================
+// ✅ SERVICES
 export async function fetchServices(departmentId?: number) {
   const where = departmentId ? { departmentId } : {};
   const services = await prisma.service.findMany({
@@ -127,8 +118,8 @@ export async function fetchServices(departmentId?: number) {
       Prefix: true,
       status: true,
       datecreated: true,
-      DefaultNumber: true,      // ✅ Included
-      Instructions: true,        // ✅ Included
+      DefaultNumber: true,
+      Instructions: true,
       department: {
         select: {
           name: true
@@ -146,14 +137,12 @@ export async function fetchServices(departmentId?: number) {
     Prefix: service.Prefix,
     status: service.status,
     datecreated: service.datecreated.toLocaleDateString(),
-    DefaultNumber: service.DefaultNumber,        // ✅ Included
-    Instructions: service.Instructions || "",    // ✅ Included
+    DefaultNumber: service.DefaultNumber,
+    Instructions: service.Instructions || "",
   }));
 }
 
-// ============================================
-// COUNTERS - Fetches service names & assigned users
-// ============================================
+// ✅ COUNTERS
 export async function fetchCounters() {
   const counters = await prisma.counter.findMany({
     select: {
@@ -169,7 +158,6 @@ export async function fetchCounters() {
     orderBy: { Name: "asc" },
   });
 
-  // Get all service IDs
   const serviceIds = Array.from(
     new Set(
       counters
@@ -193,7 +181,6 @@ export async function fetchCounters() {
     serviceMap = new Map(services.map((s) => [s.ServiceID, s.Name]));
   }
 
-  // Get users assigned to these counters
   let userMap = new Map<number, { UserID: number; Name: string }>();
   const counterIds = counters.map((c) => c.CountersID);
   if (counterIds.length > 0) {
@@ -233,9 +220,7 @@ export async function fetchCounters() {
   }));
 }
 
-// ============================================
-// USERS - Now includes assigned counter information
-// ============================================
+// ✅ USERS
 export async function fetchUsers() {
   const users = await prisma.user.findMany({
     select: {
@@ -248,17 +233,15 @@ export async function fetchUsers() {
       LoggedIn: true,
       total_queues_created: true,
       total_no_shows: true,
-      AssignedCounterID: true, // ✅ Added
+      AssignedCounterID: true,
     },
     orderBy: { Name: 'asc' }
   });
 
-  // Get all unique counter IDs
   const counterIds = Array.from(
     new Set(users.map(u => u.AssignedCounterID).filter(id => id && id !== 0))
   );
 
-  // Fetch counter names if we have IDs
   let counterMap = new Map<number, string>();
   if (counterIds.length > 0) {
     const counters = await prisma.counter.findMany({
@@ -268,7 +251,6 @@ export async function fetchUsers() {
     counterMap = new Map(counters.map(c => [c.CountersID, c.Name]));
   }
 
-  // Map users with counter names
   return users.map(user => ({
     UserID: user.UserID,
     Name: user.Name,
@@ -286,16 +268,13 @@ export async function fetchUsers() {
   }));
 }
 
-// ============================================
-// MONTHLY ANALYTICS - Uses Manila timezone
-// ============================================
+// ✅ MONTHLY ANALYTICS
 export async function fetchMonthlyAnalytics(year?: string): Promise<MonthlyAnalytics> {
   const targetYear = year || new Date().toLocaleString("en-PH", { 
     timeZone: "Asia/Manila",
     year: "numeric"
   });
   
-  // Create date bounds in Manila timezone
   const startDate = new Date(`${targetYear}-01-01T00:00:00+08:00`);
   const endDate = new Date(`${parseInt(targetYear) + 1}-01-01T00:00:00+08:00`);
 
@@ -315,8 +294,14 @@ export async function fetchMonthlyAnalytics(year?: string): Promise<MonthlyAnaly
     data: monthlyData.map(item => {
       const date = new Date(item.CreatedDateTime);
       return {
-        month: date.toLocaleDateString('en-US', { month: 'short' }),
-        month_num: date.getMonth() + 1,
+        month: date.toLocaleDateString('en-US', { 
+          timeZone: 'Asia/Manila',
+          month: 'short' 
+        }),
+        month_num: parseInt(date.toLocaleDateString('en-US', { 
+          timeZone: 'Asia/Manila',
+          month: 'numeric' 
+        })),
         count: item._count.QueueID
       };
     }),
