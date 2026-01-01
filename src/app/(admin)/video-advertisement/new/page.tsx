@@ -26,10 +26,10 @@ export default function AddVideoPage() {
       return;
     }
 
-    // ✅ Validate file size (20MB for Netlify)
-    const MAX_SIZE = 20 * 1024 * 1024;
+    // Cloudinary free tier supports up to 100MB videos
+    const MAX_SIZE = 100 * 1024 * 1024;
     if (file.size > MAX_SIZE) {
-      toast.error(`File too large (${(file.size / 1024 / 1024).toFixed(1)}MB). Max 20MB.`);
+      toast.error(`File too large (${(file.size / 1024 / 1024).toFixed(1)}MB). Max 100MB.`);
       return;
     }
 
@@ -73,10 +73,10 @@ export default function AddVideoPage() {
 
     xhr.ontimeout = () => {
       setUploading(false);
-      toast.error("Upload timed out. Please try again with a smaller file.");
+      toast.error("Upload timed out. Please try again.");
     };
 
-    xhr.timeout = 300000; // 5 minutes timeout
+    xhr.timeout = 600000; // 10 minutes timeout for larger files
     xhr.send(formData);
   };
 
@@ -150,15 +150,15 @@ export default function AddVideoPage() {
                         <p className="text-xs text-muted-foreground">
                           Size: {(file.size / 1024 / 1024).toFixed(2)} MB
                         </p>
-                        {file.size > 20 * 1024 * 1024 && (
+                        {file.size > 100 * 1024 * 1024 && (
                           <p className="text-xs text-destructive mt-1">
-                            ⚠️ File exceeds 20MB limit
+                            ⚠️ File exceeds 100MB limit
                           </p>
                         )}
                       </div>
                     ) : (
                       <p className="text-xs text-muted-foreground mt-2">
-                        Supported: MP4, WebM, MOV, MPEG (Max 20MB)
+                        Supported: MP4, WebM, MOV, MPEG (Max 100MB)
                       </p>
                     )}
                   </div>
@@ -188,7 +188,7 @@ export default function AddVideoPage() {
                       <div className="space-y-2">
                         <div className="flex justify-between items-center">
                           <span className="text-sm font-medium text-foreground">
-                            Uploading...
+                            {progress < 100 ? "Uploading to Cloudinary..." : "Processing video..."}
                           </span>
                           <span className="text-sm font-semibold text-primary">
                             {progress}%
@@ -202,7 +202,10 @@ export default function AddVideoPage() {
                         </div>
                       </div>
                       <p className="text-xs text-muted-foreground text-center">
-                        Please don't close this page during upload
+                        {progress < 100 
+                          ? "Please don't close this page during upload" 
+                          : "Almost done! Finalizing your video..."
+                        }
                       </p>
                     </div>
                   )}
@@ -229,7 +232,7 @@ export default function AddVideoPage() {
                 className="inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 active:scale-95 transition-all font-medium shadow-sm text-sm sm:text-base disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Upload className="w-4 h-4" />
-                {uploading ? `Uploading (${progress}%)` : "Add Video"}
+                {uploading ? `Uploading (${progress}%)` : "Upload to Cloudinary"}
               </button>
             </div>
           </div>
@@ -238,9 +241,7 @@ export default function AddVideoPage() {
         {/* Info Box */}
         <div className="mt-6 sm:mt-8 p-4 rounded-lg border border-blue-200/50 bg-blue-50/50 dark:border-blue-900/50 dark:bg-blue-950/20">
           <p className="text-xs sm:text-sm text-foreground">
-            <span className="font-semibold">💡 Tip:</span> For best results,
-            use MP4 files with H.264 codec. Keep file size under 50MB for
-            faster uploads.
+            <span className="font-semibold">☁️ Cloudinary:</span> Your videos are automatically optimized and delivered via global CDN for best performance. Files up to 100MB supported.
           </p>
         </div>
       </div>
