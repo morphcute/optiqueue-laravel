@@ -115,6 +115,8 @@ export default function GenerateTicketPage() {
   }, []);
 
   // Poll for QR scan status when on mobile ticket screen (Step 5)
+  // Only the phone that scans QR will open /ticket?token=...
+  // Kiosk just shows toast when scanned.
   useEffect(() => {
     if (step !== 5 || !ticketData?.token) return;
 
@@ -134,23 +136,22 @@ export default function GenerateTicketPage() {
           isPolling = false;
           clearInterval(pollInterval);
 
-          toast.success("QR Code scanned! Redirecting...", {
+          toast.success("QR Code scanned!", {
             duration: 2000,
             icon: "📱",
           });
 
-          setTimeout(() => {
-            window.location.href = `/ticket?token=${encodeURIComponent(
-              ticketData.token
-            )}`;
-          }, 1500);
+          // Do NOT redirect the kiosk.
+          // The phone that scanned the QR opens /ticket?token=...
         }
       } catch (error) {
         console.error("Error checking QR scan status:", error);
       }
     };
 
+    // initial check
     checkQRScanStatus();
+    // poll
     pollInterval = setInterval(checkQRScanStatus, 2000);
 
     return () => {
