@@ -3,8 +3,39 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   eslint: {
-    // Warning: allows production builds to succeed even with ESLint errors.
     ignoreDuringBuilds: true,
+  },
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "**",
+      },
+    ],
+  },
+  reactStrictMode: true,
+  headers: async () => {
+    return [
+      {
+        source: "/api/:path*",
+        headers: [
+          {
+            key: "Content-Type",
+            value: "application/json",
+          },
+        ],
+      },
+    ];
+  },
+  rewrites: async () => {
+    return {
+      beforeFiles: [
+        {
+          source: "/uploads/:path*",
+          destination: "/public/uploads/:path*",
+        },
+      ],
+    };
   },
 };
 
