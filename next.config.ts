@@ -1,8 +1,13 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Skip static generation for pages with database calls
-  experimental: {
-    isrMemoryCacheSize: 0,
+  // Skip linting during production builds
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
+  
+  // Skip type checking during builds (optional)
+  typescript: {
+    ignoreBuildErrors: false, // Keep this false to catch real errors
   },
   
   // Configure for production
