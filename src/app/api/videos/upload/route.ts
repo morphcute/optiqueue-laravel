@@ -17,7 +17,7 @@ export const config = {
   maxDuration: 60,
 };
 
-export async function POST(req: Request) {
+export async function POST(req: Request): Promise<Response> {
   try {
     const formData = await req.formData();
     const title = formData.get("title") as string;
@@ -69,60 +69,28 @@ export async function POST(req: Request) {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
     
-    // Write in chunks to avoid memory spike
+    // Write file
     const writeStream = createWriteStream(filePath);
-    
-    return new Promise((resolve) => {
-      writeStream.write(buffer, (err) => {
-        if (err) {
-          console.error("Write error:", err);
-          return resolve(
-            NextResponse.json(
-              { error: "Failed to save video file" },
-              { status: 500 }
-            )
-          );
-        }
+    writeStream.write(buffer);
+    writeStream.end();
 
-        writeStream.end();
-      });
+    // Wait for write to complete
+    await new Promise<void>((resolve, reject) => {
+      writeStream.on("finish", () => resolve());
+      writeStream.on("error", reject);
+    });
 
-      writeStream.on("finish", async () => {
-        try {
-          const url = `/uploads/videos/${fileName}`;
+    const url = `/uploads/videos/${fileName}`;
 
-          // Save to database
-          await prisma.$executeRaw`
-            INSERT INTO videos (title, url, isLoop, isSelected) 
-            VALUES (${title}, ${url}, ${loop ? 1 : 0}, 0)
-          `;
+    // Save to database
+    await prisma.$executeRaw`
+      INSERT INTO videos (title, url, isLoop, isSelected) 
+      VALUES (${title}, ${url}, ${loop ? 1 : 0}, 0)
+    `;
 
-          return resolve(
-            NextResponse.json({
-              success: true,
-              message: "Video uploaded successfully",
-            })
-          );
-        } catch (dbErr) {
-          console.error("Database error:", dbErr);
-          return resolve(
-            NextResponse.json(
-              { error: "Failed to save video info" },
-              { status: 500 }
-            )
-          );
-        }
-      });
-
-      writeStream.on("error", (err) => {
-        console.error("Stream error:", err);
-        return resolve(
-          NextResponse.json(
-            { error: "Upload failed" },
-            { status: 500 }
-          )
-        );
-      });
+    return NextResponse.json({
+      success: true,
+      message: "Video uploaded successfully",
     });
   } catch (err: any) {
     console.error("Upload error:", err);
