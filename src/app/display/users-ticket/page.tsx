@@ -35,17 +35,17 @@ interface TicketData {
   position: number;
 }
 
-// ✅ FIXED: Format time in Manila timezone
+// Format time in Manila timezone
 function formatManilaTime(date: Date) {
   return date.toLocaleTimeString("en-US", {
     timeZone: "Asia/Manila",
     hour: "2-digit",
     minute: "2-digit",
-    hour12: true
+    hour12: true,
   });
 }
 
-// ✅ FIXED: Format date and time in Manila timezone
+// Format date and time in Manila timezone
 function formatManilaDateTime(date: Date) {
   return date.toLocaleString("en-US", {
     timeZone: "Asia/Manila",
@@ -62,34 +62,37 @@ export default function GenerateTicketPage() {
   const [step, setStep] = useState(1);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [services, setServices] = useState<Service[]>([]);
-  const [selectedDepartment, setSelectedDepartment] = useState<number | null>(null);
+  const [selectedDepartment, setSelectedDepartment] = useState<number | null>(
+    null
+  );
   const [selectedDepartmentName, setSelectedDepartmentName] = useState("");
   const [selectedService, setSelectedService] = useState<number | null>(null);
   const [selectedServiceName, setSelectedServiceName] = useState("");
   const [ticketData, setTicketData] = useState<TicketData | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [ticketMethod, setTicketMethod] = useState<"print" | "mobile" | null>(null);
+  const [ticketMethod, setTicketMethod] = useState<"print" | "mobile" | null>(
+    null
+  );
   const [loadingDepartments, setLoadingDepartments] = useState(true);
   const [loadingServices, setLoadingServices] = useState(false);
-  
-  // ✅ FIXED: Only render time on client to avoid hydration mismatch
+
   const [currentTime, setCurrentTime] = useState<string>("");
   const [currentDateTime, setCurrentDateTime] = useState<string>("");
   const [isMounted, setIsMounted] = useState(false);
 
-  // ✅ FIXED: Set mounted flag and update Manila time
+  // Set mounted flag and update Manila time
   useEffect(() => {
     setIsMounted(true);
-    
+
     const updateTime = () => {
       const now = new Date();
       setCurrentTime(formatManilaTime(now));
       setCurrentDateTime(formatManilaDateTime(now));
     };
-    
-    updateTime(); // Set immediately
-    const interval = setInterval(updateTime, 1000); // Update every second
-    
+
+    updateTime();
+    const interval = setInterval(updateTime, 1000);
+
     return () => clearInterval(interval);
   }, []);
 
@@ -104,12 +107,57 @@ export default function GenerateTicketPage() {
     setTicketMethod(null);
   };
 
-  // After print dialog closes (Print OR Cancel), go back to step 1.
+  // After print dialog closes, go back to step 1
   useEffect(() => {
     const onAfterPrint = () => resetFlow();
     window.addEventListener("afterprint", onAfterPrint);
     return () => window.removeEventListener("afterprint", onAfterPrint);
   }, []);
+
+  // Poll for QR scan status when on mobile ticket screen (Step 5)
+  useEffect(() => {
+    if (step !== 5 || !ticketData?.token) return;
+
+    let pollInterval: NodeJS.Timeout;
+    let isPolling = true;
+
+    const checkQRScanStatus = async () => {
+      if (!isPolling) return;
+
+      try {
+        const response = await fetch(
+          `/api/qr-scan/check?token=${encodeURIComponent(ticketData.token)}`
+        );
+        const data = await response.json();
+
+        if (data.scanned) {
+          isPolling = false;
+          clearInterval(pollInterval);
+
+          toast.success("QR Code scanned! Redirecting...", {
+            duration: 2000,
+            icon: "📱",
+          });
+
+          setTimeout(() => {
+            window.location.href = `/ticket?token=${encodeURIComponent(
+              ticketData.token
+            )}`;
+          }, 1500);
+        }
+      } catch (error) {
+        console.error("Error checking QR scan status:", error);
+      }
+    };
+
+    checkQRScanStatus();
+    pollInterval = setInterval(checkQRScanStatus, 2000);
+
+    return () => {
+      isPolling = false;
+      clearInterval(pollInterval);
+    };
+  }, [step, ticketData?.token]);
 
   // Load departments on mount
   useEffect(() => {
@@ -186,6 +234,18 @@ export default function GenerateTicketPage() {
           position: data.waiting,
         });
 
+        if (method === "mobile") {
+          try {
+            await fetch("/api/qr-scan/create", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ token: data.token }),
+            });
+          } catch (error) {
+            console.error("Failed to create QR scan record:", error);
+          }
+        }
+
         setStep(method === "print" ? 4 : 5);
         toast.success("✅ Ticket generated successfully!");
       } else {
@@ -214,112 +274,149 @@ export default function GenerateTicketPage() {
 
   const handlePrint = () => window.print();
 
-  // Build QR URL using LAN/production base so phones can open it
   const ticketUrl = useMemo(() => {
     if (!ticketData?.token) return "";
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? window.location.origin;
+    const baseUrl =
+      process.env.NEXT_PUBLIC_APP_URL ?? window.location.origin;
     return `${baseUrl}/ticket?token=${encodeURIComponent(ticketData.token)}`;
   }, [ticketData?.token]);
 
   // ==================== STEP 4: PRINT TICKET ====================
   if (step === 4 && ticketData) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-6">
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-3 sm:p-6">
         <Toaster position="top-center" />
         <div className="max-w-2xl mx-auto">
-          <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-8 py-6 rounded-t-2xl flex justify-between items-center shadow-xl">
+          {/* header */}
+          <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-4 sm:px-8 py-4 sm:py-6 rounded-t-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-0 shadow-xl">
             <div>
-              <h1 className="text-2xl font-bold">Ticket Ready!</h1>
-              <p className="text-blue-100 text-sm mt-1">Your ticket is ready to print</p>
+              <h1 className="text-xl sm:text-2xl font-bold">Ticket Ready!</h1>
+              <p className="text-blue-100 text-xs sm:text-sm mt-1">
+                Your ticket is ready to print
+              </p>
             </div>
             <button
               onClick={resetFlow}
-              className="bg-white text-blue-600 px-6 py-2 rounded-lg font-bold hover:bg-blue-50 transition-colors flex items-center gap-2 touch-manipulation"
+              className="bg-white text-blue-600 px-4 sm:px-6 py-2 rounded-lg font-bold hover:bg-blue-50 transition-colors flex items-center gap-2 touch-manipulation text-sm sm:text-base"
             >
               <ChevronLeft className="w-4 h-4" />
               New Ticket
             </button>
           </div>
 
-          <div className="bg-slate-800 rounded-b-2xl shadow-2xl p-8 border border-slate-700">
-            <div className="flex items-center justify-center mb-8 pb-8 border-b border-slate-700">
-              <div className="w-20 h-20 bg-gradient-to-br from-blue-600 to-blue-700 rounded-full mr-6 flex items-center justify-center shadow-lg">
-                <span className="text-white font-bold text-2xl">M</span>
+          {/* main card */}
+          <div className="bg-slate-800 rounded-b-2xl shadow-2xl p-4 sm:p-8 border border-slate-700">
+            {/* Header logo */}
+            <div className="flex flex-col sm:flex-row items-center justify-center mb-6 sm:mb-8 pb-6 sm:pb-8 border-b border-slate-700 text-center sm:text-left">
+              <div className="w-16 sm:w-20 h-16 sm:h-20 bg-gradient-to-br from-blue-600 to-blue-700 rounded-full mb-4 sm:mb-0 sm:mr-6 flex items-center justify-center shadow-lg">
+                <span className="text-white font-bold text-xl sm:text-2xl">
+                  M
+                </span>
               </div>
               <div>
-                <h2 className="text-xl font-bold text-white">MANUEL S. ENVERGA UNIVERSITY</h2>
-                <p className="text-sm text-slate-300">FOUNDATION-CANDELARIA, INC.</p>
+                <h2 className="text-base sm:text-xl font-bold text-white">
+                  MANUEL S. ENVERGA UNIVERSITY
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-300">
+                  FOUNDATION-CANDELARIA, INC.
+                </p>
               </div>
             </div>
 
-            <div className="bg-slate-700/50 rounded-xl p-6 mb-8 border border-slate-600">
-              <div className="grid grid-cols-2 gap-6 mb-6 text-center">
+            {/* info */}
+            <div className="bg-slate-700/50 rounded-xl p-4 sm:p-6 mb-6 sm:mb-8 border border-slate-600">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-4 sm:mb-6 text-center">
                 <div>
-                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Department</p>
-                  <p className="text-lg font-bold text-white">{selectedDepartmentName}</p>
+                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                    Department
+                  </p>
+                  <p className="text-base sm:text-lg font-bold text-white">
+                    {selectedDepartmentName}
+                  </p>
                 </div>
                 <div>
-                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Service</p>
-                  <p className="text-lg font-bold text-white">{selectedServiceName}</p>
+                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                    Service
+                  </p>
+                  <p className="text-base sm:text-lg font-bold text-white">
+                    {selectedServiceName}
+                  </p>
                 </div>
               </div>
 
-              {/* ✅ FIXED: Show ticket number prominently - CENTERED */}
-              <div className="bg-blue-600/30 border border-blue-500/50 rounded-lg p-6 mb-6 text-center">
-                <p className="text-xs font-semibold text-blue-300 uppercase tracking-wider mb-3">Your Ticket Number</p>
-                <p className="text-6xl font-black text-blue-300 font-mono tracking-wider">{ticketData.ticketNumber}</p>
+              <div className="bg-blue-600/30 border border-blue-500/50 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6 text-center">
+                <p className="text-xs font-semibold text-blue-300 uppercase tracking-wider mb-3">
+                  Your Ticket Number
+                </p>
+                <p className="text-4xl sm:text-6xl font-black text-blue-300 font-mono tracking-wider">
+                  {ticketData.ticketNumber}
+                </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 text-sm text-center">
+              <div className="grid grid-cols-2 gap-4 text-xs sm:text-sm text-center">
                 <div className="flex flex-col items-center gap-2 text-slate-300">
                   <Clock className="w-4 h-4 text-blue-400" />
                   <span>{isMounted ? currentTime : "Loading..."}</span>
                 </div>
                 <div className="flex flex-col items-center gap-2 text-slate-300">
                   <Users className="w-4 h-4 text-blue-400" />
-                  <span>{ticketData.waiting} ahead in queue</span>
+                  <span>{ticketData.waiting} ahead</span>
                 </div>
               </div>
             </div>
 
             <button
               onClick={handlePrint}
-              className="w-full bg-gradient-to-r from-blue-600 to-blue-700 text-white py-6 rounded-xl font-bold text-xl hover:shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-center gap-3 touch-manipulation"
+              className="w-full bg-gradient-to-r from-blue-600 to-blue-700 text-white py-4 sm:py-6 rounded-xl font-bold text-lg sm:text-xl hover:shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-center gap-3 touch-manipulation"
             >
-              <Printer className="w-6 h-6" />
+              <Printer className="w-5 h-5 sm:w-6 sm:h-6" />
               Print Ticket
             </button>
 
-            <p className="text-center text-slate-400 text-sm mt-4">
-              After the print dialog closes, the kiosk will return to the start.
+            <p className="text-center text-slate-400 text-xs sm:text-sm mt-4">
+              After the print dialog closes, the kiosk will return to the
+              start.
             </p>
           </div>
         </div>
 
-        {/* PRINTABLE TICKET */}
-        <div id="printable-ticket" className="hidden print:block print:p-8 bg-white">
+        {/* Printable ticket */}
+        <div
+          id="printable-ticket"
+          className="hidden print:block print:p-8 bg-white"
+        >
           <div className="text-center">
             <div className="flex items-center justify-center mb-6">
               <div className="w-16 h-16 bg-blue-600 rounded-full mr-4" />
               <div className="text-left">
-                <h2 className="text-2xl font-bold">MANUEL S. ENVERGA UNIVERSITY</h2>
+                <h2 className="text-2xl font-bold">
+                  MANUEL S. ENVERGA UNIVERSITY
+                </h2>
                 <p className="text-sm">FOUNDATION - CANDELARIA INC.</p>
               </div>
             </div>
 
             <div className="border-y-4 border-gray-300 py-8 my-8">
               <p className="text-sm text-gray-600 mb-2">Ticket Number</p>
-              <p className="text-8xl font-bold text-blue-600 my-6">{ticketData.ticketNumber}</p>
+              <p className="text-8xl font-bold text-blue-600 my-6">
+                {ticketData.ticketNumber}
+              </p>
               <p className="text-lg text-gray-700">
                 {isMounted ? currentDateTime : ""}
               </p>
             </div>
 
-            <p className="text-xl font-semibold mb-6">People waiting ahead: {ticketData.waiting}</p>
+            <p className="text-xl font-semibold mb-6">
+              People waiting ahead: {ticketData.waiting}
+            </p>
 
             <div className="mb-6">
-              <p className="text-lg font-semibold mb-2">{selectedDepartmentName}</p>
-              <p className="text-base text-gray-700">{selectedServiceName}</p>
+              <p className="text-lg font-semibold mb-2">
+                {selectedDepartmentName}
+              </p>
+              <p className="text-base text-gray-700">
+                {selectedServiceName}
+              </p>
             </div>
           </div>
         </div>
@@ -348,84 +445,128 @@ export default function GenerateTicketPage() {
   // ==================== STEP 5: MOBILE QR CODE ====================
   if (step === 5 && ticketData) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-6">
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-3 sm:p-6">
         <Toaster position="top-center" />
         <div className="max-w-2xl mx-auto">
-          <div className="bg-gradient-to-r from-purple-600 to-purple-700 text-white px-8 py-6 rounded-t-2xl shadow-xl">
-            <h1 className="text-2xl font-bold">Scan to Get Your Ticket</h1>
-            <p className="text-purple-100 text-sm mt-1">Use your phone camera to open your ticket</p>
+          {/* header */}
+          <div className="bg-gradient-to-r from-purple-600 to-purple-700 text-white px-4 sm:px-8 py-4 sm:py-6 rounded-t-2xl shadow-xl">
+            <h1 className="text-xl sm:text-2xl font-bold">
+              Scan to Get Your Ticket
+            </h1>
+            <p className="text-purple-100 text-xs sm:text-sm mt-1">
+              Use your phone camera to open your ticket
+            </p>
           </div>
 
-          <div className="bg-slate-800 rounded-b-2xl shadow-2xl p-8 border border-slate-700">
-            <div className="flex items-center justify-center mb-8 pb-8 border-b border-slate-700">
-              <div className="w-20 h-20 bg-gradient-to-br from-purple-600 to-purple-700 rounded-full mr-6 flex items-center justify-center shadow-lg">
-                <span className="text-white font-bold text-2xl">M</span>
+          <div className="bg-slate-800 rounded-b-2xl shadow-2xl p-4 sm:p-8 border border-slate-700">
+            {/* logo */}
+            <div className="flex flex-col sm:flex-row items-center justify-center mb-6 sm:mb-8 pb-6 sm:pb-8 border-b border-slate-700 text-center sm:text-left">
+              <div className="w-16 sm:w-20 h-16 sm:h-20 bg-gradient-to-br from-purple-600 to-purple-700 rounded-full mb-4 sm:mb-0 sm:mr-6 flex items-center justify-center shadow-lg">
+                <span className="text-white font-bold text-xl sm:text-2xl">
+                  M
+                </span>
               </div>
               <div>
-                <h2 className="text-lg font-bold text-white">MANUEL S. ENVERGA UNIVERSITY</h2>
-                <p className="text-sm text-slate-300">FOUNDATION-CANDELARIA, INC.</p>
+                <h2 className="text-base sm:text-lg font-bold text-white">
+                  MANUEL S. ENVERGA UNIVERSITY
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-300">
+                  FOUNDATION-CANDELARIA, INC.
+                </p>
               </div>
             </div>
 
-            <div className="flex flex-col items-center gap-4 mb-8">
-              <div className="w-14 h-14 rounded-full bg-emerald-500/20 flex items-center justify-center">
-                <Check className="w-7 h-7 text-emerald-400" />
+            {/* description */}
+            <div className="flex flex-col items-center gap-3 sm:gap-4 mb-6 sm:mb-8">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-emerald-500/20 flex items-center justify-center animate-pulse">
+                <Smartphone className="w-6 h-6 sm:w-7 sm:h-7 text-emerald-400" />
               </div>
-              <p className="text-lg font-semibold text-white">Ticket sent to your phone</p>
-              <p className="text-sm text-slate-400 text-center max-w-md">
-                Keep the ticket page open on your device to track your position and hear announcements when your number is called.
+              <p className="text-base sm:text-lg font-semibold text-white">
+                Waiting for QR scan...
+              </p>
+              <p className="text-xs sm:text-sm text-slate-400 text-center max-w-md px-4">
+                Scan the QR code with your phone to automatically open your
+                live ticket. The kiosk will detect when you scan.
               </p>
             </div>
 
-            <div className="text-center mb-8">
-              <p className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-4">Service</p>
-              <p className="text-2xl font-bold text-white mb-6">{selectedServiceName}</p>
+            {/* QR */}
+            <div className="text-center mb-6 sm:mb-8">
+              <p className="text-xs sm:text-sm font-semibold text-slate-400 uppercase tracking-wider mb-3 sm:mb-4">
+                Service
+              </p>
+              <p className="text-xl sm:text-2xl font-bold text-white mb-4 sm:mb-6 px-4">
+                {selectedServiceName}
+              </p>
 
               <div className="flex flex-col items-center my-4">
-                <div className="bg-white p-5 inline-block border-4 border-purple-500 rounded-2xl shadow-xl">
-                  <QRCode value={ticketUrl} size={230} level="H" />
+                <div className="bg-white p-3 sm:p-5 inline-block border-4 border-purple-500 rounded-2xl shadow-xl">
+                  <QRCode
+                    value={ticketUrl}
+                    size={180}
+                    className="sm:w-[230px] sm:h-[230px]"
+                    level="H"
+                  />
                 </div>
 
                 <div className="flex items-center justify-center gap-2 mt-4">
                   <button
-                    onClick={() => ticketUrl && navigator.clipboard.writeText(ticketUrl)}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-700 text-xs text-slate-200 hover:bg-slate-600 touch-manipulation"
+                    onClick={() =>
+                      ticketUrl && navigator.clipboard.writeText(ticketUrl)
+                    }
+                    className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-full bg-slate-700 text-xs text-slate-200 hover:bg-slate-600 touch-manipulation"
                   >
                     <Zap className="w-3 h-3" />
                     Copy ticket link
                   </button>
                 </div>
 
-                <p className="text-sm text-slate-400 mt-4">
-                  Scan the QR with your phone camera or QR app to open your live ticket status.
+                <p className="text-xs sm:text-sm text-slate-400 mt-4 px-4">
+                  Scan the QR with your phone camera or QR app to open your
+                  live ticket status.
                 </p>
               </div>
             </div>
 
-            <div className="bg-purple-900/30 border border-purple-500/30 rounded-xl p-6 mb-8">
-              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-4">Your Ticket Details</p>
-              <div className="grid grid-cols-3 gap-4">
+            {/* details */}
+            <div className="bg-purple-900/30 border border-purple-500/30 rounded-xl p-4 sm:p-6 mb-6 sm:mb-8">
+              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3 sm:mb-4">
+                Your Ticket Details
+              </p>
+              <div className="grid grid-cols-3 gap-3 sm:gap-4">
                 <div>
-                  <p className="text-sm text-slate-400 mb-1">Ticket #</p>
-                  <p className="text-2xl font-bold text-purple-400">{ticketData.ticketNumber}</p>
+                  <p className="text-xs sm:text-sm text-slate-400 mb-1">
+                    Ticket #
+                  </p>
+                  <p className="text-lg sm:text-2xl font-bold text-purple-400">
+                    {ticketData.ticketNumber}
+                  </p>
                 </div>
                 <div>
-                  <p className="text-sm text-slate-400 mb-1">Position</p>
-                  <p className="text-2xl font-bold text-purple-400">#{ticketData.position}</p>
+                  <p className="text-xs sm:text-sm text-slate-400 mb-1">
+                    Position
+                  </p>
+                  <p className="text-lg sm:text-2xl font-bold text-purple-400">
+                    #{ticketData.position}
+                  </p>
                 </div>
                 <div>
-                  <p className="text-sm text-slate-400 mb-1">Ahead</p>
-                  <p className="text-2xl font-bold text-purple-400">{ticketData.waiting}</p>
+                  <p className="text-xs sm:text-sm text-slate-400 mb-1">
+                    Ahead
+                  </p>
+                  <p className="text-lg sm:text-2xl font-bold text-purple-400">
+                    {ticketData.waiting}
+                  </p>
                 </div>
               </div>
             </div>
 
             <button
               onClick={resetFlow}
-              className="w-full bg-gradient-to-r from-purple-600 to-purple-700 text-white py-4 rounded-xl font-bold hover:shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-center gap-2 touch-manipulation"
+              className="w-full bg-gradient-to-r from-purple-600 to-purple-700 text-white py-3 sm:py-4 rounded-xl font-bold text-base sm:text-lg hover:shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-center gap-2 touch-manipulation"
             >
               <Check className="w-5 h-5" />
-              Done
+              Cancel & Start Over
             </button>
           </div>
         </div>
@@ -436,60 +577,82 @@ export default function GenerateTicketPage() {
   // ==================== STEP 3: SELECT METHOD ====================
   if (step === 3) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-6">
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-3 sm:p-6">
         <Toaster position="top-center" />
         <div className="max-w-2xl mx-auto">
-          <div className="bg-gradient-to-r from-emerald-600 to-emerald-700 text-white px-8 py-6 rounded-t-2xl flex justify-between items-center shadow-xl">
+          {/* header */}
+          <div className="bg-gradient-to-r from-emerald-600 to-emerald-700 text-white px-4 sm:px-8 py-4 sm:py-6 rounded-t-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-0 shadow-xl">
             <div>
-              <h1 className="text-2xl font-bold">How would you like your ticket?</h1>
-              <p className="text-emerald-100 text-sm mt-1">Choose your preferred method</p>
+              <h1 className="text-xl sm:text-2xl font-bold">
+                How would you like your ticket?
+              </h1>
+              <p className="text-emerald-100 text-xs sm:text-sm mt-1">
+                Choose your preferred method
+              </p>
             </div>
             <button
               onClick={handleBack}
-              className="bg-white text-emerald-600 px-6 py-2 rounded-lg font-bold hover:bg-emerald-50 transition-colors flex items-center gap-2 touch-manipulation"
+              className="bg-white text-emerald-600 px-4 sm:px-6 py-2 rounded-lg font-bold hover:bg-emerald-50 transition-colors flex items-center gap-2 touch-manipulation text-sm sm:text-base"
             >
               <ChevronLeft className="w-4 h-4" />
               Back
             </button>
           </div>
 
-          <div className="bg-slate-800 rounded-b-2xl shadow-2xl p-8 border border-slate-700">
-            <div className="flex items-center justify-center mb-8 pb-8 border-b border-slate-700">
-              <div className="w-20 h-20 bg-gradient-to-br from-emerald-600 to-emerald-700 rounded-full mr-6 flex items-center justify-center shadow-lg">
-                <span className="text-white font-bold text-2xl">M</span>
+          <div className="bg-slate-800 rounded-b-2xl shadow-2xl p-4 sm:p-8 border border-slate-700">
+            {/* logo */}
+            <div className="flex flex-col sm:flex-row items-center justify-center mb-6 sm:mb-8 pb-6 sm:pb-8 border-b border-slate-700 text-center sm:text-left">
+              <div className="w-16 sm:w-20 h-16 sm:h-20 bg-gradient-to-br from-emerald-600 to-emerald-700 rounded-full mb-4 sm:mb-0 sm:mr-6 flex items-center justify-center shadow-lg">
+                <span className="text-white font-bold text-xl sm:text-2xl">
+                  M
+                </span>
               </div>
               <div>
-                <h2 className="text-lg font-bold text-white">MANUEL S. ENVERGA UNIVERSITY</h2>
-                <p className="text-sm text-slate-300">FOUNDATION-CANDELARIA, INC.</p>
-              </div>
-            </div>
-
-            <div className="bg-slate-700/50 rounded-xl p-4 mb-6 border border-slate-600 flex items-center gap-4">
-              <div className="w-10 h-10 rounded-full bg-emerald-500/20 flex items-center justify-center">
-                <Users className="w-5 h-5 text-emerald-400" />
-              </div>
-              <div className="text-sm">
-                <p className="text-slate-300">
-                  You are about to join the <span className="font-semibold text-white">{selectedServiceName}</span> queue in {selectedDepartmentName}.
+                <h2 className="text-base sm:text-lg font-bold text-white">
+                  MANUEL S. ENVERGA UNIVERSITY
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-300">
+                  FOUNDATION-CANDELARIA, INC.
                 </p>
-                <p className="text-slate-400">Your exact position will be shown on the ticket.</p>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-6">
+            <div className="bg-slate-700/50 rounded-xl p-3 sm:p-4 mb-4 sm:mb-6 border border-slate-600 flex items-start gap-3 sm:gap-4">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-emerald-500/20 flex items-center justify-center flex-shrink-0">
+                <Users className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400" />
+              </div>
+              <div className="text-xs sm:text-sm">
+                <p className="text-slate-300">
+                  You are about to join the{" "}
+                  <span className="font-semibold text-white">
+                    {selectedServiceName}
+                  </span>{" "}
+                  queue in {selectedDepartmentName}.
+                </p>
+                <p className="text-slate-400 mt-1">
+                  Your exact position will be shown on the ticket.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
               <button
                 onClick={() => handleGenerateTicket("print")}
                 disabled={isGenerating}
-                className="group relative overflow-hidden rounded-2xl p-8 bg-gradient-to-br from-blue-600 to-blue-700 text-white hover:shadow-2xl hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 touch-manipulation"
+                className="group relative overflow-hidden rounded-2xl p-6 sm:p-8 bg-gradient-to-br from-blue-600 to-blue-700 text-white hover:shadow-2xl hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 touch-manipulation"
               >
                 <div className="absolute inset-0 bg-white/0 group-hover:bg-white/10 transition-colors" />
-                <div className="relative z-10 flex flex-col items-center gap-4">
-                  <div className="w-16 h-16 bg-white/20 rounded-xl flex items-center justify-center group-hover:bg-white/30 transition-colors">
-                    <Printer className="w-8 h-8" />
+                <div className="relative z-10 flex flex-col items-center gap-3 sm:gap-4">
+                  <div className="w-12 h-12 sm:w-16 sm:h-16 bg-white/20 rounded-xl flex items-center justify-center group-hover:bg-white/30 transition-colors">
+                    <Printer className="w-6 h-6 sm:w-8 sm:h-8" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-xl mb-2">Print Ticket</h3>
-                    <p className="text-sm text-blue-100">Get a physical paper ticket</p>
+                    <h3 className="font-bold text-lg sm:text-xl mb-1 sm:mb-2">
+                      Print Ticket
+                    </h3>
+                    <p className="text-xs sm:text-sm text-blue-100">
+                      Get a physical paper ticket
+                    </p>
                   </div>
                   {isGenerating && <Zap className="w-5 h-5 animate-spin" />}
                 </div>
@@ -498,23 +661,27 @@ export default function GenerateTicketPage() {
               <button
                 onClick={() => handleGenerateTicket("mobile")}
                 disabled={isGenerating}
-                className="group relative overflow-hidden rounded-2xl p-8 bg-gradient-to-br from-purple-600 to-purple-700 text-white hover:shadow-2xl hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 touch-manipulation"
+                className="group relative overflow-hidden rounded-2xl p-6 sm:p-8 bg-gradient-to-br from-purple-600 to-purple-700 text-white hover:shadow-2xl hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 touch-manipulation"
               >
                 <div className="absolute inset-0 bg-white/0 group-hover:bg-white/10 transition-colors" />
-                <div className="relative z-10 flex flex-col items-center gap-4">
-                  <div className="w-16 h-16 bg-white/20 rounded-xl flex items-center justify-center group-hover:bg-white/30 transition-colors">
-                    <Smartphone className="w-8 h-8" />
+                <div className="relative z-10 flex flex-col items-center gap-3 sm:gap-4">
+                  <div className="w-12 h-12 sm:w-16 sm:h-16 bg-white/20 rounded-xl flex items-center justify-center group-hover:bg-white/30 transition-colors">
+                    <Smartphone className="w-6 h-6 sm:w-8 sm:h-8" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-xl mb-2">Mobile Ticket</h3>
-                    <p className="text-sm text-purple-100">Scan QR with your phone</p>
+                    <h3 className="font-bold text-lg sm:text-xl mb-1 sm:mb-2">
+                      Mobile Ticket
+                    </h3>
+                    <p className="text-xs sm:text-sm text-purple-100">
+                      Scan QR with your phone
+                    </p>
                   </div>
                   {isGenerating && <Zap className="w-5 h-5 animate-spin" />}
                 </div>
               </button>
             </div>
 
-            <p className="text-center text-slate-400 text-sm mt-8">
+            <p className="text-center text-slate-400 text-xs sm:text-sm mt-6 sm:mt-8">
               Both methods work equally. Choose whichever you prefer.
             </p>
           </div>
@@ -526,37 +693,53 @@ export default function GenerateTicketPage() {
   // ==================== STEP 2: SELECT SERVICE ====================
   if (step === 2) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-6">
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-3 sm:p-6">
         <Toaster position="top-center" />
         <div className="max-w-4xl mx-auto">
-          <div className="bg-gradient-to-r from-amber-600 to-amber-700 text-white px-8 py-6 rounded-t-2xl flex justify-between items-center shadow-xl">
+          {/* header */}
+          <div className="bg-gradient-to-r from-amber-600 to-amber-700 text-white px-4 sm:px-8 py-4 sm:py-6 rounded-t-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-0 shadow-xl">
             <div>
-              <h1 className="text-2xl font-bold">Select a Service</h1>
-              <p className="text-amber-100 text-sm mt-1">Choose from available services</p>
+              <h1 className="text-xl sm:text-2xl font-bold">
+                Select a Service
+              </h1>
+              <p className="text-amber-100 text-xs sm:text-sm mt-1">
+                Choose from available services
+              </p>
             </div>
             <button
               onClick={handleBack}
-              className="bg-white text-amber-600 px-6 py-2 rounded-lg font-bold hover:bg-amber-50 transition-colors flex items-center gap-2 touch-manipulation"
+              className="bg-white text-amber-600 px-4 sm:px-6 py-2 rounded-lg font-bold hover:bg-amber-50 transition-colors flex items-center gap-2 touch-manipulation text-sm sm:text-base"
             >
               <ChevronLeft className="w-4 h-4" />
               Back
             </button>
           </div>
 
-          <div className="bg-slate-800 rounded-b-2xl shadow-2xl p-8 border border-slate-700">
-            <div className="flex items-center justify-center mb-8 pb-8 border-b border-slate-700">
-              <div className="w-20 h-20 bg-gradient-to-br from-amber-600 to-amber-700 rounded-full mr-6 flex items-center justify-center shadow-lg">
-                <span className="text-white font-bold text-2xl">M</span>
+          <div className="bg-slate-800 rounded-b-2xl shadow-2xl p-4 sm:p-8 border border-slate-700">
+            {/* logo */}
+            <div className="flex flex-col sm:flex-row items-center justify-center mb-6 sm:mb-8 pb-6 sm:pb-8 border-b border-slate-700 text-center sm:text-left">
+              <div className="w-16 sm:w-20 h-16 sm:h-20 bg-gradient-to-br from-amber-600 to-amber-700 rounded-full mb-4 sm:mb-0 sm:mr-6 flex items-center justify-center shadow-lg">
+                <span className="text-white font-bold text-xl sm:text-2xl">
+                  M
+                </span>
               </div>
               <div>
-                <h2 className="text-xl font-bold text-white">MANUEL S. ENVERGA UNIVERSITY</h2>
-                <p className="text-sm text-slate-300">FOUNDATION-CANDELARIA, INC.</p>
+                <h2 className="text-base sm:text-xl font-bold text-white">
+                  MANUEL S. ENVERGA UNIVERSITY
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-300">
+                  FOUNDATION-CANDELARIA, INC.
+                </p>
               </div>
             </div>
 
-            <div className="mb-8">
-              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Department</p>
-              <p className="text-3xl font-bold text-white">{selectedDepartmentName}</p>
+            <div className="mb-6 sm:mb-8">
+              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                Department
+              </p>
+              <p className="text-2xl sm:text-3xl font-bold text-white">
+                {selectedDepartmentName}
+              </p>
             </div>
 
             <div className="space-y-3">
@@ -570,17 +753,21 @@ export default function GenerateTicketPage() {
               ) : services.length === 0 ? (
                 <div className="text-center py-12">
                   <AlertCircle className="w-8 h-8 text-red-400 mx-auto mb-3" />
-                  <p className="text-slate-400">No services available for this department</p>
+                  <p className="text-slate-400">
+                    No services available for this department
+                  </p>
                 </div>
               ) : (
                 services.map((service) => (
                   <button
                     key={service.ServiceID}
-                    onClick={() => handleServiceSelect(service.ServiceID, service.Name)}
-                    className="w-full group relative overflow-hidden bg-gradient-to-r from-amber-600 to-amber-700 text-white py-5 px-8 rounded-xl font-bold text-lg hover:shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-between touch-manipulation"
+                    onClick={() =>
+                      handleServiceSelect(service.ServiceID, service.Name)
+                    }
+                    className="w-full group relative overflow-hidden bg-gradient-to-r from-amber-600 to-amber-700 text-white py-4 sm:py-5 px-4 sm:px-8 rounded-xl font-bold text-base sm:text-lg hover:shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-between touch-manipulation"
                   >
-                    <span>{service.Name}</span>
-                    <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                    <span className="text-left">{service.Name}</span>
+                    <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform flex-shrink-0" />
                   </button>
                 ))
               )}
@@ -593,27 +780,42 @@ export default function GenerateTicketPage() {
 
   // ==================== STEP 1: SELECT DEPARTMENT ====================
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-6">
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-3 sm:p-6">
       <Toaster position="top-center" />
       <div className="max-w-6xl mx-auto">
-        <div className="bg-gradient-to-r from-cyan-600 to-cyan-700 text-white px-8 py-6 rounded-t-2xl shadow-xl">
-          <h1 className="text-3xl font-bold">Queue Management System</h1>
-          <p className="text-cyan-100 text-sm mt-1">Select a department to get started</p>
+        {/* header */}
+        <div className="bg-gradient-to-r from-cyan-600 to-cyan-700 text-white px-4 sm:px-8 py-4 sm:py-6 rounded-t-2xl shadow-xl">
+          <h1 className="text-2xl sm:text-3xl font-bold">
+            Queue Management System
+          </h1>
+          <p className="text-cyan-100 text-xs sm:text-sm mt-1">
+            Select a department to get started
+          </p>
         </div>
 
-        <div className="bg-slate-800 rounded-b-2xl shadow-2xl p-12 border border-slate-700">
-          <div className="flex items-center justify-center mb-12 pb-12 border-b border-slate-700">
-            <div className="w-24 h-24 bg-gradient-to-br from-cyan-600 to-cyan-700 rounded-full mr-8 flex items-center justify-center shadow-xl">
-              <span className="text-white font-bold text-4xl">M</span>
+        <div className="bg-slate-800 rounded-b-2xl shadow-2xl p-4 sm:p-12 border border-slate-700">
+          {/* logo */}
+          <div className="flex flex-col sm:flex-row items-center justify-center mb-8 sm:mb-12 pb-8 sm:pb-12 border-b border-slate-700 text-center sm:text-left">
+            <div className="w-20 sm:w-24 h-20 sm:h-24 bg-gradient-to-br from-cyan-600 to-cyan-700 rounded-full mb-4 sm:mb-0 sm:mr-8 flex items-center justify-center shadow-xl">
+              <span className="text-white font-bold text-3xl sm:text-4xl">
+                M
+              </span>
             </div>
             <div>
-              <h2 className="text-3xl font-bold text-white">MANUEL S. ENVERGA UNIVERSITY</h2>
-              <p className="text-lg text-slate-300 mt-2">FOUNDATION-CANDELARIA, INC.</p>
-              <p className="text-sm text-slate-400 mt-1">Quezon, Philippines</p>
+              <h2 className="text-2xl sm:text-3xl font-bold text-white">
+                MANUEL S. ENVERGA UNIVERSITY
+              </h2>
+              <p className="text-base sm:text-lg text-slate-300 mt-1 sm:mt-2">
+                FOUNDATION-CANDELARIA, INC.
+              </p>
+              <p className="text-xs sm:text-sm text-slate-400 mt-1">
+                Quezon, Philippines
+              </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-6 mb-8">
+          {/* departments */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-8">
             {loadingDepartments ? (
               <div className="col-span-full text-center py-12">
                 <div className="inline-block">
@@ -630,8 +832,10 @@ export default function GenerateTicketPage() {
               departments.map((dept) => (
                 <button
                   key={dept.departmentId}
-                  onClick={() => handleDepartmentSelect(dept.departmentId, dept.name)}
-                  className="group relative overflow-hidden bg-gradient-to-br from-cyan-600 to-cyan-700 text-white py-12 px-6 rounded-2xl font-bold text-lg hover:shadow-2xl hover:scale-105 transition-all duration-300 uppercase tracking-wider touch-manipulation"
+                  onClick={() =>
+                    handleDepartmentSelect(dept.departmentId, dept.name)
+                  }
+                  className="group relative overflow-hidden bg-gradient-to-br from-cyan-600 to-cyan-700 text-white py-8 sm:py-12 px-4 sm:px-6 rounded-2xl font-bold text-base sm:text-lg hover:shadow-2xl hover:scale-105 transition-all duration-300 uppercase tracking-wider touch-manipulation"
                 >
                   <div className="absolute inset-0 bg-white/0 group-hover:bg-white/10 transition-colors" />
                   <span className="relative z-10">{dept.name}</span>
@@ -640,11 +844,16 @@ export default function GenerateTicketPage() {
             )}
           </div>
 
-          <div className="text-center text-slate-400 text-sm space-y-2 pt-8 border-t border-slate-700">
-            <p>Welcome to the Manuel S. Enverga University Foundation - Candelaria Inc. Queuing System.</p>
+          {/* footer */}
+          <div className="text-center text-slate-400 text-xs sm:text-sm space-y-2 pt-6 sm:pt-8 border-t border-slate-700 px-4">
+            <p>
+              Welcome to the Manuel S. Enverga University Foundation - Candelaria
+              Inc. Queuing System.
+            </p>
             <p>We are committed to providing efficient and courteous service.</p>
-            <p className="text-xs text-slate-500 mt-4">
-              © 2025 Manuel S. Enverga University Foundation - Candelaria Inc. All Rights Reserved.
+            <p className="text-xs text-slate-500 mt-3 sm:mt-4">
+              © 2025 Manuel S. Enverga University Foundation - Candelaria Inc. All
+              Rights Reserved.
             </p>
           </div>
         </div>

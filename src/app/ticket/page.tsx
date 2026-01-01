@@ -2,12 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import {
-  Clock,
-  CheckCircle2,
-  AlertCircle,
-  Users,
-} from "lucide-react";
+import { Clock, CheckCircle2, AlertCircle, Users } from "lucide-react";
 
 type ApiStatus = "success" | "error";
 type TicketStatus = "Waiting" | "Called" | "Missed";
@@ -36,6 +31,27 @@ function mapStatus(ticket: ApiTicket): TicketStatus {
   return "Waiting";
 }
 
+const STATUS_CONFIG: Record<
+  TicketStatus,
+  { label: string; color: string; bg: string }
+> = {
+  Waiting: {
+    label: "Waiting",
+    color: "text-amber-300",
+    bg: "bg-amber-500/10",
+  },
+  Called: {
+    label: "Now Serving",
+    color: "text-emerald-300",
+    bg: "bg-emerald-500/10",
+  },
+  Missed: {
+    label: "Missed",
+    color: "text-rose-300",
+    bg: "bg-rose-500/10",
+  },
+};
+
 function TicketContent() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token") ?? undefined;
@@ -43,6 +59,25 @@ function TicketContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [ticket, setTicket] = useState<ApiTicket | null>(null);
+
+  // Mark QR as scanned when page loads
+  useEffect(() => {
+    if (!token) return;
+
+    const markQRScanned = async () => {
+      try {
+        await fetch("/api/qr-scan/mark", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token }),
+        });
+      } catch (err) {
+        console.error("Failed to mark QR as scanned:", err);
+      }
+    };
+
+    markQRScanned();
+  }, [token]);
 
   const fetchTicket = async (tok: string, signal?: AbortSignal) => {
     const res = await fetch(
@@ -66,6 +101,7 @@ function TicketContent() {
 
   useEffect(() => {
     if (token === undefined) return;
+
     if (!token) {
       setError("Missing ticket token.");
       setLoading(false);
@@ -105,27 +141,6 @@ function TicketContent() {
 
   const status: TicketStatus | null = ticket ? mapStatus(ticket) : null;
 
-  const statusConfig: Record<
-    TicketStatus,
-    { label: string; color: string; bg: string }
-  > = {
-    Waiting: {
-      label: "Waiting",
-      color: "text-amber-300",
-      bg: "bg-amber-500/10",
-    },
-    Called: {
-      label: "Now Serving",
-      color: "text-emerald-300",
-      bg: "bg-emerald-500/10",
-    },
-    Missed: {
-      label: "Missed",
-      color: "text-rose-300",
-      bg: "bg-rose-500/10",
-    },
-  };
-
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-slate-50 flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-3xl">
@@ -160,9 +175,7 @@ function TicketContent() {
             {loading && (
               <div className="flex flex-col items-center justify-center py-16 gap-4">
                 <div className="w-10 h-10 rounded-full border-2 border-slate-600 border-t-cyan-400 animate-spin" />
-                <p className="text-sm text-slate-400">
-                  Loading your ticket…
-                </p>
+                <p className="text-sm text-slate-400">Loading your ticket…</p>
               </div>
             )}
 
@@ -177,6 +190,7 @@ function TicketContent() {
 
             {!loading && !error && ticket && status && (
               <div className="grid gap-8 md:grid-cols-[2fr,1.4fr]">
+                {/* left */}
                 <section className="flex flex-col gap-6">
                   <div>
                     <p className="text-xs font-semibold text-slate-400 uppercase tracking-[0.25em] mb-2">
@@ -209,8 +223,8 @@ function TicketContent() {
                   <div className="flex flex-wrap items-center gap-3">
                     <div
                       className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium border border-transparent ${
-                        statusConfig[status].bg
-                      } ${statusConfig[status].color}`}
+                        STATUS_CONFIG[status].bg
+                      } ${STATUS_CONFIG[status].color}`}
                     >
                       {status === "Waiting" && (
                         <Clock className="w-3 h-3" />
@@ -221,7 +235,7 @@ function TicketContent() {
                       {status === "Missed" && (
                         <AlertCircle className="w-3 h-3" />
                       )}
-                      <span>{statusConfig[status].label}</span>
+                      <span>{STATUS_CONFIG[status].label}</span>
                     </div>
 
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs text-slate-300 bg-slate-800/80 border border-slate-700">
@@ -246,6 +260,7 @@ function TicketContent() {
                   </div>
                 </section>
 
+                {/* right */}
                 <aside className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 flex flex-col gap-4">
                   <p className="text-xs font-semibold text-slate-400 uppercase tracking-[0.2em] mb-1">
                     What to expect
@@ -296,7 +311,13 @@ function TicketContent() {
 
 export default function TicketPage() {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-200">
+          Loading ticket…
+        </div>
+      }
+    >
       <TicketContent />
     </Suspense>
   );
