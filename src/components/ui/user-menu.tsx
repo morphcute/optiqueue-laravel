@@ -1,18 +1,17 @@
+// src/components/ui/user-menu.tsx
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { LogOut, User, ChevronDown } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { LogOut, User, ChevronDown, Settings } from "lucide-react";
 import { logoutAction } from "@/app/actions/logout";
 import { LogoutSkeleton } from "@/components/auth/logout-skeleton";
-import { LoginSettingsDialog } from "@/components/ui/login-settings-dialog";
-import type { LoginSettings } from "@/types/login-settings";
 
 interface UserMenuProps {
   userName?: string;
   counterName?: string;
   userId?: number;
   role?: string;
-  loginSettings?: LoginSettings;
 }
 
 export function UserMenu({ 
@@ -20,8 +19,8 @@ export function UserMenu({
   counterName = "Counter 1",
   userId,
   role = "Staff",
-  loginSettings
 }: UserMenuProps) {
+  const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -74,15 +73,24 @@ export function UserMenu({
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-56 bg-card border border-border rounded-lg shadow-lg overflow-hidden z-50" onClick={(e) => e.stopPropagation()}>
+        <div className="absolute right-0 mt-2 w-56 bg-card border border-border rounded-lg shadow-lg overflow-hidden z-50">
           <div className="px-4 py-3 border-b border-border">
             <p className="text-sm font-medium">{userName}</p>
             <p className="text-xs text-muted-foreground">{counterName}</p>
           </div>
           
           {isAdmin && (
-            <div className="px-2 py-2 border-b border-border" onClick={(e) => e.stopPropagation()}>
-              <LoginSettingsDialog initial={loginSettings} />
+            <div className="border-b border-border">
+              <button
+                onClick={() => {
+                  router.push("/settings/login");
+                  setIsOpen(false);
+                }}
+                className="w-full flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted/50 transition-colors text-left"
+              >
+                <Settings className="w-4 h-4" />
+                <span>Login Settings</span>
+              </button>
             </div>
           )}
           

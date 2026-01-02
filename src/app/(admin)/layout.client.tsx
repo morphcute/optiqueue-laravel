@@ -2,7 +2,6 @@
 "use client";
 
 import type { User } from "@prisma/client";
-import type { LoginSettings } from "@/types/login-settings";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/ui/app-sidebar";
 import { HeaderBar } from "@/components/ui/header-bar";
@@ -10,13 +9,11 @@ import { HeaderBar } from "@/components/ui/header-bar";
 type Props = {
   children: React.ReactNode;
   currentUser: User;
-  loginSettings?: LoginSettings;
 };
 
 export default function AdminLayoutClient({
   children,
   currentUser,
-  loginSettings,
 }: Props) {
   return (
     <SidebarProvider defaultOpen={true}>
@@ -36,7 +33,6 @@ export default function AdminLayoutClient({
           {/* HeaderBar */}
           <HeaderBar
             currentUser={currentUser}
-            loginSettings={loginSettings}
           />
 
           {/* Main Content */}

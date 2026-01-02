@@ -13,10 +13,11 @@ async function callNextFromParams(params: {
   if (!usersID || !counterid) {
     return NextResponse.json(
       { status: "error", message: "Missing required parameters" },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
+  // 1) Load counter and all assigned services
   const counter = await prisma.counter.findUnique({
     where: { CountersID: counterid },
     select: {
@@ -32,7 +33,7 @@ async function callNextFromParams(params: {
   if (!counter) {
     return NextResponse.json(
       { status: "error", message: "Counter not found" },
-      { status: 404 }
+      { status: 404 },
     );
   }
 
@@ -47,18 +48,20 @@ async function callNextFromParams(params: {
   if (assignedServiceIds.length === 0) {
     return NextResponse.json(
       { status: "error", message: "Counter has no assigned services" },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
-  let targetServiceId = assignedServiceIds[0];
+  // 2) Determine the target service filter
+  let targetServiceId: number | null = null;
 
   if (serviceid) {
     const selectedServiceId = parseInt(serviceid, 10);
     if (!assignedServiceIds.includes(selectedServiceId)) {
+      // ✅ cannot call a service this counter is not assigned to
       return NextResponse.json(
         { status: "error", message: "Counter not assigned to this service" },
-        { status: 403 }
+        { status: 403 },
       );
     }
     targetServiceId = selectedServiceId;
@@ -66,21 +69,42 @@ async function callNextFromParams(params: {
 
   // transaction + race safety
   for (let attempt = 0; attempt < 3; attempt++) {
-    const result = await prisma.$transaction(async (tx: any) => {
+    const result = await prisma.$transaction(async (tx) => {
       const nextQueue = await tx.queue.findFirst({
         where: {
           AND: [
-            {
-              OR: [
-                { ServiceID: targetServiceId },
-                {
-                  AND: [
-                    { TransferredTicket: 1 },
-                    { TransferredServiceID: targetServiceId },
+            // service routing:
+            // - If a specific service was chosen: use it as the "current service"
+            // - Otherwise: only consider tickets whose current service is in assignedServiceIds
+            targetServiceId
+              ? {
+                  OR: [
+                    // non-transferred ticket of that service
+                    {
+                      TransferredTicket: 0,
+                      ServiceID: targetServiceId,
+                    },
+                    // transferred ticket whose new owner is that service
+                    {
+                      TransferredTicket: 1,
+                      TransferredServiceID: targetServiceId,
+                    },
+                  ],
+                }
+              : {
+                  OR: [
+                    // non-transferred tickets whose ServiceID is allowed
+                    {
+                      TransferredTicket: 0,
+                      ServiceID: { in: assignedServiceIds },
+                    },
+                    // transferred tickets whose TransferredServiceID is allowed
+                    {
+                      TransferredTicket: 1,
+                      TransferredServiceID: { in: assignedServiceIds },
+                    },
                   ],
                 },
-              ],
-            },
             { Called: 0 },
             { Missed: 0 },
             { canceled_by_user: false },
@@ -89,8 +113,11 @@ async function callNextFromParams(params: {
         orderBy: { QueueID: "asc" },
         select: {
           QueueID: true,
-          TicketNumber: true,
-          PreferredPrefix: true,
+          TicketNumber: true,      // numeric string, e.g. "1001"
+          PreferredPrefix: true,   // e.g. "ENR"
+          ServiceID: true,
+          TransferredTicket: true,
+          TransferredServiceID: true,
         },
       });
 
@@ -113,11 +140,23 @@ async function callNextFromParams(params: {
         select: { CallID: true },
       });
 
+      const fullTicket = `${nextQueue.PreferredPrefix ?? ""}${
+        nextQueue.TicketNumber
+      }`;
+
+      const effectiveServiceId =
+        nextQueue.TransferredTicket === 1 &&
+        nextQueue.TransferredServiceID !== null
+          ? nextQueue.TransferredServiceID
+          : nextQueue.ServiceID;
+
       return {
         kind: "success" as const,
         queueid: nextQueue.QueueID,
         TicketNumber: nextQueue.TicketNumber,
         Prefix: nextQueue.PreferredPrefix,
+        FullTicketNumber: fullTicket,
+        EffectiveServiceID: effectiveServiceId,
       };
     });
 
@@ -125,17 +164,18 @@ async function callNextFromParams(params: {
       return NextResponse.json({
         status: "success",
         queueid: result.queueid,
-        TicketNumber: result.TicketNumber,
-        Prefix: result.Prefix,
+        TicketNumber: result.TicketNumber,          // numeric part
+        Prefix: result.Prefix,                      // prefix
+        FullTicketNumber: result.FullTicketNumber,  // e.g. "ENR1001"
+        EffectiveServiceID: result.EffectiveServiceID,
         message: "Ticket called successfully",
       });
     }
 
     if (result.kind === "empty") {
-      // ✅ no 404, no red console error
       return NextResponse.json(
         { status: "empty", message: "No tickets in queue" },
-        { status: 200 }
+        { status: 200 },
       );
     }
 
@@ -143,8 +183,11 @@ async function callNextFromParams(params: {
   }
 
   return NextResponse.json(
-    { status: "retry", message: "Next ticket was just taken. Please try again." },
-    { status: 409 }
+    {
+      status: "retry",
+      message: "Next ticket was just taken. Please try again.",
+    },
+    { status: 409 },
   );
 }
 
@@ -160,7 +203,7 @@ export async function GET(req: NextRequest) {
     console.error("Error calling ticket:", error);
     return NextResponse.json(
       { status: "error", message: "Failed to call ticket" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
@@ -171,14 +214,17 @@ export async function POST(req: NextRequest) {
 
     const usersID = parseInt(String(body.usersID ?? "0"), 10);
     const counterid = parseInt(String(body.counterid ?? "0"), 10);
-    const serviceid = body.serviceid !== undefined && body.serviceid !== null ? String(body.serviceid) : null;
+    const serviceid =
+      body.serviceid !== undefined && body.serviceid !== null
+        ? String(body.serviceid)
+        : null;
 
     return await callNextFromParams({ usersID, counterid, serviceid });
   } catch (error) {
     console.error("Error calling ticket:", error);
     return NextResponse.json(
       { status: "error", message: "Failed to call ticket" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

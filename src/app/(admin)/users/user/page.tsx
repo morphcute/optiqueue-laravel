@@ -1,38 +1,87 @@
+// src/app/users/page.tsx
 import UserTable from "@/components/users/user-table";
-import { fetchUsers } from "@/lib/api"; // ✅ Use lib function
+import { fetchUsers } from "@/lib/api";
 
-export const revalidate = 0; // ✅ Disable caching - always fetch fresh data
+export const revalidate = 0;
 
 export default async function UserListPage() {
   try {
-    // ✅ Fetch users from lib
     const users = await fetchUsers();
     const lastUpdated = new Date().toLocaleString();
 
+    const staff = users.filter(
+      (u: any) => u.Role === "Administrator" || u.Role === "Staff",
+    );
+    const students = users.filter((u: any) => u.Role === "Student");
+
     return (
       <div className="w-full">
-        <div className="mx-auto w-full max-w-7xl px-2 sm:px-4 lg:px-6 space-y-4 sm:space-y-6">
+        <div className="mx-auto w-full max-w-7xl space-y-4 px-2 sm:space-y-6 sm:px-4 lg:px-6">
+          {/* Header */}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <h1 className="text-xl sm:text-2xl font-bold">Users</h1>
-            <p className="text-xs sm:text-sm text-muted-foreground">
-              Last Updated: {lastUpdated} ({users.length} users)
+            <div>
+              <h1 className="text-lg font-semibold sm:text-2xl">Users</h1>
+              <p className="text-xs text-muted-foreground sm:text-sm">
+                Manage student and staff accounts.
+              </p>
+            </div>
+            <p className="text-xs text-muted-foreground sm:text-sm">
+              Last updated: {lastUpdated} ({users.length}{" "}
+              {users.length === 1 ? "user" : "users"})
             </p>
           </div>
 
-          {/* Table */}
-          <div className="rounded-xl border border-border bg-card shadow-sm">
-            <div className="overflow-x-auto">
-              <UserTable users={users} />
+          {/* Staff list */}
+          <section className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-muted-foreground">
+                Staff list (Administrators & Staff)
+              </h2>
+              <span className="text-xs text-muted-foreground">
+                {staff.length}{" "}
+                {staff.length === 1 ? "user" : "users"}
+              </span>
             </div>
-          </div>
+            <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+              <div className="border-b border-border bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground sm:px-6">
+                <span className="font-medium">Staff</span>
+              </div>
+              <div className="overflow-x-auto p-3 sm:p-4">
+                <UserTable users={staff} />
+              </div>
+            </div>
+            {staff.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                No staff accounts found.
+              </p>
+            )}
+          </section>
 
-          {/* Empty state */}
-          {users.length === 0 && (
-            <div className="text-center py-12 text-muted-foreground">
-              <p className="text-lg mb-2">No users found</p>
-              <p className="text-sm">Add your first user to get started!</p>
+          {/* Student list */}
+          <section className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-muted-foreground">
+                Student list
+              </h2>
+              <span className="text-xs text-muted-foreground">
+                {students.length}{" "}
+                {students.length === 1 ? "student" : "students"}
+              </span>
             </div>
-          )}
+            <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+              <div className="border-b border-border bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground sm:px-6">
+                <span className="font-medium">Students</span>
+              </div>
+              <div className="overflow-x-auto p-3 sm:p-4">
+                <UserTable users={students} />
+              </div>
+            </div>
+            {students.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                No student accounts found.
+              </p>
+            )}
+          </section>
         </div>
       </div>
     );
@@ -40,10 +89,12 @@ export default async function UserListPage() {
     console.error("❌ Error loading users page:", err);
     return (
       <div className="w-full">
-        <div className="mx-auto w-full max-w-7xl px-2 sm:px-4 lg:px-6 space-y-4 sm:space-y-6">
-          <h1 className="text-xl sm:text-2xl font-bold">Users</h1>
-          <div className="rounded-xl border border-red-500 bg-red-50 p-4">
-            <p className="text-red-800">Failed to load users. Please check the server logs.</p>
+        <div className="mx-auto w-full max-w-7xl space-y-4 px-2 sm:px-4 lg:px-6">
+          <h1 className="text-lg font-semibold sm:text-2xl">Users</h1>
+          <div className="overflow-hidden rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive sm:px-6">
+            <p className="font-medium">
+              Failed to load users. Please check the server logs.
+            </p>
           </div>
         </div>
       </div>

@@ -11,7 +11,6 @@ export async function GET() {
     const now = new Date();
     const startTime = performance.now();
 
-    // 🔥 OPTIMIZATION 1: Use Prisma relations instead of raw SQL with JOINs
     const calls = await prisma.call.findMany({
       where: {
         CalledDateTime: {
@@ -22,70 +21,61 @@ export async function GET() {
           Missed: 0,
         },
       },
-      // 🔥 OPTIMIZATION 2: Only select needed fields
       select: {
         CallID: true,
         CalledDateTime: true,
         counter: {
-          select: {
-            Name: true,
-          },
+          select: { Name: true },
         },
         queue: {
           select: {
             PreferredPrefix: true,
-            DefaultNumber: true,
+            TicketNumber: true,         // numeric part
             ServiceID: true,
+            TransferredTicket: true,
+            TransferredServiceID: true,
           },
         },
       },
-      orderBy: {
-        CalledDateTime: "desc",
-      },
+      orderBy: { CalledDateTime: "desc" },
       take: 200,
     });
 
     const endTime = performance.now();
     console.log(`Fetched calls in ${(endTime - startTime).toFixed(2)}ms`);
 
-    // 🔥 OPTIMIZATION 3: Get service names in parallel batch query
+    // Collect effective service IDs (original vs transferred)
     const serviceIds = [
       ...new Set(
-        calls.map(
-          (c: {
-            queue: { ServiceID: number };
-          }) => c.queue.ServiceID
-        )
+        calls.map((c) => {
+          const q = c.queue;
+          return q.TransferredTicket === 1 && q.TransferredServiceID !== null
+            ? q.TransferredServiceID
+            : q.ServiceID;
+        }),
       ),
     ];
 
     let serviceMap: Record<number, string> = {};
     if (serviceIds.length > 0) {
       const services = await prisma.service.findMany({
-        where: {
-          ServiceID: {
-            in: serviceIds,
-          },
-        },
-        select: {
-          ServiceID: true,
-          Name: true,
-        },
+        where: { ServiceID: { in: serviceIds } },
+        select: { ServiceID: true, Name: true },
       });
 
       serviceMap = Object.fromEntries(
-        services.map((s: { ServiceID: number; Name: string }) => [s.ServiceID, s.Name])
+        services.map((s) => [s.ServiceID, s.Name]),
       );
     }
 
-    // 🔥 OPTIMIZATION 4: Transform and group in memory (faster than DB grouping)
+    // For each counter, keep only the latest call
     const counterCallMap: Record<
       string,
       {
         CallID: number;
         CounterName: string;
         Prefix: string;
-        TicketNumber: number;
+        TicketNumber: string;
         ServiceName: string;
         CalledDateTime: Date;
       }
@@ -93,6 +83,16 @@ export async function GET() {
 
     for (const call of calls) {
       const counterName = call.counter.Name;
+      const q = call.queue;
+
+      const effectiveServiceId =
+        q.TransferredTicket === 1 && q.TransferredServiceID !== null
+          ? q.TransferredServiceID
+          : q.ServiceID;
+
+      const fullTicket =
+        (q.PreferredPrefix ?? "") + String(q.TicketNumber ?? "");
+
       const existing = counterCallMap[counterName];
 
       if (
@@ -102,9 +102,9 @@ export async function GET() {
         counterCallMap[counterName] = {
           CallID: call.CallID,
           CounterName: counterName,
-          Prefix: call.queue.PreferredPrefix,
-          TicketNumber: call.queue.DefaultNumber,
-          ServiceName: serviceMap[call.queue.ServiceID] || "Unknown",
+          Prefix: q.PreferredPrefix ?? "",
+          TicketNumber: fullTicket, // prefixed ticket for display
+          ServiceName: serviceMap[effectiveServiceId] || "Unknown",
           CalledDateTime: call.CalledDateTime,
         };
       }
@@ -117,7 +117,7 @@ export async function GET() {
 
     const res = NextResponse.json(
       { status: "success", calls: uniqueCalls },
-      { status: 200 }
+      { status: 200 },
     );
     res.headers.set("Cache-Control", "no-store, max-age=0");
     return res;
@@ -125,7 +125,7 @@ export async function GET() {
     console.error("Error fetching calls:", error);
     const res = NextResponse.json(
       { status: "error", message: "Failed to fetch calls" },
-      { status: 500 }
+      { status: 500 },
     );
     res.headers.set("Cache-Control", "no-store, max-age=0");
     return res;

@@ -2,6 +2,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Home,
@@ -36,18 +37,18 @@ type NavItem =
   | { id: string; title: string; icon: any; items: ChildItem[]; roles: string[] };
 
 const nav: NavItem[] = [
-  { 
-    id: "dash", 
-    title: "Dashboard", 
-    href: "/dashboard", 
+  {
+    id: "dash",
+    title: "Dashboard",
+    href: "/dashboard",
     icon: Home,
-    roles: ["Administrator", "Staff"] // Both can access
+    roles: ["Administrator", "Staff"],
   },
   {
     id: "call",
     title: "Call",
     icon: Phone,
-    roles: ["Staff", "Administrator"], // Both Staff and Admin
+    roles: ["Staff", "Administrator"],
     items: [
       { title: "Queue", href: "/call/queue" },
       { title: "Call Window", href: "/call/window" },
@@ -57,7 +58,7 @@ const nav: NavItem[] = [
     id: "dept",
     title: "Department",
     icon: GraduationCap,
-    roles: ["Administrator"], // Only Admin
+    roles: ["Administrator"],
     items: [
       { title: "Department List", href: "/department/departments" },
       { title: "Add Department", href: "/department/new" },
@@ -67,7 +68,7 @@ const nav: NavItem[] = [
     id: "svc",
     title: "Services",
     icon: Briefcase,
-    roles: ["Administrator"], // Only Admin
+    roles: ["Administrator"],
     items: [
       { title: "Services List", href: "/services/service" },
       { title: "Add Service", href: "/services/new" },
@@ -77,7 +78,7 @@ const nav: NavItem[] = [
     id: "ctr",
     title: "Counter",
     icon: ClipboardList,
-    roles: ["Administrator"], // Only Admin
+    roles: ["Administrator"],
     items: [
       { title: "Counter List", href: "/counter/counters" },
       { title: "Add Counter", href: "/counter/new" },
@@ -87,7 +88,7 @@ const nav: NavItem[] = [
     id: "usr",
     title: "Users",
     icon: Users,
-    roles: ["Administrator"], // Only Admin
+    roles: ["Administrator"],
     items: [
       { title: "Users List", href: "/users/user" },
       { title: "Add Users", href: "/users/new" },
@@ -97,7 +98,7 @@ const nav: NavItem[] = [
     id: "graph",
     title: "Monthly Graph",
     icon: BarChart2,
-    roles: ["Administrator"], // Only Admin
+    roles: ["Administrator"],
     items: [
       { title: "Daily List", href: "/monthly-graph/daily" },
       { title: "Monthly List", href: "/monthly-graph/monthly" },
@@ -107,7 +108,7 @@ const nav: NavItem[] = [
     id: "ads",
     title: "Video Advertisement",
     icon: Video,
-    roles: ["Administrator"], // Only Admin
+    roles: ["Administrator"],
     items: [
       { title: "List of Videos", href: "/video-advertisement/list" },
       { title: "Add Video", href: "/video-advertisement/new" },
@@ -130,10 +131,10 @@ export function AppSidebar({ user }: AppSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
 
-  // Filter navigation based on user role
-  const filteredNav = useMemo(() => {
-    return nav.filter((item) => item.roles.includes(user.Role));
-  }, [user.Role]);
+  const filteredNav = useMemo(
+    () => nav.filter((item) => item.roles.includes(user.Role)),
+    [user.Role],
+  );
 
   const isActive = (href: string) =>
     pathname === href || pathname?.startsWith(href + "/");
@@ -164,7 +165,6 @@ export function AppSidebar({ user }: AppSidebarProps) {
   const toggleSection = (id: string) =>
     setOpen((s) => ({ ...s, [id]: !s[id] }));
 
-  // Use real user data
   const userId = user.UserID;
   const counterId = user.CounterID || 1;
 
@@ -172,9 +172,16 @@ export function AppSidebar({ user }: AppSidebarProps) {
     <Sidebar className="bg-sidebar text-sidebar-foreground">
       <SidebarHeader>
         <div className="px-3 pt-4 pb-3 flex items-center justify-between gap-2">
-          <div className="text-2xl font-extrabold tracking-tight">
-            OptiQueue
-          </div>
+          <Link href="/dashboard" className="flex items-center gap-2">
+            <Image
+              src="/assets/img/OptiQueue.png"
+              alt="OptiQueue"
+              width={320}
+              height={320}
+              className="rounded-md"
+            />
+            
+          </Link>
         </div>
       </SidebarHeader>
 
@@ -262,7 +269,6 @@ export function AppSidebar({ user }: AppSidebarProps) {
                         {item.items.map((child) => {
                           const active = isActive(child.href);
 
-                          // special case: Call Window -> push with query params
                           if (child.href === "/call/window") {
                             return (
                               <li key={child.href}>
@@ -270,7 +276,7 @@ export function AppSidebar({ user }: AppSidebarProps) {
                                   type="button"
                                   onClick={() =>
                                     router.push(
-                                      `/call/window?userid=${userId}&counterid=${counterId}`
+                                      `/call/window?userid=${userId}&counterid=${counterId}`,
                                     )
                                   }
                                   className={`group flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] transition w-full text-left
@@ -295,7 +301,6 @@ export function AppSidebar({ user }: AppSidebarProps) {
                             );
                           }
 
-                          // default child link
                           return (
                             <li key={child.href}>
                               <Link

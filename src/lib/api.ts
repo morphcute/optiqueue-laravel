@@ -1,4 +1,4 @@
-// lib/api.ts - FIXED VERSION
+// lib/api.ts - FIXED VERSION with Transfer Support
 
 import "server-only";
 import { prisma } from "@/lib/prisma";
@@ -23,12 +23,9 @@ export type MonthlyAnalytics = {
   year: string;
 };
 
-// ✅ FIXED: Get Manila day bounds correctly
 function getManilaDayBounds() {
-  // Get current time
   const now = new Date();
   
-  // Get Manila date string (YYYY-MM-DD)
   const manilaFormatter = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Manila",
     year: "numeric",
@@ -39,43 +36,34 @@ function getManilaDayBounds() {
   const manilaDateString = manilaFormatter.format(now);
   const [year, month, day] = manilaDateString.split("-");
   
-  // ✅ FIX: Create proper Manila timezone boundaries
-  // Manila midnight (00:00) = Previous day 16:00 UTC
-  // Manila end of day (23:59:59) = Same day 15:59:59 UTC
   const startManila = new Date(`${year}-${month}-${day}T00:00:00+08:00`);
   const endManila = new Date(`${year}-${month}-${day}T23:59:59.999+08:00`);
   
   console.log('📅 Manila Date:', manilaDateString);
-  console.log('⏰ Start (Manila 00:00):', startManila.toISOString(), '→', startManila.toLocaleString('en-US', { timeZone: 'Asia/Manila' }));
-  console.log('⏰ End (Manila 23:59):', endManila.toISOString(), '→', endManila.toLocaleString('en-US', { timeZone: 'Asia/Manila' }));
+  console.log('⏰ Start (Manila 00:00):', startManila.toISOString());
+  console.log('⏰ End (Manila 23:59):', endManila.toISOString());
   
-  return {
-    startManila,
-    endManila,
-  };
+  return { startManila, endManila };
 }
 
-// ✅ Calculate average wait time in minutes
 function calculateAverageWaitTime(calls: any[]): number {
   if (calls.length === 0) return 0;
 
   const totalWaitTime = calls.reduce((sum, call) => {
     if (call.CalledDateTime && call.AnnouncedDateTime) {
       const waitMs = new Date(call.AnnouncedDateTime).getTime() - new Date(call.CalledDateTime).getTime();
-      return sum + Math.max(0, waitMs); // Ensure non-negative
+      return sum + Math.max(0, waitMs);
     }
     return sum;
   }, 0);
 
   const avgWaitMs = totalWaitTime / calls.length;
-  return Math.round(avgWaitMs / 60000); // Convert to minutes
+  return Math.round(avgWaitMs / 60000);
 }
 
-// ✅ Calculate peak hour (hour with most calls)
 function calculatePeakHour(calls: any[]): string {
   if (calls.length === 0) return "N/A";
 
-  // Group calls by hour
   const hourCounts: { [key: number]: number } = {};
 
   calls.forEach((call) => {
@@ -84,7 +72,6 @@ function calculatePeakHour(calls: any[]): string {
     hourCounts[hour] = (hourCounts[hour] || 0) + 1;
   });
 
-  // Find hour with most calls
   let peakHour = 0;
   let maxCalls = 0;
 
@@ -95,7 +82,6 @@ function calculatePeakHour(calls: any[]): string {
     }
   }
 
-  // Format as "2-4 PM" style
   const startHour = peakHour;
   const endHour = Math.min(peakHour + 2, 23);
 
@@ -109,35 +95,61 @@ function calculatePeakHour(calls: any[]): string {
   return `${formatHour(startHour)}-${formatHour(endHour)}`;
 }
 
-// ✅ DASHBOARD - Uses Manila timezone boundaries
 export async function fetchDashboardStats(): Promise<DashboardStats> {
   const { startManila, endManila } = getManilaDayBounds();
   const now = new Date();
 
-  const [todayQueued, todayServed, totalServed, todayMissed, todaysCalls] = await Promise.all([
-    prisma.queue.count({ 
-      where: { CreatedDateTime: { gte: startManila, lte: endManila } } 
-    }),
-    prisma.call.count({ 
-      where: { CalledDateTime: { gte: startManila, lte: endManila } } 
-    }),
-    prisma.call.count(),
-    prisma.queue.count({ 
-      where: { 
-        CreatedDateTime: { gte: startManila, lte: endManila },
-        was_no_show: true 
-      } 
-    }),
-    prisma.call.findMany({
-      where: { CalledDateTime: { gte: startManila, lte: endManila } },
-      select: {
-        CalledDateTime: true,
-        AnnouncedDateTime: true,
-      }
-    })
-  ]);
+  // Total queued today (all non-missed, regardless of Called status)
+  const todayQueued = await prisma.queue.count({ 
+    where: { 
+      CreatedDateTime: { gte: startManila, lte: endManila },
+      Missed: 0
+    } 
+  });
 
-  const activeQueue = Math.max(0, todayQueued - todayServed);
+  // Active queue = waiting (Called = 0, Missed = 0)
+  const activeQueue = await prisma.queue.count({
+    where: {
+      CreatedDateTime: { gte: startManila, lte: endManila },
+      Called: 0,
+      Missed: 0,
+    },
+  });
+
+  // Today served = Called = 1, Missed = 0
+  const todayServed = await prisma.queue.count({
+    where: {
+      CreatedDateTime: { gte: startManila, lte: endManila },
+      Called: 1,
+      Missed: 0,
+    },
+  });
+
+  // Total served all time
+  const totalServed = await prisma.queue.count({
+    where: {
+      Called: 1,
+      Missed: 0,
+    },
+  });
+
+  // Today missed
+  const todayMissed = await prisma.queue.count({ 
+    where: { 
+      CreatedDateTime: { gte: startManila, lte: endManila },
+      Missed: 1
+    } 
+  });
+
+  // Today's calls for wait time + peak hour
+  const todaysCalls = await prisma.call.findMany({
+    where: { CalledDateTime: { gte: startManila, lte: endManila } },
+    select: {
+      CalledDateTime: true,
+      AnnouncedDateTime: true,
+    }
+  });
+
   const avgWaitTime = calculateAverageWaitTime(todaysCalls);
   const peakHour = calculatePeakHour(todaysCalls);
 
@@ -153,7 +165,6 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
   };
 }
 
-// ✅ DEPARTMENTS
 export async function fetchDepartments() {
   const departments = await prisma.department.findMany({
     select: {
@@ -173,7 +184,6 @@ export async function fetchDepartments() {
   }));
 }
 
-// ✅ SERVICES
 export async function fetchServices(departmentId?: number) {
   const where = departmentId ? { departmentId } : {};
   const services = await prisma.service.findMany({
@@ -209,7 +219,6 @@ export async function fetchServices(departmentId?: number) {
   }));
 }
 
-// ✅ COUNTERS
 export async function fetchCounters() {
   const counters = await prisma.counter.findMany({
     select: {
@@ -287,7 +296,6 @@ export async function fetchCounters() {
   }));
 }
 
-// ✅ USERS
 export async function fetchUsers() {
   const users = await prisma.user.findMany({
     select: {
@@ -335,7 +343,6 @@ export async function fetchUsers() {
   }));
 }
 
-// ✅ MONTHLY ANALYTICS
 export async function fetchMonthlyAnalytics(year?: string): Promise<MonthlyAnalytics> {
   const targetYear = year || new Date().toLocaleString("en-PH", { 
     timeZone: "Asia/Manila",

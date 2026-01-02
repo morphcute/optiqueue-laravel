@@ -11,11 +11,10 @@ export async function GET(req: Request) {
     if (!ticketId) {
       return NextResponse.json(
         { status: "error", message: "ticketId is required" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    // Load student ticket with its queue
     const ticket = await prisma.studentTicket.findUnique({
       where: { id: Number(ticketId) },
       include: {
@@ -26,13 +25,17 @@ export async function GET(req: Request) {
     if (!ticket || !ticket.queue) {
       return NextResponse.json(
         { status: "error", message: "Ticket not found" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
     const queue = ticket.queue;
 
-    // Limit to today's queues
+    // Full ticket number from queue (respects PreferredPrefix)
+    const fullTicketNumber =
+      `${queue.PreferredPrefix ?? ""}${queue.TicketNumber}`;
+
+    // Manila "today" bounds (local date; OK if everything stored in UTC)
     const now = new Date();
     const startOfDay = new Date(
       now.getFullYear(),
@@ -41,7 +44,7 @@ export async function GET(req: Request) {
       0,
       0,
       0,
-      0
+      0,
     );
     const endOfDay = new Date(
       now.getFullYear(),
@@ -50,52 +53,78 @@ export async function GET(req: Request) {
       23,
       59,
       59,
-      999
+      999,
     );
 
-    // Find the latest Called = 1 for this service (the only one that should be "serving")
+    // Effective service: original vs transferred
+    const effectiveServiceId =
+      queue.TransferredTicket === 1 && queue.TransferredServiceID !== null
+        ? queue.TransferredServiceID
+        : queue.ServiceID;
+
+    // Latest called ticket for this effective service today
     const latestCalled = await prisma.queue.findFirst({
       where: {
-        ServiceID: queue.ServiceID,
         CreatedDateTime: {
           gte: startOfDay,
           lte: endOfDay,
         },
         Called: 1,
+        Missed: 0,
+        OR: [
+          {
+            TransferredTicket: 0,
+            ServiceID: effectiveServiceId,
+          },
+          {
+            TransferredTicket: 1,
+            TransferredServiceID: effectiveServiceId,
+          },
+        ],
       },
       orderBy: {
-        CreatedDateTime: "desc", // newest called ticket
+        CreatedDateTime: "desc",
       },
       select: {
         QueueID: true,
         TicketNumber: true,
+        PreferredPrefix: true,
         CreatedDateTime: true,
       },
     });
 
-    // ---- STATUS DERIVATION (using CreatedDateTime) ----
+    // ---- STATUS DERIVATION ----
     let ticketStatus = ticket.status;
-    const called = queue.Called; // 0 or 1
+    const called = queue.Called;
 
-    if (queue.canceled_by_user) {
-      ticketStatus = "canceled";
-    } else if (queue.Missed === 1) {
-      ticketStatus = "no_show";
-    } else if (
-      // Only the most recently called ticket is "serving"
-      queue.Called === 1 &&
-      latestCalled &&
-      queue.QueueID === latestCalled.QueueID
-    ) {
-      ticketStatus = "serving";
-    } else if (
-      latestCalled &&
-      queue.CreatedDateTime < latestCalled.CreatedDateTime
-    ) {
-      // This ticket was created before the latest called ticket -> it has already been served
-      ticketStatus = "completed";
+    const ticketDate = new Date(queue.CreatedDateTime);
+    const isFromPreviousDay = ticketDate < startOfDay;
+
+    if (isFromPreviousDay) {
+      if (["completed", "canceled", "no_show"].includes(ticket.status)) {
+        ticketStatus = ticket.status;
+      } else {
+        ticketStatus = "completed";
+      }
     } else {
-      ticketStatus = "waiting";
+      if (queue.canceled_by_user) {
+        ticketStatus = "canceled";
+      } else if (queue.Missed === 1 || queue.was_no_show) {
+        ticketStatus = "no_show";
+      } else if (
+        queue.Called === 1 &&
+        latestCalled &&
+        queue.QueueID === latestCalled.QueueID
+      ) {
+        ticketStatus = "serving";
+      } else if (
+        latestCalled &&
+        queue.CreatedDateTime < latestCalled.CreatedDateTime
+      ) {
+        ticketStatus = "completed";
+      } else {
+        ticketStatus = "waiting";
+      }
     }
 
     // Persist status on student_ticket if it changed
@@ -105,15 +134,16 @@ export async function GET(req: Request) {
         data: {
           status: ticketStatus,
           completedAt:
-            ticketStatus === "completed" ? new Date() : ticket.completedAt,
+            ticketStatus === "completed" && !ticket.completedAt
+              ? new Date()
+              : ticket.completedAt,
         },
       });
     }
 
-    // 1) Total waiting for this service
+    // Total waiting for this effective service today
     const totalWaiting = await prisma.queue.count({
       where: {
-        ServiceID: queue.ServiceID,
         CreatedDateTime: {
           gte: startOfDay,
           lte: endOfDay,
@@ -122,43 +152,71 @@ export async function GET(req: Request) {
         Missed: 0,
         canceled_by_user: false,
         was_no_show: false,
+        OR: [
+          {
+            TransferredTicket: 0,
+            ServiceID: effectiveServiceId,
+          },
+          {
+            TransferredTicket: 1,
+            TransferredServiceID: effectiveServiceId,
+          },
+        ],
       },
     });
 
-    // 2) This ticket's position & "ahead of you"
-    const serviceQueues = await prisma.queue.findMany({
-      where: {
-        ServiceID: queue.ServiceID,
-        CreatedDateTime: {
-          gte: startOfDay,
-          lte: endOfDay,
+    // Position & waitingAhead
+    let position = 0;
+    let waitingAhead = 0;
+
+    if (!isFromPreviousDay) {
+      const serviceQueues = await prisma.queue.findMany({
+        where: {
+          CreatedDateTime: {
+            gte: startOfDay,
+            lte: endOfDay,
+          },
+          Called: 0,
+          Missed: 0,
+          canceled_by_user: false,
+          was_no_show: false,
+          OR: [
+            {
+              TransferredTicket: 0,
+              ServiceID: effectiveServiceId,
+            },
+            {
+              TransferredTicket: 1,
+              TransferredServiceID: effectiveServiceId,
+            },
+          ],
         },
-        Called: 0,
-        Missed: 0,
-        canceled_by_user: false,
-        was_no_show: false,
-      },
-      orderBy: {
-        CreatedDateTime: "asc",
-      },
-      select: {
-        QueueID: true,
-      },
-    });
+        orderBy: {
+          CreatedDateTime: "asc",
+        },
+        select: {
+          QueueID: true,
+        },
+      });
 
-    const idx = serviceQueues.findIndex((q) => q.QueueID === queue.QueueID);
-    const position = idx === -1 ? 0 : idx + 1;
-    const waitingAhead = Math.max(0, position - 1);
+      const idx = serviceQueues.findIndex((q) => q.QueueID === queue.QueueID);
+      position = idx === -1 ? 0 : idx + 1;
+      waitingAhead = Math.max(0, position - 1);
+    }
+
+    const currentServingTicketNumber = latestCalled
+      ? `${latestCalled.PreferredPrefix ?? ""}${latestCalled.TicketNumber}`
+      : null;
 
     return NextResponse.json({
       status: "success",
       ticketId: ticket.id,
-      ticketNumber: ticket.ticketNumber,
+      ticketNumber: fullTicketNumber, // prefixed queue ticket
       departmentName: ticket.departmentName,
       serviceName: ticket.serviceName,
       ticketStatus,
-      called, // 0 or 1
-      currentServingTicketNumber: latestCalled?.TicketNumber || null,
+      called,
+      currentServingTicketNumber,
       totalWaiting,
       position,
       waitingAhead,
@@ -168,7 +226,7 @@ export async function GET(req: Request) {
     console.error("ticket-status error:", error);
     return NextResponse.json(
       { status: "error", message: "Server error" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

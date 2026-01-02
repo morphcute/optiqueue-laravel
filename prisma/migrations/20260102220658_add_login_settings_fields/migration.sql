@@ -1,0 +1,17 @@
+-- AlterTable
+ALTER TABLE "login_settings" ADD COLUMN     "accentColor" TEXT NOT NULL DEFAULT '#10b981',
+ADD COLUMN     "feature1Desc" TEXT NOT NULL DEFAULT 'Monitor queue positions and wait times instantly across all service counters',
+ADD COLUMN     "feature1Icon" TEXT NOT NULL DEFAULT 'clock',
+ADD COLUMN     "feature1Title" TEXT NOT NULL DEFAULT 'Real-Time Tracking',
+ADD COLUMN     "feature2Desc" TEXT NOT NULL DEFAULT 'Coordinate registrar, cashier, accounting, and other service counters efficiently',
+ADD COLUMN     "feature2Icon" TEXT NOT NULL DEFAULT 'clipboard',
+ADD COLUMN     "feature2Title" TEXT NOT NULL DEFAULT 'Multi-Counter Management',
+ADD COLUMN     "feature3Desc" TEXT NOT NULL DEFAULT 'Track peak hours, average wait times, and service efficiency metrics',
+ADD COLUMN     "feature3Icon" TEXT NOT NULL DEFAULT 'chart',
+ADD COLUMN     "feature3Title" TEXT NOT NULL DEFAULT 'Data & Analytics',
+ADD COLUMN     "footerText" TEXT NOT NULL DEFAULT '© 2026 OptiQueue. All rights reserved.',
+ADD COLUMN     "loginHeading" TEXT NOT NULL DEFAULT 'Sign In',
+ADD COLUMN     "loginSubtext" TEXT NOT NULL DEFAULT 'Access your OptiQueue account to manage queues and services',
+ADD COLUMN     "primaryColor" TEXT NOT NULL DEFAULT '#3b82f6',
+ADD COLUMN     "registerHeading" TEXT NOT NULL DEFAULT 'Student Registration',
+ADD COLUMN     "registerSubtext" TEXT NOT NULL DEFAULT 'Join OptiQueue and say goodbye to long waiting lines at school service counters';

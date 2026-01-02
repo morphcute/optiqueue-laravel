@@ -4,15 +4,15 @@ import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
-// Helper function to format ticket number
+// Helper function to format ticket number from numeric + prefix
 function formatTicketNumber(ticketNumber: string | number, prefix: string): string {
-  const numericPart = String(ticketNumber).replace(/[^0-9]/g, ''); // Extract only numbers
+  const numericPart = String(ticketNumber).replace(/[^0-9]/g, ""); // Extract only numbers
   return `${prefix}${numericPart.padStart(3, "0")}`;
 }
 
 export async function GET() {
   try {
-    // Get today's date range
+    // Today range
     const now = new Date();
     const startOfDay = new Date(
       now.getFullYear(),
@@ -21,7 +21,7 @@ export async function GET() {
       0,
       0,
       0,
-      0
+      0,
     );
     const endOfDay = new Date(
       now.getFullYear(),
@@ -30,7 +30,7 @@ export async function GET() {
       23,
       59,
       59,
-      999
+      999,
     );
 
     // Get all departments with their services
@@ -44,126 +44,162 @@ export async function GET() {
           },
         },
       },
-      orderBy: {
-        name: "asc",
-      },
+      orderBy: { name: "asc" },
     });
 
-    // For each service, get the queue statistics
     const departmentsWithQueues = await Promise.all(
-      departments.map(async (dept: any) => {
-          const servicesWithQueues = await Promise.all(
-            dept.services.map(async (service: any) => {
-              // Get waiting tickets (not called, not missed, not canceled)
-              const waitingTickets = await prisma.queue.findMany({
-                where: {
-                  ServiceID: service.ServiceID,
-                  CreatedDateTime: {
-                    gte: startOfDay,
-                    lte: endOfDay,
+      departments.map(async (dept) => {
+        const servicesWithQueues = await Promise.all(
+          dept.services.map(async (service) => {
+            const serviceId = service.ServiceID;
+            const servicePrefix = service.Prefix;
+
+            // Waiting tickets by effective service:
+            // - non-transferred: ServiceID = serviceId
+            // - transferred: TransferredServiceID = serviceId
+            const waitingTickets = await prisma.queue.findMany({
+              where: {
+                CreatedDateTime: {
+                  gte: startOfDay,
+                  lte: endOfDay,
+                },
+                Called: 0,
+                Missed: 0,
+                canceled_by_user: false,
+                OR: [
+                  {
+                    TransferredTicket: 0,
+                    ServiceID: serviceId,
                   },
-                  Called: 0,
-                  Missed: 0,
-                  canceled_by_user: false,
+                  {
+                    TransferredTicket: 1,
+                    TransferredServiceID: serviceId,
+                  },
+                ],
+              },
+              select: {
+                TicketNumber: true,      // numeric
+                PreferredPrefix: true,   // actual prefix used
+                CreatedDateTime: true,
+              },
+              orderBy: { CreatedDateTime: "asc" },
+              take: 10,
+            });
+
+            // Currently being served: last called ticket for this effective service
+            const nowServing = await prisma.queue.findFirst({
+              where: {
+                CreatedDateTime: {
+                  gte: startOfDay,
+                  lte: endOfDay,
                 },
-                select: {
-                  TicketNumber: true,
-                  CreatedDateTime: true,
-                },
-                orderBy: {
-                  CreatedDateTime: "asc",
-                },
-                take: 10, // Show only next 10 tickets
+                Called: 1,
+                Missed: 0,
+                OR: [
+                  {
+                    TransferredTicket: 0,
+                    ServiceID: serviceId,
+                  },
+                  {
+                    TransferredTicket: 1,
+                    TransferredServiceID: serviceId,
+                  },
+                ],
+              },
+              select: {
+                QueueID: true,
+                TicketNumber: true,
+                PreferredPrefix: true,
+                CreatedDateTime: true,
+              },
+              orderBy: { CreatedDateTime: "desc" },
+            });
+
+            // Latest CallID for that queue row
+            let nowServingCallId: number | null = null;
+            if (nowServing) {
+              const latestCall = await prisma.call.findFirst({
+                where: { QueueID: nowServing.QueueID },
+                orderBy: { CallID: "desc" },
+                select: { CallID: true },
               });
+              nowServingCallId = latestCall?.CallID ?? null;
+            }
 
-              // Get currently being served ticket with QueueID
-              const nowServing = await prisma.queue.findFirst({
-                where: {
-                  ServiceID: service.ServiceID,
-                  CreatedDateTime: {
-                    gte: startOfDay,
-                    lte: endOfDay,
+            // Total waiting by effective service
+            const totalWaiting = await prisma.queue.count({
+              where: {
+                CreatedDateTime: {
+                  gte: startOfDay,
+                  lte: endOfDay,
+                },
+                Called: 0,
+                Missed: 0,
+                canceled_by_user: false,
+                OR: [
+                  {
+                    TransferredTicket: 0,
+                    ServiceID: serviceId,
                   },
-                  Called: 1,
-                  Missed: 0,
-                },
-                select: {
-                  QueueID: true,
-                  TicketNumber: true,
-                },
-                orderBy: {
-                  CreatedDateTime: "desc",
-                },
-              });
+                  {
+                    TransferredTicket: 1,
+                    TransferredServiceID: serviceId,
+                  },
+                ],
+              },
+            });
 
-              // Get the latest Call record for the currently serving ticket
-              let nowServingCallId = null;
-              if (nowServing) {
-                const latestCall = await prisma.call.findFirst({
-                  where: {
-                    QueueID: nowServing.QueueID,
-                  },
-                  orderBy: {
-                    CallID: "desc", // Get the most recent call
-                  },
-                  select: {
-                    CallID: true,
-                  },
-                });
-                nowServingCallId = latestCall?.CallID || null;
-              }
-
-              // Get total waiting count
-              const totalWaiting = await prisma.queue.count({
-                where: {
-                  ServiceID: service.ServiceID,
-                  CreatedDateTime: {
-                    gte: startOfDay,
-                    lte: endOfDay,
-                  },
-                  Called: 0,
-                  Missed: 0,
-                  canceled_by_user: false,
+            // Total served today by effective service
+            const totalServed = await prisma.queue.count({
+              where: {
+                CreatedDateTime: {
+                  gte: startOfDay,
+                  lte: endOfDay,
                 },
-              });
-
-              // Get total served today
-              const totalServed = await prisma.queue.count({
-                where: {
-                  ServiceID: service.ServiceID,
-                  CreatedDateTime: {
-                    gte: startOfDay,
-                    lte: endOfDay,
+                Called: 1,
+                Missed: 0,
+                OR: [
+                  {
+                    TransferredTicket: 0,
+                    ServiceID: serviceId,
                   },
-                  Called: 1,
-                  Missed: 0,
-                },
-              });
+                  {
+                    TransferredTicket: 1,
+                    TransferredServiceID: serviceId,
+                  },
+                ],
+              },
+            });
 
-              return {
-                serviceId: service.ServiceID,
-                serviceName: service.Name,
-                prefix: service.Prefix,
-                nowServing: nowServing
-                  ? formatTicketNumber(nowServing.TicketNumber, service.Prefix)
-                  : null,
-                nowServingCallId,
-                waitingTickets: waitingTickets.map((t: any) =>
-                  formatTicketNumber(t.TicketNumber, service.Prefix)
+            return {
+              serviceId: serviceId,
+              serviceName: service.Name,
+              prefix: servicePrefix,
+              nowServing: nowServing
+                ? formatTicketNumber(
+                    nowServing.TicketNumber,
+                    nowServing.PreferredPrefix ?? servicePrefix,
+                  )
+                : null,
+              nowServingCallId,
+              waitingTickets: waitingTickets.map((t) =>
+                formatTicketNumber(
+                  t.TicketNumber,
+                  t.PreferredPrefix ?? servicePrefix,
                 ),
-                totalWaiting,
-                totalServed,
-              };
-            })
-          );
+              ),
+              totalWaiting,
+              totalServed,
+            };
+          }),
+        );
 
-          return {
-            departmentId: dept.departmentId,
-            departmentName: dept.name,
-            services: servicesWithQueues,
-          };
-        }
-      )
+        return {
+          departmentId: dept.departmentId,
+          departmentName: dept.name,
+          services: servicesWithQueues,
+        };
+      }),
     );
 
     return NextResponse.json(
@@ -176,13 +212,13 @@ export async function GET() {
         headers: {
           "Cache-Control": "no-store, max-age=0",
         },
-      }
+      },
     );
   } catch (error) {
     console.error("Error fetching public queue status:", error);
     return NextResponse.json(
       { status: "error", message: "Failed to fetch queue status" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

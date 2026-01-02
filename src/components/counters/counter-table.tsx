@@ -4,73 +4,105 @@ import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export default function CounterTableRedesign({ counters }: { counters: any[] }) {
+interface Counter {
+  CountersID: number;
+  counterName: string;
+  serviceName?: string | null;
+  serviceName1?: string | null;
+  serviceName2?: string | null;
+  serviceName3?: string | null;
+  assignedUserName?: string | null;
+  status: "Active" | "Inactive" | string;
+}
+
+export default function CounterTableRedesign({ counters }: { counters: Counter[] }) {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const router = useRouter();
 
-  const getServices = (counter: any) => {
-    return [counter.serviceName, counter.serviceName1, counter.serviceName2, counter.serviceName3]
+  const getServices = (counter: Counter) => {
+    return [
+      counter.serviceName,
+      counter.serviceName1,
+      counter.serviceName2,
+      counter.serviceName3,
+    ]
       .filter(Boolean)
-      .filter((s) => s !== "N/A");
+      .filter((s) => s !== "N/A") as string[];
   };
 
-  if (counters?.length === 0) {
+  if (!counters || counters.length === 0) {
     return (
-      <div className="text-center py-12 text-gray-400">
-        <p className="text-lg">No counters available</p>
+      <div className="py-10 text-center text-sm text-muted-foreground">
+        <p className="text-base font-medium">No counters available</p>
       </div>
     );
   }
 
   return (
     <div className="w-full overflow-x-auto">
-      <table className="w-full">
+      <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-gray-700 bg-gray-900">
-            <th className="px-6 py-4 text-left text-sm font-semibold">Counter Name</th>
-            <th className="px-6 py-4 text-left text-sm font-semibold">Services</th>
-            <th className="px-6 py-4 text-left text-sm font-semibold">Assigned User</th>
-            <th className="px-6 py-4 text-left text-sm font-semibold">Status</th>
-            <th className="px-6 py-4 text-left text-sm font-semibold">Actions</th>
+          <tr className="border-b border-border bg-muted/60">
+            <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+              Counter
+            </th>
+            <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+              Services
+            </th>
+            <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+              Assigned user
+            </th>
+            <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+              Status
+            </th>
+            <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+              Actions
+            </th>
           </tr>
         </thead>
         <tbody>
-          {counters.flatMap((counter: any) => {
+          {counters.flatMap((counter) => {
             const services = getServices(counter);
             const isExpanded = expandedId === counter.CountersID;
 
             return [
-              <tr key={counter.CountersID} className="border-b border-gray-700 hover:bg-gray-800/50 transition-colors">
-                <td className="px-6 py-4 font-medium">{counter.counterName}</td>
+              <tr
+                key={counter.CountersID}
+                className="border-b border-border bg-card hover:bg-muted/60 transition-colors"
+              >
+                <td className="px-4 py-2.5 font-medium text-foreground sm:px-6">
+                  {counter.counterName}
+                </td>
 
                 {/* Services with expand button */}
-                <td className="px-6 py-4">
+                <td className="px-4 py-2.5 sm:px-6">
                   <div className="flex items-center gap-2">
                     <div className="flex flex-wrap gap-1">
                       {services.slice(0, 1).map((service, idx) => (
                         <span
                           key={idx}
-                          className="px-2 py-1 bg-blue-900/50 text-blue-200 rounded text-xs"
+                          className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary"
                         >
                           {service}
                         </span>
                       ))}
                       {services.length > 1 && (
-                        <span className="text-xs text-gray-400 ml-1">
+                        <span className="ml-1 text-[11px] text-muted-foreground">
                           +{services.length - 1}
                         </span>
                       )}
                     </div>
                     {services.length > 1 && (
                       <button
+                        type="button"
                         onClick={() =>
                           setExpandedId(isExpanded ? null : counter.CountersID)
                         }
-                        className="ml-2 p-1 hover:bg-gray-700 rounded transition-colors"
+                        className="ml-1 inline-flex rounded-md p-1 text-muted-foreground hover:bg-muted"
                         title="Show all services"
                       >
                         <ChevronDown
-                          size={16}
+                          size={14}
                           className={`transition-transform ${
                             isExpanded ? "rotate-180" : ""
                           }`}
@@ -80,24 +112,31 @@ export default function CounterTableRedesign({ counters }: { counters: any[] }) 
                   </div>
                 </td>
 
-                <td className="px-6 py-4">{counter.assignedUserName || "N/A"}</td>
+                <td className="px-4 py-2.5 text-foreground sm:px-6">
+                  {counter.assignedUserName || (
+                    <span className="text-xs text-muted-foreground">Unassigned</span>
+                  )}
+                </td>
 
-                <td className="px-6 py-4">
+                <td className="px-4 py-2.5 sm:px-6">
                   <span
-                    className={`px-3 py-1 rounded text-sm font-medium ${
+                    className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                       counter.status === "Active"
-                        ? "bg-green-600/20 text-green-400 border border-green-600/50"
-                        : "bg-red-600/20 text-red-400 border border-red-600/50"
+                        ? "bg-emerald-500/10 text-emerald-500 border border-emerald-500/40"
+                        : "bg-destructive/10 text-destructive border border-destructive/40"
                     }`}
                   >
                     {counter.status}
                   </span>
                 </td>
 
-                <td className="px-6 py-4">
+                <td className="px-4 py-2.5 sm:px-6">
                   <button
-                    onClick={() => router.push(`/counter/edit/${counter.CountersID}`)}
-                    className="px-4 py-2 bg-yellow-500 hover:bg-yellow-600 text-black rounded font-medium transition-colors"
+                    type="button"
+                    onClick={() =>
+                      router.push(`/counter/edit/${counter.CountersID}`)
+                    }
+                    className="inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
                   >
                     Edit
                   </button>
@@ -105,17 +144,20 @@ export default function CounterTableRedesign({ counters }: { counters: any[] }) 
               </tr>,
               ...(isExpanded && services.length > 1
                 ? [
-                    <tr key={`expanded-${counter.CountersID}`} className="bg-gray-800/30 border-b border-gray-700">
-                      <td colSpan={5} className="px-6 py-4">
+                    <tr
+                      key={`expanded-${counter.CountersID}`}
+                      className="border-b border-border bg-muted/50"
+                    >
+                      <td colSpan={5} className="px-4 py-3 sm:px-6">
                         <div className="space-y-2">
-                          <p className="text-xs font-semibold text-gray-300 mb-3">
-                            All Services ({services.length})
+                          <p className="mb-1 text-xs font-semibold text-muted-foreground">
+                            All services ({services.length})
                           </p>
-                          <div className="flex flex-wrap gap-2">
+                          <div className="flex flex-wrap gap-1.5">
                             {services.map((service, idx) => (
                               <span
                                 key={idx}
-                                className="px-3 py-2 bg-blue-900/50 text-blue-200 rounded text-sm border border-blue-800/50"
+                                className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-medium text-primary"
                               >
                                 {service}
                               </span>

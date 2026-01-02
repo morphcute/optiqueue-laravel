@@ -2,7 +2,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma"; // ✅ Import shared instance
 
-
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
@@ -21,44 +20,59 @@ export async function POST(req: NextRequest) {
     ) {
       return NextResponse.json(
         { status: "error", message: "Invalid ID parameters" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    // 🔥 OPTIMIZATION 1: Use select() to fetch only needed fields
+    // Fetch needed queue fields including prefix and transfer info
     const currentQueue = await prisma.queue.findUnique({
       where: { QueueID: queueIdNumber },
       select: {
         QueueID: true,
-        TicketNumber: true,
+        TicketNumber: true,       // numeric string, e.g. "1001"
+        PreferredPrefix: true,    // e.g. "ENR"
         Called: true,
         Missed: true,
+        ServiceID: true,
+        TransferredTicket: true,
+        TransferredServiceID: true,
       },
     });
 
     if (!currentQueue) {
       return NextResponse.json(
         { status: "error", message: "Queue ticket not found" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
     if (currentQueue.Missed === 1) {
       return NextResponse.json(
         { status: "error", message: "Ticket has been marked as missed" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     if (currentQueue.Called === 0) {
       return NextResponse.json(
         { status: "error", message: "Ticket hasn't been called yet" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    // 🔥 OPTIMIZATION 2: Create call and count in parallel
-    const [call, callCount] = await Promise.all([
+    const fullTicketNumber = `${currentQueue.PreferredPrefix ?? ""}${
+      currentQueue.TicketNumber
+    }`;
+
+    // Effective service: transferred or original
+    const effectiveServiceId =
+      currentQueue.TransferredTicket === 1 &&
+      currentQueue.TransferredServiceID !== null
+        ? currentQueue.TransferredServiceID
+        : currentQueue.ServiceID;
+
+    // Create call and count in parallel
+    const [, callCount] = await Promise.all([
       prisma.call.create({
         data: {
           QueueID: queueIdNumber,
@@ -76,14 +90,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       status: "success",
       message: "Ticket recalled",
-      TicketNumber: currentQueue.TicketNumber,
+      TicketNumber: currentQueue.TicketNumber,    // numeric part
+      Prefix: currentQueue.PreferredPrefix,       // prefix alone
+      FullTicketNumber: fullTicketNumber,         // e.g. "ENR1001"
+      EffectiveServiceID: effectiveServiceId,     // current owner service
       callCount: callCount,
     });
   } catch (error) {
     console.error("Error in call-again:", error);
     return NextResponse.json(
       { status: "error", message: "Failed to recall ticket" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

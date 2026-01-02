@@ -1,14 +1,6 @@
 // src/app/register/page.tsx
 import { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
-import Link from "next/link";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { RegistrationForm } from "@/components/registration-form";
@@ -27,18 +19,15 @@ async function registerAction(formData: FormData) {
   const username = formData.get("username") as string;
   const password = formData.get("password") as string;
 
-  // Validate inputs
   if (!name || !email || !username || !password) {
     return { error: "All fields are required" };
   }
 
-  // Validate password length
   if (password.length < 8) {
     return { error: "Password must be at least 8 characters long" };
   }
 
   try {
-    // Check if username already exists
     const existingUsername = await prisma.user.findFirst({
       where: { Username: username }
     });
@@ -47,7 +36,6 @@ async function registerAction(formData: FormData) {
       return { error: "Username already exists. Please choose a different username." };
     }
 
-    // Check if email already exists
     const existingEmail = await prisma.user.findFirst({
       where: { Email: email }
     });
@@ -56,17 +44,15 @@ async function registerAction(formData: FormData) {
       return { error: "Email already registered. Please use a different email or sign in." };
     }
 
-    // Hash password
     const hashed = await bcrypt.hash(password, 10);
 
-    // Create user
     await prisma.user.create({
       data: {
         Name: name,
         Email: email,
         Username: username,
         Password: hashed,
-        Role: "Student", // Fixed to Student only
+        Role: "Student",
         AssignedCounterID: 0,
         status: "Active",
         LoggedIn: "No",
@@ -86,7 +72,31 @@ async function registerAction(formData: FormData) {
   }
 }
 
-export default function RegisterPage() {
+const defaultSettings = {
+  title: "Welcome to OptiQueue",
+  registerHeading: "Student Registration",
+  registerSubtext: "Join OptiQueue and say goodbye to long waiting lines at school service counters",
+  bannerText: "Smart, real-time queuing for modern schools.",
+  footerText: "© 2026 OptiQueue. All rights reserved.",
+  primaryColor: "#3b82f6",
+  accentColor: "#10b981",
+};
+
+export default async function RegisterPage() {
+  const dbSettings = await prisma.loginSettings.findUnique({
+    where: { id: 1 },
+  });
+
+  const settings = dbSettings ? {
+    title: dbSettings.title,
+    registerHeading: dbSettings.registerHeading,
+    registerSubtext: dbSettings.registerSubtext,
+    bannerText: dbSettings.bannerText,
+    footerText: dbSettings.footerText,
+    primaryColor: dbSettings.primaryColor,
+    accentColor: dbSettings.accentColor,
+  } : defaultSettings;
+
   return (
     <div className="relative min-h-screen flex items-center justify-center px-4 py-12">
       {/* Background */}
@@ -100,18 +110,21 @@ export default function RegisterPage() {
         <div className="hidden lg:block space-y-8">
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg">
+              <div 
+                className="w-12 h-12 rounded-xl flex items-center justify-center shadow-lg"
+                style={{ backgroundColor: settings.primaryColor }}
+              >
                 <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
                 </svg>
               </div>
               <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Student Registration</h1>
+                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">{settings.registerHeading}</h1>
               </div>
             </div>
             
             <p className="text-lg text-gray-600 dark:text-gray-300 leading-relaxed">
-              Join OptiQueue and say goodbye to long waiting lines at school service counters
+              {settings.registerSubtext}
             </p>
           </div>
 
@@ -120,8 +133,17 @@ export default function RegisterPage() {
             
             <div className="space-y-3">
               <div className="flex items-start gap-4 p-4 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-                <div className="w-10 h-10 bg-blue-100 dark:bg-blue-900/50 rounded-lg flex items-center justify-center flex-shrink-0">
-                  <svg className="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div 
+                  className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
+                  style={{ backgroundColor: `${settings.primaryColor}20` }}
+                >
+                  <svg 
+                    className="w-5 h-5" 
+                    fill="none" 
+                    stroke="currentColor" 
+                    viewBox="0 0 24 24"
+                    style={{ color: settings.primaryColor }}
+                  >
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                   </svg>
                 </div>
@@ -132,8 +154,17 @@ export default function RegisterPage() {
               </div>
 
               <div className="flex items-start gap-4 p-4 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-                <div className="w-10 h-10 bg-green-100 dark:bg-green-900/50 rounded-lg flex items-center justify-center flex-shrink-0">
-                  <svg className="w-5 h-5 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div 
+                  className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
+                  style={{ backgroundColor: `${settings.accentColor}20` }}
+                >
+                  <svg 
+                    className="w-5 h-5" 
+                    fill="none" 
+                    stroke="currentColor" 
+                    viewBox="0 0 24 24"
+                    style={{ color: settings.accentColor }}
+                  >
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
                   </svg>
                 </div>
@@ -168,11 +199,28 @@ export default function RegisterPage() {
               </div>
             </div>
           </div>
+
+          {/* Banner text from settings */}
+          <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
+            <p className="text-center text-sm text-gray-600 dark:text-gray-400 italic">
+              {settings.bannerText}
+            </p>
+          </div>
         </div>
 
         {/* Right side - Registration form */}
         <div className="w-full">
           <RegistrationForm registerAction={registerAction} />
+          
+          {/* Mobile banner */}
+          <p className="lg:hidden mt-6 text-center text-sm text-gray-600 dark:text-gray-400">
+            {settings.bannerText}
+          </p>
+          
+          {/* Footer */}
+          <p className="mt-4 text-center text-xs text-gray-500 dark:text-gray-400">
+            {settings.footerText}
+          </p>
         </div>
       </div>
     </div>

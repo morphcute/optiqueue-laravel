@@ -5,16 +5,13 @@ import { DisplayModeSelector } from "@/components/ui/display-mode";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useSidebar } from "@/components/ui/sidebar";
 import type { User } from "@prisma/client";
-import type { LoginSettings } from "@/types/login-settings";
 
 interface HeaderBarProps {
   currentUser: User | null;
-  loginSettings?: LoginSettings;
 }
 
 export function HeaderBar({
   currentUser,
-  loginSettings,
 }: HeaderBarProps) {
   const { isOpen, toggle } = useSidebar();
   const displayName = currentUser ? currentUser.Name : "Guest";
@@ -62,7 +59,6 @@ export function HeaderBar({
             counterName={counterName}
             userId={userId}
             role={role}
-            loginSettings={loginSettings}
           />
         </div>
       </div>

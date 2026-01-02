@@ -3,6 +3,8 @@ import { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { checkAndResetCredits } from "@/lib/reset-credits";
 import {
   Card,
   CardHeader,
@@ -40,7 +42,6 @@ async function getCurrentUser() {
     redirect("/");
   }
 
-  // Only students can access this page
   if (session.user.Role !== "Student") {
     redirect("/dashboard");
   }
@@ -48,15 +49,15 @@ async function getCurrentUser() {
   return session.user;
 }
 
-// Fetch recent tickets for this student
+// Fetch recent tickets for this student (include queue for prefix)
 async function getStudentTickets(userId: number) {
   const tickets = await prisma.studentTicket.findMany({
     where: { userId },
     include: {
       queue: {
         select: {
-          Called: true,
-          Missed: true,
+          PreferredPrefix: true,
+          TicketNumber: true,
         },
       },
     },
@@ -67,11 +68,12 @@ async function getStudentTickets(userId: number) {
   return tickets;
 }
 
-// NEW: Get queue statistics for insights
+// Get queue statistics for insights
 async function getQueueInsights(userId: number) {
   const now = new Date();
-  const startOfWeek = new Date(now.setDate(now.getDate() - now.getDay()));
-  
+  const startOfWeek = new Date(now);
+  startOfWeek.setDate(now.getDate() - now.getDay());
+
   const weeklyTickets = await prisma.studentTicket.count({
     where: {
       userId,
@@ -79,12 +81,11 @@ async function getQueueInsights(userId: number) {
     },
   });
 
-  // Get most used department
   const departmentStats = await prisma.studentTicket.groupBy({
-    by: ['departmentName'],
+    by: ["departmentName"],
     where: { userId },
     _count: { id: true },
-    orderBy: { _count: { id: 'desc' } },
+    orderBy: { _count: { id: "desc" } },
     take: 1,
   });
 
@@ -96,16 +97,26 @@ async function getQueueInsights(userId: number) {
 
 export default async function StudentDashboard() {
   const user = await getCurrentUser();
-  const recentTickets = await getStudentTickets(user.UserID);
-  const insights = await getQueueInsights(user.UserID);
 
-  // Check if user is suspended
+  // Check and reset credits if needed
+  const wasReset = await checkAndResetCredits(user.UserID);
+
+  let currentUser = user;
+  if (wasReset) {
+    const refreshedUser = await prisma.user.findUnique({
+      where: { UserID: user.UserID },
+    });
+    if (refreshedUser) currentUser = refreshedUser;
+  }
+
+  const recentTickets = await getStudentTickets(currentUser.UserID);
+  const insights = await getQueueInsights(currentUser.UserID);
+
   const isSuspended =
-    user.is_suspended &&
-    user.suspended_until &&
-    user.suspended_until > new Date();
+    currentUser.is_suspended &&
+    currentUser.suspended_until &&
+    currentUser.suspended_until > new Date();
 
-  // Calculate credits reset time (next day at midnight)
   const now = new Date();
   const tomorrow = new Date(now);
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -118,16 +129,16 @@ export default async function StudentDashboard() {
   );
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-slate-50">
+    <div className="min-h-screen bg-gradient-to-br from-background via-background to-background text-foreground">
       <Toaster position="top-center" />
 
       {/* Top bar */}
-      <header className="sticky top-0 z-20 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-xl">
+      <header className="sticky top-0 z-20 border-b border-border bg-background/90 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6 lg:px-8">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 shadow-lg shadow-blue-500/30">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/20 shadow-lg shadow-primary/30">
               <svg
-                className="h-5 w-5 text-white"
+                className="h-5 w-5 text-primary-foreground"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -142,37 +153,41 @@ export default async function StudentDashboard() {
             </div>
             <div className="leading-tight">
               <p className="text-base font-bold tracking-tight">OptiQueue</p>
-              <p className="text-xs text-slate-400">Student Portal</p>
+              <p className="text-xs text-muted-foreground">Student Portal</p>
             </div>
           </div>
 
-          <form
-            action={async () => {
-              "use server";
-              await logoutAction(user.UserID);
-            }}
-          >
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-10 w-10 rounded-xl border border-slate-700/70 bg-slate-900/60 text-slate-200 transition-all hover:bg-slate-800 hover:border-slate-600"
-              type="submit"
+          <div className="flex items-center gap-3">
+            <ThemeToggle />
+
+            <form
+              action={async () => {
+                "use server";
+                await logoutAction(currentUser.UserID);
+              }}
             >
-              <svg
-                className="h-4 w-4"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-10 w-10 rounded-xl border-border bg-card text-foreground hover:bg-accent"
+                type="submit"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-                />
-              </svg>
-            </Button>
-          </form>
+                <svg
+                  className="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
+                  />
+                </svg>
+              </Button>
+            </form>
+          </div>
         </div>
       </header>
 
@@ -181,23 +196,25 @@ export default async function StudentDashboard() {
         {/* Welcome Section */}
         <section className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-blue-400">
+            <p className="text-xs font-semibold uppercase tracking-wider text-primary">
               Dashboard
             </p>
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-              Welcome back, {user.Name}! 👋
+              Welcome back, {currentUser.Name}! 👋
             </h1>
-            <p className="text-base text-slate-400">
+            <p className="text-base text-muted-foreground">
               Join campus queues virtually and track your activity in real time.
             </p>
           </div>
 
-          <div className="flex items-center gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 px-5 py-3 backdrop-blur">
+          <div className="flex items-center gap-3 rounded-2xl border border-border bg-card/80 px-5 py-3 backdrop-blur">
             <div className="flex items-center gap-2">
               <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-400" />
-              <span className="text-sm text-slate-300">Credits reset in</span>
+              <span className="text-sm text-muted-foreground">
+                Credits reset in
+              </span>
             </div>
-            <span className="text-lg font-bold text-slate-100">
+            <span className="text-lg font-bold">
               {hoursUntilReset}h {minutesUntilReset}m
             </span>
           </div>
@@ -205,10 +222,10 @@ export default async function StudentDashboard() {
 
         {/* Suspension Warning */}
         {isSuspended && (
-          <Card className="mb-6 border-red-500/40 bg-gradient-to-r from-red-950/90 via-red-950/80 to-slate-950/80">
+          <Card className="mb-6 border-destructive/40 bg-destructive/10">
             <CardContent className="pt-6">
               <div className="flex items-start gap-4">
-                <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-red-600/20 text-red-400">
+                <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-destructive/20 text-destructive-foreground">
                   <svg
                     className="h-6 w-6"
                     fill="none"
@@ -224,15 +241,16 @@ export default async function StudentDashboard() {
                   </svg>
                 </div>
                 <div className="space-y-2">
-                  <h3 className="text-base font-semibold text-red-200">
+                  <h3 className="text-base font-semibold text-destructive-foreground">
                     Account Suspended
                   </h3>
-                  <p className="text-sm text-red-200/80">
-                    {user.suspension_reason ||
+                  <p className="text-sm text-destructive-foreground/80">
+                    {currentUser.suspension_reason ||
                       "Your account has been temporarily suspended due to policy violations."}
                   </p>
-                  <p className="text-xs text-red-300/80">
-                    Suspension ends: {user.suspended_until?.toLocaleString()}
+                  <p className="text-xs text-destructive-foreground/70">
+                    Suspension ends:{" "}
+                    {currentUser.suspended_until?.toLocaleString()}
                   </p>
                 </div>
               </div>
@@ -244,70 +262,14 @@ export default async function StudentDashboard() {
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] xl:gap-8">
           {/* Left column */}
           <div className="space-y-6">
-            {/* Quick Queue Status Banner */}
-            <Card className="border-blue-500/20 bg-gradient-to-br from-blue-950/40 via-slate-900/80 to-slate-950/80">
+            {/* Queue Status Banner */}
+            <Card className="border-primary/20 bg-gradient-to-br from-primary/10 via-card to-background">
               <CardContent className="py-5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-4">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-600/20">
-                      <svg className="h-6 w-6 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                      </svg>
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold text-slate-200">Queue Status</p>
-                      <p className="text-xs text-slate-400">Real-time department availability</p>
-                    </div>
-                  </div>
-                  <a href="/public-queue">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-blue-400 hover:bg-blue-600/10 hover:text-blue-300"
-                    >
-                      View All
-                      <svg className="ml-1 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                      </svg>
-                    </Button>
-                  </a>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Virtual queue / locked */}
-            {!isSuspended && user.queue_credits > 0 ? (
-              <Card className="border-slate-800/80 bg-slate-900/70 shadow-2xl shadow-slate-950/60">
-                <CardHeader className="pb-4">
-                  <CardTitle className="text-lg font-semibold">
-                    Join a Queue
-                  </CardTitle>
-                  <CardDescription className="text-sm text-slate-400">
-                    Choose a department and service to generate your virtual ticket.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="pt-0">
-                  <VirtualQueue
-                    userId={user.UserID}
-                    availableCredits={user.queue_credits}
-                  />
-                </CardContent>
-              </Card>
-            ) : (
-              <Card className="border-slate-800/80 bg-slate-900/70 shadow-2xl shadow-slate-950/60">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-lg font-semibold">
-                    Join a Queue
-                  </CardTitle>
-                  <CardDescription className="text-sm text-slate-400">
-                    Virtual queuing service
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex flex-col items-center gap-4 py-8">
-                    <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-800">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/20">
                       <svg
-                        className="h-8 w-8 text-slate-400"
+                        className="h-6 w-6 text-primary"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -316,7 +278,88 @@ export default async function StudentDashboard() {
                           strokeLinecap="round"
                           strokeLinejoin="round"
                           strokeWidth={2}
-                          d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                          d="M13 10V3L4 14h7v7l9-11h-7z"
+                        />
+                      </svg>
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-foreground">
+                        Queue Status
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Real-time department availability
+                      </p>
+                    </div>
+                  </div>
+                  <a href="/public-queue">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-primary hover:bg-primary/10 hover:text-primary"
+                    >
+                      View All
+                      <svg
+                        className="ml-1 h-4 w-4"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M9 5l7 7-7 7"
+                        />
+                      </svg>
+                    </Button>
+                  </a>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Virtual queue / locked */}
+            {!isSuspended && currentUser.queue_credits > 0 ? (
+              <Card className="border-border bg-card shadow-xl">
+                <CardHeader className="pb-4">
+                  <CardTitle className="text-lg font-semibold">
+                    Join a Queue
+                  </CardTitle>
+                  <CardDescription className="text-sm text-muted-foreground">
+                    Choose a department and service to generate your virtual
+                    ticket.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <VirtualQueue
+                    userId={currentUser.UserID}
+                    availableCredits={currentUser.queue_credits}
+                  />
+                </CardContent>
+              </Card>
+            ) : (
+              <Card className="border-border bg-card shadow-xl">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg font-semibold">
+                    Join a Queue
+                  </CardTitle>
+                  <CardDescription className="text-sm text-muted-foreground">
+                    Virtual queuing service
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex flex-col items-center gap-4 py-8">
+                    <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-muted">
+                      <svg
+                        className="h-8 w-8 text-muted-foreground"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0 4 4 0 00-8 0v4h8z"
                         />
                       </svg>
                     </div>
@@ -324,7 +367,7 @@ export default async function StudentDashboard() {
                       <h3 className="text-base font-semibold">
                         {isSuspended ? "Account Suspended" : "No Credits Left"}
                       </h3>
-                      <p className="max-w-md text-sm text-slate-400">
+                      <p className="max-w-md text-sm text-muted-foreground">
                         {isSuspended
                           ? "Your account is currently suspended. Please contact support for assistance."
                           : "You have used all your queue credits for today. Credits will refresh automatically at midnight."}
@@ -332,9 +375,9 @@ export default async function StudentDashboard() {
                     </div>
                     <Button
                       disabled
-                      variant="secondary"
+                      variant="outline"
                       size="sm"
-                      className="mt-2 w-full cursor-not-allowed border border-slate-700 bg-slate-800/70 text-slate-300"
+                      className="mt-2 w-full cursor-not-allowed border-border bg-muted/60 text-muted-foreground"
                     >
                       Queue Access Locked
                     </Button>
@@ -343,27 +386,47 @@ export default async function StudentDashboard() {
               </Card>
             )}
 
-            {/* NEW: Weekly Insights Card */}
-            <Card className="border-slate-800/80 bg-slate-900/70">
+            {/* Weekly Insights Card */}
+            <Card className="border-border bg-card">
               <CardHeader className="pb-4">
                 <CardTitle className="flex items-center gap-2 text-base font-semibold">
-                  <svg className="h-5 w-5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                  <svg
+                    className="h-5 w-5 text-purple-500"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
+                    />
                   </svg>
                   Your Weekly Insights
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="rounded-xl bg-slate-800/50 p-4">
-                    <p className="text-xs text-slate-400">This Week</p>
-                    <p className="mt-1 text-2xl font-bold">{insights.weeklyTickets}</p>
-                    <p className="mt-1 text-xs text-slate-500">queues joined</p>
+                  <div className="rounded-xl bg-muted p-4">
+                    <p className="text-xs text-muted-foreground">This Week</p>
+                    <p className="mt-1 text-2xl font-bold">
+                      {insights.weeklyTickets}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      queues joined
+                    </p>
                   </div>
-                  <div className="rounded-xl bg-slate-800/50 p-4">
-                    <p className="text-xs text-slate-400">Most Visited</p>
-                    <p className="mt-1 text-sm font-semibold text-slate-200">{insights.favoriteLocation}</p>
-                    <p className="mt-1 text-xs text-slate-500">department</p>
+                  <div className="rounded-xl bg-muted p-4">
+                    <p className="text-xs text-muted-foreground">
+                      Most Visited
+                    </p>
+                    <p className="mt-1 text-sm font-semibold">
+                      {insights.favoriteLocation}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      department
+                    </p>
                   </div>
                 </div>
               </CardContent>
@@ -373,11 +436,11 @@ export default async function StudentDashboard() {
           {/* Right column */}
           <div className="flex flex-col gap-6">
             {/* Credits */}
-            <Card className="border-slate-800/80 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950">
+            <Card className="border-border bg-card">
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center justify-between text-base font-semibold">
                   <span className="flex items-center gap-2.5">
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-blue-600/20 text-blue-400">
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-primary/20 text-primary">
                       <svg
                         className="h-4 w-4"
                         fill="none"
@@ -394,7 +457,7 @@ export default async function StudentDashboard() {
                     </span>
                     Daily Credits
                   </span>
-                  <span className="text-xs font-medium text-slate-400">
+                  <span className="text-xs font-medium text-muted-foreground">
                     10 / day
                   </span>
                 </CardTitle>
@@ -403,13 +466,15 @@ export default async function StudentDashboard() {
                 <div className="flex items-center justify-between gap-6">
                   <div>
                     <div className="text-5xl font-bold leading-tight">
-                      {user.queue_credits}
+                      {currentUser.queue_credits}
                     </div>
-                    <p className="mt-2 text-sm text-slate-400">credits left</p>
-                    <p className="mt-1.5 text-xs text-slate-500">
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      credits left
+                    </p>
+                    <p className="mt-1.5 text-xs text-muted-foreground">
                       Used today:{" "}
-                      <span className="font-semibold text-slate-200">
-                        {10 - user.queue_credits} / 10
+                      <span className="font-semibold text-foreground">
+                        {10 - currentUser.queue_credits} / 10
                       </span>
                     </p>
                   </div>
@@ -421,7 +486,7 @@ export default async function StudentDashboard() {
                         r="38"
                         stroke="currentColor"
                         strokeWidth="8"
-                        className="text-slate-800"
+                        className="text-muted"
                         fill="none"
                       />
                       <circle
@@ -430,16 +495,19 @@ export default async function StudentDashboard() {
                         r="38"
                         stroke="currentColor"
                         strokeWidth="8"
-                        className="text-blue-500 transition-all duration-500"
+                        className="text-primary transition-all duration-500"
                         fill="none"
                         strokeDasharray={`${
-                          (user.queue_credits / 10) * 238.76
+                          (currentUser.queue_credits / 10) * 238.76
                         } 238.76`}
                       />
                     </svg>
                     <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="text-sm font-bold text-slate-100">
-                        {Math.round((user.queue_credits / 10) * 100)}%
+                      <span className="text-sm font-bold">
+                        {Math.round(
+                          (currentUser.queue_credits / 10) * 100,
+                        )}
+                        %
                       </span>
                     </div>
                   </div>
@@ -449,79 +517,83 @@ export default async function StudentDashboard() {
 
             {/* Stats row */}
             <div className="grid grid-cols-3 gap-3">
-              <Card className="border-emerald-500/20 bg-slate-900/80">
+              <Card className="border-emerald-500/20 bg-card">
                 <CardContent className="flex flex-col gap-1.5 py-4">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-500">
                     Total
                   </span>
                   <span className="text-2xl font-bold">
-                    {user.total_queues_created}
+                    {currentUser.total_queues_created}
                   </span>
                 </CardContent>
               </Card>
-              <Card className="border-amber-500/20 bg-slate-900/80">
+              <Card className="border-amber-500/20 bg-card">
                 <CardContent className="flex flex-col gap-1.5 py-4">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-400">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-500">
                     No-Shows
                   </span>
                   <span className="text-2xl font-bold">
-                    {user.total_no_shows}
+                    {currentUser.total_no_shows}
                   </span>
                 </CardContent>
               </Card>
-              <Card className="border-red-500/20 bg-slate-900/80">
+              <Card className="border-destructive/20 bg-card">
                 <CardContent className="flex flex-col gap-1.5 py-4">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-red-400">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-destructive">
                     Canceled
                   </span>
                   <span className="text-2xl font-bold">
-                    {user.total_canceled}
+                    {currentUser.total_canceled}
                   </span>
                 </CardContent>
               </Card>
             </div>
 
             {/* How credits work */}
-            <Card className="border-slate-800/80 bg-slate-900/80">
+            <Card className="border-border bg-card">
               <CardHeader className="pb-3">
                 <CardTitle className="text-base font-semibold">
                   How Credits Work
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3 text-sm text-slate-300">
+              <CardContent className="space-y-3 text-sm text-foreground">
                 <div className="flex items-start gap-3">
-                  <span className="mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg bg-blue-600/20 text-[11px] font-semibold text-blue-400">
+                  <span className="mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg bg-primary/20 text-[11px] font-semibold text-primary">
                     10
                   </span>
                   <p>
-                    You receive <strong className="text-slate-100">10 credits</strong> every day to join
-                    queues across all departments.
+                    You receive{" "}
+                    <strong className="text-foreground">10 credits</strong>{" "}
+                    every day to join queues across all departments.
                   </p>
                 </div>
                 <div className="flex items-start gap-3">
-                  <span className="mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg bg-blue-600/20 text-[11px] font-semibold text-blue-400">
+                  <span className="mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg bg-primary/20 text-[11px] font-semibold text-primary">
                     1x
                   </span>
                   <p>
-                    Each queue you join consumes <strong className="text-slate-100">1 credit</strong>,
+                    Each queue you join consumes{" "}
+                    <strong className="text-foreground">1 credit</strong>,
                     regardless of department or service.
                   </p>
                 </div>
                 <div className="flex items-start gap-3">
-                  <span className="mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg bg-blue-600/20 text-[11px] font-semibold text-blue-400">
+                  <span className="mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg bg-primary/20 text-[11px] font-semibold text-primary">
                     QR
                   </span>
                   <p>
-                    Tickets are <strong className="text-slate-100">virtual</strong>. Just present your code
-                    at the counter—no printing required.
+                    Tickets are{" "}
+                    <strong className="text-foreground">virtual</strong>. Just
+                    present your code at the counter—no printing required.
                   </p>
                 </div>
                 <div className="flex items-start gap-3">
-                  <span className="mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg bg-amber-500/20 text-[11px] font-semibold text-amber-400">
+                  <span className="mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg bg-amber-500/20 text-[11px] font-semibold text-amber-500">
                     !
                   </span>
                   <p>
-                    Frequent no-shows may lead to <strong className="text-slate-100">suspension</strong> of
+                    Frequent no-shows may lead to{" "}
+                    <strong className="text-foreground">suspension</strong> of
                     your queue access.
                   </p>
                 </div>
@@ -531,14 +603,27 @@ export default async function StudentDashboard() {
             {/* Recent Tickets */}
             {recentTickets.length > 0 && (
               <RecentTicketsCard
-                tickets={recentTickets.map((t) => ({
-                  id: t.id,
-                  ticketNumber: t.ticketNumber,
-                  serviceName: t.serviceName,
-                  departmentName: t.departmentName,
-                  createdAt: t.createdAt.toISOString(),
-                  status: "waiting",
-                }))}
+                tickets={recentTickets.map((t) => {
+                  const fullTicket =
+                    `${t.queue?.PreferredPrefix ?? ""}${
+                      t.queue?.TicketNumber ?? ""
+                    }`;
+
+                  return {
+                    id: t.id,
+                    ticketNumber: fullTicket || t.ticketNumber,
+                    serviceName: t.serviceName,
+                    departmentName: t.departmentName,
+                    createdAt: t.createdAt.toISOString(),
+                    status: t.status as
+                      | "waiting"
+                      | "called"
+                      | "serving"
+                      | "completed"
+                      | "no_show"
+                      | "canceled",
+                  };
+                })}
               />
             )}
           </div>

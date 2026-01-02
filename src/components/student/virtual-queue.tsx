@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import toast from "react-hot-toast";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 interface Department {
   departmentId: number;
@@ -51,14 +52,17 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
   const router = useRouter();
   const [step, setStep] = useState<"departments" | "confirm">("departments");
   const [departments, setDepartments] = useState<Department[]>([]);
-  const [groupedDepartments, setGroupedDepartments] = useState<DepartmentGroup[]>([]);
-  const [selectedDepartment, setSelectedDepartment] = useState<Department | null>(null);
+  const [groupedDepartments, setGroupedDepartments] = useState<
+    DepartmentGroup[]
+  >([]);
+  const [selectedDepartment, setSelectedDepartment] =
+    useState<Department | null>(null);
   const [selectedService, setSelectedService] = useState<Service | null>(null);
   const [loading, setLoading] = useState(false);
   const [activeTicket, setActiveTicket] = useState<ActiveTicket | null>(null);
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-  const [expandedDepts, setExpandedDepts] = useState<Set<number>>(new Set()); // collapsed by default
+  const [expandedDepts, setExpandedDepts] = useState<Set<number>>(new Set());
   const [joining, setJoining] = useState(false);
 
   // Load departments on mount
@@ -88,7 +92,9 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
 
       try {
         const servicePromises = departments.map(async (dept) => {
-          const res = await fetch(`/api/services?departmentId=${dept.departmentId}`);
+          const res = await fetch(
+            `/api/services?departmentId=${dept.departmentId}`,
+          );
           const data = await res.json();
           return {
             departmentId: dept.departmentId,
@@ -112,9 +118,9 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
     setExpandedDepts((prev) => {
       const next = new Set(prev);
       if (next.has(deptId)) {
-        next.delete(deptId); // collapse
+        next.delete(deptId);
       } else {
-        next.add(deptId); // expand
+        next.add(deptId);
       }
       return next;
     });
@@ -196,9 +202,10 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
   const filteredDepartments = groupedDepartments
     .map((dept) => ({
       ...dept,
-      services: dept.services.filter((service) =>
-        service.Name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        dept.departmentName.toLowerCase().includes(searchTerm.toLowerCase())
+      services: dept.services.filter(
+        (service) =>
+          service.Name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          dept.departmentName.toLowerCase().includes(searchTerm.toLowerCase()),
       ),
     }))
     .filter((dept) => dept.services.length > 0);
@@ -209,59 +216,63 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
 
     return (
       <Dialog open={showSuccessDialog} onOpenChange={setShowSuccessDialog}>
-        <DialogContent className="sm:max-w-md border-slate-800 bg-slate-900">
+        <DialogContent className="sm:max-w-md border border-border bg-card text-foreground">
           <DialogHeader>
-            <div className="mb-4 flex items-center justify-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/20">
-                <svg
-                  className="h-8 w-8 text-emerald-400"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex flex-1 items-center justify-center">
+                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/15">
+                  <svg
+                    className="h-8 w-8 text-emerald-500"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                    />
+                  </svg>
+                </div>
               </div>
+              {/* Optional inline theme toggle in dialog */}
+              <ThemeToggle />
             </div>
-            <DialogTitle className="text-center text-xl font-bold text-slate-50">
+            <DialogTitle className="text-center text-xl font-bold">
               Queue Joined Successfully
             </DialogTitle>
-            <DialogDescription className="text-center text-sm text-slate-400">
+            <DialogDescription className="text-center text-sm text-muted-foreground">
               Your virtual ticket has been generated.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-4">
-            <div className="rounded-xl border border-blue-500/30 bg-blue-500/10 p-6 text-center">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-blue-300">
+            <div className="rounded-xl border border-primary/40 bg-primary/10 p-6 text-center">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-primary">
                 Ticket Number
               </p>
-              <p className="font-mono text-5xl font-black tracking-wider text-blue-300">
+              <p className="font-mono text-5xl font-black tracking-wider text-primary">
                 {activeTicket.ticketNumber}
               </p>
             </div>
 
             <div className="grid grid-cols-2 gap-3 text-center">
-              <div className="rounded-xl bg-slate-800/50 p-4">
-                <p className="mb-1 text-xs text-slate-400">Position</p>
-                <p className="text-2xl font-bold text-slate-50">
+              <div className="rounded-xl bg-muted p-4">
+                <p className="mb-1 text-xs text-muted-foreground">Position</p>
+                <p className="text-2xl font-bold">
                   #{activeTicket.position}
                 </p>
               </div>
-              <div className="rounded-xl bg-slate-800/50 p-4">
-                <p className="mb-1 text-xs text-slate-400">Ahead of you</p>
-                <p className="text-2xl font-bold text-slate-50">
-                  {activeTicket.waiting}
+              <div className="rounded-xl bg-muted p-4">
+                <p className="mb-1 text-xs text-muted-foreground">
+                  Ahead of you
                 </p>
+                <p className="text-2xl font-bold">{activeTicket.waiting}</p>
               </div>
             </div>
 
-            <p className="text-center text-sm text-slate-300">
+            <p className="text-center text-sm text-foreground">
               {activeTicket.waiting === 0
                 ? "You're next in line!"
                 : `${activeTicket.waiting} ${
@@ -272,7 +283,7 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
             {isNearTurn && (
               <div className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
                 <svg
-                  className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-400"
+                  className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-500"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -285,34 +296,38 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
                   />
                 </svg>
                 <p className="text-xs text-amber-100">
-                  Your turn is coming soon! Please be ready at the counter and stay in the area.
+                  Your turn is coming soon! Please be ready at the counter and
+                  stay in the area.
                 </p>
               </div>
             )}
 
-            <div className="space-y-2 border-t border-slate-800 pt-4 text-sm">
+            <div className="space-y-2 border-t border-border pt-4 text-sm">
               <div className="flex justify-between">
-                <span className="text-slate-400">Department</span>
-                <span className="font-semibold text-slate-50">
+                <span className="text-muted-foreground">Department</span>
+                <span className="font-semibold">
                   {activeTicket.departmentName}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-400">Service</span>
-                <span className="font-semibold text-slate-50">
+                <span className="text-muted-foreground">Service</span>
+                <span className="font-semibold">
                   {activeTicket.serviceName}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-400">Joined</span>
-                <span className="text-xs text-slate-300">
+                <span className="text-muted-foreground">Joined</span>
+                <span className="text-xs text-muted-foreground">
                   {new Date(activeTicket.createdAt).toLocaleString()}
                 </span>
               </div>
             </div>
           </div>
 
-          <Button onClick={resetFlow} className="w-full bg-blue-600 hover:bg-blue-700">
+          <Button
+            onClick={resetFlow}
+            className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+          >
             Done
           </Button>
         </DialogContent>
@@ -326,39 +341,37 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
       <div className="space-y-5">
         <button
           onClick={goBack}
-          className="flex items-center gap-2 text-sm text-slate-400 transition hover:text-slate-200"
+          className="flex items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to queues
         </button>
 
-        <div className="space-y-5 rounded-xl border border-slate-700/50 bg-slate-800/30 p-5">
+        <div className="space-y-5 rounded-xl border border-border bg-card p-5">
           <div>
-            <h3 className="text-base font-bold text-slate-50">
-              Confirm Queue Join
-            </h3>
-            <p className="mt-1 text-sm text-slate-400">
+            <h3 className="text-base font-bold">Confirm Queue Join</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
               Review your selection before joining the queue.
             </p>
           </div>
 
-          <div className="space-y-4 rounded-xl border border-blue-500/30 bg-blue-500/5 p-5">
+          <div className="space-y-4 rounded-xl border border-primary/30 bg-primary/5 p-5">
             <div>
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-blue-300">
+              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-primary">
                 Department
               </p>
-              <p className="text-base font-bold text-slate-50">
+              <p className="text-base font-bold">
                 {selectedDepartment.name}
               </p>
             </div>
-            <div className="border-t border-blue-500/20 pt-4">
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-blue-300">
+            <div className="border-t border-primary/20 pt-4">
+              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-primary">
                 Service
               </p>
-              <p className="text-base font-bold text-slate-50">
+              <p className="text-base font-bold">
                 {selectedService.Name}
               </p>
-              <p className="mt-1 text-xs text-blue-300/70">
+              <p className="mt-1 text-xs text-primary/70">
                 Prefix: {selectedService.Prefix}
               </p>
             </div>
@@ -368,7 +381,7 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-amber-500/20">
                 <svg
-                  className="h-5 w-5 text-amber-300"
+                  className="h-5 w-5 text-amber-400"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -381,7 +394,7 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
                   />
                 </svg>
               </div>
-              <div className="text-sm text-amber-100">
+              <div className="text-sm text-amber-50">
                 <p className="mb-1 font-semibold">Credit Usage</p>
                 <p>
                   This will use <strong>1 credit</strong>. You have{" "}
@@ -395,16 +408,16 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
             <Button
               variant="outline"
               onClick={goBack}
-              className="flex-1 border-slate-700 bg-slate-900/40 text-slate-200 hover:bg-slate-800/80 hover:text-slate-50"
+              className="flex-1 border-border bg-background text-foreground hover:bg-muted"
             >
               Cancel
             </Button>
             <Button
               onClick={handleJoinQueue}
               disabled={loading || availableCredits <= 0}
-              className="flex-1 bg-blue-600 hover:bg-blue-700"
+              className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"
             >
-              {loading ? (
+              {loading || joining ? (
                 <span className="flex items-center gap-2">
                   <svg
                     className="h-4 w-4 animate-spin"
@@ -442,18 +455,18 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
     <div className="space-y-4">
       {/* Search Bar */}
       <div className="relative">
-        <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input
           type="text"
           placeholder="Search departments or services..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full rounded-xl border border-slate-700/50 bg-slate-800/50 py-3 pl-10 pr-10 text-sm text-slate-100 placeholder-slate-500 transition focus:border-blue-500/50 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+          className="w-full rounded-xl border border-input bg-background py-3 pl-10 pr-10 text-sm text-foreground placeholder:text-muted-foreground shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
         />
         {searchTerm && (
           <button
             onClick={() => setSearchTerm("")}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 transition hover:text-slate-300"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
           >
             <X className="h-4 w-4" />
           </button>
@@ -464,43 +477,59 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
       {loading ? (
         <div className="flex items-center justify-center py-12">
           <div className="text-center">
-            <div className="inline-block h-10 w-10 animate-spin rounded-full border-4 border-slate-700 border-t-blue-500" />
-            <p className="mt-3 text-sm text-slate-400">Loading queues...</p>
+            <div className="inline-block h-10 w-10 animate-spin rounded-full border-4 border-muted border-t-primary" />
+            <p className="mt-3 text-sm text-muted-foreground">
+              Loading queues...
+            </p>
           </div>
         </div>
       ) : filteredDepartments.length === 0 ? (
-        <div className="rounded-xl border border-slate-700/50 bg-slate-800/30 p-8 text-center">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-slate-800">
-            <svg className="h-8 w-8 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+        <div className="rounded-xl border border-border bg-card p-8 text-center">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+            <svg
+              className="h-8 w-8 text-muted-foreground"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
+              />
             </svg>
           </div>
-          <p className="mt-4 text-sm font-medium text-slate-300">
-            {searchTerm ? "No queues match your search" : "No departments available"}
+          <p className="mt-4 text-sm font-medium text-foreground">
+            {searchTerm
+              ? "No queues match your search"
+              : "No departments available"}
           </p>
           {searchTerm && (
-            <p className="mt-1 text-xs text-slate-500">Try a different search term</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Try a different search term
+            </p>
           )}
         </div>
       ) : (
-        <div className="max-h-[500px] space-y-3 overflow-y-auto pr-1 scrollbar-thin scrollbar-track-slate-800/50 scrollbar-thumb-slate-700">
+        <div className="max-h-[500px] space-y-3 overflow-y-auto pr-1 scrollbar-thin scrollbar-track-muted scrollbar-thumb-muted-foreground/50">
           {filteredDepartments.map((dept) => {
             const isExpanded = expandedDepts.has(dept.departmentId);
 
             return (
               <div
                 key={dept.departmentId}
-                className="overflow-hidden rounded-xl border border-slate-700/50 bg-slate-800/30 transition-all hover:border-slate-600/50"
+                className="overflow-hidden rounded-xl border border-border bg-card transition-all hover:border-primary/40"
               >
                 {/* Department Header */}
                 <button
                   onClick={() => toggleDepartment(dept.departmentId)}
-                  className="flex w-full items-center justify-between px-4 py-4 text-left transition hover:bg-slate-800/50"
+                  className="flex w-full items-center justify-between px-4 py-4 text-left transition hover:bg-muted"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600/10">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
                       <svg
-                        className="h-5 w-5 text-blue-400"
+                        className="h-5 w-5 text-primary"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -514,23 +543,24 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
                       </svg>
                     </div>
                     <div>
-                      <h3 className="text-sm font.bold text-slate-50">
+                      <h3 className="text-sm font-semibold">
                         {dept.departmentName}
                       </h3>
-                      <p className="mt-0.5 text-xs text-slate-400">
-                        {dept.services.length} service{dept.services.length !== 1 ? "s" : ""} available
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {dept.services.length} service
+                        {dept.services.length !== 1 ? "s" : ""} available
                       </p>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2">
                     {isExpanded && (
-                      <span className="rounded-full bg-blue-600/20 px-2.5 py-1 text-xs font-semibold text-blue-400">
+                      <span className="rounded-full bg-primary/15 px-2.5 py-1 text-xs font-semibold text-primary">
                         Open
                       </span>
                     )}
                     <svg
-                      className={`h-5 w-5 text-slate-400 transition-transform ${
+                      className={`h-5 w-5 text-muted-foreground transition-transform ${
                         isExpanded ? "rotate-180" : ""
                       }`}
                       fill="none"
@@ -549,24 +579,24 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
 
                 {/* Services List */}
                 {isExpanded && (
-                  <div className="border-t border-slate-700/30 bg-slate-900/30">
+                  <div className="border-t border-border bg-muted/40">
                     <div className="space-y-1 p-3">
                       {dept.services.map((service) => (
                         <div
                           key={service.ServiceID}
-                          className="flex items-center justify-between rounded-lg bg-slate-800/40 p-3 transition-colors hover:bg-slate-800/60"
+                          className="flex items-center justify-between rounded-lg bg-background p-3 transition-colors hover:bg-muted"
                         >
                           <div className="flex items-center gap-3">
-                            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-700/50">
-                              <span className="text-xs font-bold text-slate-300">
+                            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted">
+                              <span className="text-xs font-bold text-muted-foreground">
                                 {service.Prefix}
                               </span>
                             </div>
                             <div>
-                              <p className="text-sm font-semibold text-slate-200">
+                              <p className="text-sm font-semibold">
                                 {service.Name}
                               </p>
-                              <p className="text-xs text-slate-500">
+                              <p className="text-xs text-muted-foreground">
                                 Prefix: {service.Prefix}
                               </p>
                             </div>
@@ -576,12 +606,14 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
                             onClick={() =>
                               handleServiceSelect(
                                 service,
-                                departments.find((d) => d.departmentId === dept.departmentId)!
+                                departments.find(
+                                  (d) => d.departmentId === dept.departmentId,
+                                )!,
                               )
                             }
                             disabled={availableCredits <= 0}
                             size="sm"
-                            className="bg-blue-600 text-xs font-semibold hover:bg-blue-500 disabled:opacity-50"
+                            className="bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                           >
                             Join
                           </Button>
@@ -597,11 +629,11 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
       )}
 
       {/* Credits Footer */}
-      <div className="flex items-center justify-between rounded-xl border border-blue-500/30 bg-blue-950/30 px-5 py-4">
+      <div className="flex items-center justify-between rounded-xl border border-primary/30 bg-primary/5 px-5 py-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600/20">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15">
             <svg
-              className="h-5 w-5 text-blue-400"
+              className="h-5 w-5 text-primary"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -615,20 +647,23 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
             </svg>
           </div>
           <div>
-            <p className="text-sm font-bold text-slate-200">
-              Credits Available
-            </p>
-            <p className="text-xs text-slate-400">
+            <p className="text-sm font-bold">Credits Available</p>
+            <p className="text-xs text-muted-foreground">
               1 credit per queue join
             </p>
           </div>
         </div>
         <div className="text-right">
-          <p className="text-3xl font-bold text-blue-400">
+          <p className="text-3xl font-bold text-primary">
             {availableCredits}
-            <span className="text-base font-normal text-slate-400"> / 10</span>
+            <span className="text-base font-normal text-muted-foreground">
+              {" "}
+              / 10
+            </span>
           </p>
-          <p className="text-[10px] text-slate-500">Resets daily at midnight</p>
+          <p className="text-[10px] text-muted-foreground">
+            Resets daily at midnight
+          </p>
         </div>
       </div>
     </div>

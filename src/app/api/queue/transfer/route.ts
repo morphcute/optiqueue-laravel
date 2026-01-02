@@ -9,16 +9,26 @@ export async function POST(req: NextRequest) {
     if (!prefix || !ticketNumber || !targetServiceID) {
       return NextResponse.json(
         { status: "error", message: "Missing required parameters" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    const fullTicket = `${prefix}${ticketNumber}`;
+    const targetServiceIDNumber = parseInt(targetServiceID, 10);
+    if (isNaN(targetServiceIDNumber)) {
+      return NextResponse.json(
+        { status: "error", message: "Invalid target service ID" },
+        { status: 400 },
+      );
+    }
 
-    // Find the queue
+    // TicketNumber is numeric-only in the DB; prefix is stored in PreferredPrefix
+    const numericTicket = String(ticketNumber).replace(/\D/g, "");
+
+    // Find the queue row for this prefixed ticket
     const queue = await prisma.queue.findFirst({
       where: {
-        TicketNumber: fullTicket,
+        TicketNumber: numericTicket, // e.g. "1001"
+        PreferredPrefix: prefix,     // e.g. "ENR"
         Called: 1,
         Missed: 0,
       },
@@ -26,32 +36,34 @@ export async function POST(req: NextRequest) {
 
     if (!queue) {
       return NextResponse.json(
-        { status: "error", message: "Ticket not found or already processed" },
-        { status: 404 }
+        {
+          status: "error",
+          message: "Ticket not found or already processed",
+        },
+        { status: 404 },
       );
     }
 
-    const targetServiceIDNumber = parseInt(targetServiceID);
-
-    // ✅ Get the original service prefix before transferring
+    // Get original service (for original prefix safety, if needed)
     const originalService = await prisma.service.findUnique({
       where: { ServiceID: queue.ServiceID },
     });
 
-    // ✅ Transfer to new service - UPDATE BOTH ServiceID and TransferredServiceID
     await prisma.queue.update({
       where: { QueueID: queue.QueueID },
       data: {
-        ServiceID: targetServiceIDNumber,        // ✅ UPDATE THE SERVICE
-        TransferredServiceID: targetServiceIDNumber,
-        TransferredTicket: 1,
-        PreferredPrefix: originalService?.Prefix || queue.PreferredPrefix, // ✅ KEEP ORIGINAL PREFIX
-        Called: 0, // Reset to appear in new service queue
+        // ✅ KEEP original ServiceID unchanged (e.g. 1)
+        TransferredServiceID: targetServiceIDNumber, // ✅ New service (e.g. 2)
+        TransferredTicket: 1,                        // ✅ Mark as transferred
+        PreferredPrefix:
+          originalService?.Prefix || queue.PreferredPrefix || prefix,
+        Called: 0, // Back to waiting state in target service queue
       },
     });
 
+    const fullTicket = `${prefix}${numericTicket}`;
     console.log(
-      `Ticket ${fullTicket} transferred from Service ${queue.ServiceID} to Service ${targetServiceIDNumber}`
+      `Ticket ${fullTicket} transferred from Service ${queue.ServiceID} to Service ${targetServiceIDNumber}`,
     );
 
     return NextResponse.json({
@@ -60,15 +72,15 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error("Error transferring ticket:", error);
-    
+
     if (error instanceof Error) {
       console.error("Error message:", error.message);
       console.error("Error stack:", error.stack);
     }
-    
+
     return NextResponse.json(
       { status: "error", message: "Failed to transfer ticket" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

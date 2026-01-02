@@ -1,81 +1,142 @@
+// src/components/users/user-table.tsx
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
+import { Input } from "@/components/ui/input";
 
-export default function UserTable({ users }: { users: any[] }) {
+interface UserRow {
+  UserID: number;
+  Name: string;
+  Email: string;
+  Role: string;
+  AssignedCounterName?: string | null;
+  status: "Active" | "Inactive" | string;
+}
+
+export default function UserTable({ users }: { users: UserRow[] }) {
   const router = useRouter();
+  const [query, setQuery] = useState("");
 
-  if (users?.length === 0) {
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter((u) =>
+      [u.Name, u.Email].some((field) =>
+        field?.toLowerCase().includes(q),
+      ),
+    );
+  }, [users, query]);
+
+  if (!users || users.length === 0) {
     return (
-      <div className="text-center py-12 text-gray-400">
-        <p className="text-lg">No users available</p>
+      <div className="py-10 text-center text-sm text-muted-foreground">
+        <p className="text-base font-medium">No users available</p>
       </div>
     );
   }
 
   return (
-    <div className="w-full overflow-x-auto">
-      <table className="w-full">
-        <thead>
-          <tr className="border-b border-gray-700 bg-gray-900">
-            <th className="px-6 py-4 text-left text-sm font-semibold">Name</th>
-            <th className="px-6 py-4 text-left text-sm font-semibold">Email</th>
-            <th className="px-6 py-4 text-left text-sm font-semibold">Role</th>
-            <th className="px-6 py-4 text-left text-sm font-semibold">Assigned Counter</th>
-            <th className="px-6 py-4 text-left text-sm font-semibold">Status</th>
-            <th className="px-6 py-4 text-left text-sm font-semibold">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {users.map((user) => (
-            <tr
-              key={user.UserID}
-              className="border-b border-gray-700 hover:bg-gray-800/50 transition-colors"
-            >
-              <td className="px-6 py-4 font-medium">{user.Name}</td>
+    <div className="space-y-2">
+      {/* Search bar */}
+      <div className="flex items-center justify-between gap-2">
+        <Input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by name or email..."
+          className="h-8 max-w-xs text-sm"
+        />
+        <p className="text-xs text-muted-foreground">
+          Showing {filtered.length} of {users.length}
+        </p>
+      </div>
 
-              <td className="px-6 py-4 text-sm text-gray-300">{user.Email}</td>
-
-              <td className="px-6 py-4">
-                <span className="px-2 py-1 bg-purple-900/50 text-purple-200 rounded text-xs">
-                  {user.Role}
-                </span>
-              </td>
-
-              <td className="px-6 py-4 text-sm">
-                {user.AssignedCounterName ? (
-                  <span className="px-2 py-1 bg-blue-900/50 text-blue-200 rounded text-xs">
-                    {user.AssignedCounterName}
-                  </span>
-                ) : (
-                  <span className="text-gray-500">—</span>
-                )}
-              </td>
-
-              <td className="px-6 py-4">
-                <span
-                  className={`px-3 py-1 rounded text-sm font-medium ${
-                    user.status === "Active"
-                      ? "bg-green-600/20 text-green-400 border border-green-600/50"
-                      : "bg-red-600/20 text-red-400 border border-red-600/50"
-                  }`}
-                >
-                  {user.status}
-                </span>
-              </td>
-
-              <td className="px-6 py-4">
-                <button
-                  onClick={() => router.push(`/users/edit/${user.UserID}`)}
-                  className="px-4 py-2 bg-yellow-500 hover:bg-yellow-600 text-black rounded font-medium transition-colors"
-                >
-                  Edit
-                </button>
-              </td>
+      <div className="w-full overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border bg-muted/60">
+              <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+                Name
+              </th>
+              <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+                Email
+              </th>
+              <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+                Role
+              </th>
+              <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+                Assigned counter
+              </th>
+              <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+                Status
+              </th>
+              <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+                Actions
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {filtered.map((user) => (
+              <tr
+                key={user.UserID}
+                className="border-b border-border bg-card transition-colors hover:bg-muted/60"
+              >
+                <td className="px-4 py-2.5 font-medium text-foreground sm:px-6">
+                  {user.Name}
+                </td>
+                <td className="px-4 py-2.5 text-xs text-muted-foreground sm:px-6 sm:text-sm">
+                  {user.Email}
+                </td>
+                <td className="px-4 py-2.5 sm:px-6">
+                  <span className="inline-flex rounded-full bg-purple-500/10 px-2.5 py-0.5 text-[11px] font-medium text-purple-400">
+                    {user.Role}
+                  </span>
+                </td>
+                <td className="px-4 py-2.5 text-xs sm:px-6 sm:text-sm">
+                  {user.AssignedCounterName ? (
+                    <span className="inline-flex rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary">
+                      {user.AssignedCounterName}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
+                </td>
+                <td className="px-4 py-2.5 sm:px-6">
+                  <span
+                    className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      user.status === "Active"
+                        ? "bg-emerald-500/10 text-emerald-500 border border-emerald-500/40"
+                        : "bg-destructive/10 text-destructive border border-destructive/40"
+                    }`}
+                  >
+                    {user.status}
+                  </span>
+                </td>
+                <td className="px-4 py-2.5 sm:px-6">
+                  <button
+                    type="button"
+                    onClick={() => router.push(`/users/edit/${user.UserID}`)}
+                    className="inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                  >
+                    Edit
+                  </button>
+                </td>
+              </tr>
+            ))}
+
+            {filtered.length === 0 && (
+              <tr>
+                <td
+                  colSpan={6}
+                  className="px-4 py-6 text-center text-xs text-muted-foreground sm:px-6"
+                >
+                  No users match “{query}”.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

@@ -33,6 +33,7 @@ interface TicketData {
   token: string;
   queueId: number;
   position: number;
+  preferredPrefix: string; // NEW
 }
 
 // Format time in Manila timezone
@@ -81,6 +82,11 @@ export default function GenerateTicketPage() {
   const [currentTime, setCurrentTime] = useState<string>("");
   const [currentDateTime, setCurrentDateTime] = useState<string>("");
   const [isMounted, setIsMounted] = useState(false);
+
+  const selectedServiceObj = useMemo(
+    () => services.find((s) => s.ServiceID === selectedService) || null,
+    [services, selectedService]
+  );
 
   // Set mounted flag and update Manila time
   useEffect(() => {
@@ -186,6 +192,7 @@ export default function GenerateTicketPage() {
           token: data.token,
           queueId: data.queueId,
           position: data.waiting,
+          preferredPrefix: selectedServiceObj?.Prefix ?? "",
         });
 
         // Show success state
@@ -281,6 +288,7 @@ export default function GenerateTicketPage() {
             token: data.token,
             queueId: data.queueId,
             position: data.waiting,
+            preferredPrefix: selectedServiceObj?.Prefix ?? "",
           });
 
           setStep(4);
@@ -409,6 +417,7 @@ export default function GenerateTicketPage() {
                   Your Ticket Number
                 </p>
                 <p className="text-4xl sm:text-6xl font-black text-blue-300 font-mono tracking-wider">
+                  {ticketData.preferredPrefix}
                   {ticketData.ticketNumber}
                 </p>
               </div>
@@ -459,6 +468,7 @@ export default function GenerateTicketPage() {
             <div className="border-y-4 border-gray-300 py-8 my-8">
               <p className="text-sm text-gray-600 mb-2">Ticket Number</p>
               <p className="text-8xl font-bold text-blue-600 my-6">
+                {ticketData.preferredPrefix}
                 {ticketData.ticketNumber}
               </p>
               <p className="text-lg text-gray-700">
@@ -629,6 +639,7 @@ export default function GenerateTicketPage() {
                       Ticket #
                     </p>
                     <p className="text-lg sm:text-2xl font-bold text-green-400">
+                      {ticketData.preferredPrefix}
                       {ticketData.ticketNumber}
                     </p>
                   </div>

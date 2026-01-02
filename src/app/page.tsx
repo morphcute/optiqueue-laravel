@@ -12,6 +12,7 @@ import {
 import { LoginForm } from "@/components/login-form";
 import { FcGoogle } from "react-icons/fc";
 import Link from "next/link";
+import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = {
   title: "Login | OptiQueue",
@@ -21,17 +22,80 @@ export const dynamic = "force-dynamic";
 
 async function googleLoginAction() {
   "use server";
-  // TODO: integrate Google provider (NextAuth/Auth.js) and map to User + Session
+  // TODO: integrate Google provider (NextAuth/Auth.js)
 }
 
-export default function Home() {
-  const settings = {
-    title: "Welcome to OptiQueue",
-    description: "Sign in to manage queues, counters, and analytics.",
-    backgroundUrl:
-      "https://images.pexels.com/photos/1181400/pexels-photo-1181400.jpeg",
-    bannerText: "Smart, real-time queuing for modern schools.",
-  };
+const defaultSettings = {
+  title: "Welcome to OptiQueue",
+  description: "Sign in to manage queues, counters, and analytics.",
+  backgroundUrl: "https://images.pexels.com/photos/1181400/pexels-photo-1181400.jpeg",
+  bannerText: "Smart, real-time queuing for modern schools.",
+  loginHeading: "Sign In",
+  loginSubtext: "Access your OptiQueue account to manage queues and services",
+  feature1Title: "Real-Time Tracking",
+  feature1Desc: "Monitor queue positions and wait times instantly across all service counters",
+  feature1Icon: "clock",
+  feature2Title: "Multi-Counter Management",
+  feature2Desc: "Coordinate registrar, cashier, accounting, and other service counters efficiently",
+  feature2Icon: "clipboard",
+  feature3Title: "Data & Analytics",
+  feature3Desc: "Track peak hours, average wait times, and service efficiency metrics",
+  feature3Icon: "chart",
+  footerText: "© 2026 OptiQueue. All rights reserved.",
+  primaryColor: "#3b82f6",
+  accentColor: "#10b981",
+};
+
+// Icon mapping
+const iconMap: Record<string, JSX.Element> = {
+  clock: (
+    <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+  ),
+  clipboard: (
+    <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+    </svg>
+  ),
+  chart: (
+    <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+    </svg>
+  ),
+};
+
+export default async function Home() {
+  const dbSettings = await prisma.loginSettings.findUnique({
+    where: { id: 1 },
+  });
+
+  const settings = dbSettings ? {
+    title: dbSettings.title,
+    description: dbSettings.description,
+    backgroundUrl: dbSettings.backgroundUrl,
+    bannerText: dbSettings.bannerText,
+    loginHeading: dbSettings.loginHeading,
+    loginSubtext: dbSettings.loginSubtext,
+    feature1Title: dbSettings.feature1Title,
+    feature1Desc: dbSettings.feature1Desc,
+    feature1Icon: dbSettings.feature1Icon,
+    feature2Title: dbSettings.feature2Title,
+    feature2Desc: dbSettings.feature2Desc,
+    feature2Icon: dbSettings.feature2Icon,
+    feature3Title: dbSettings.feature3Title,
+    feature3Desc: dbSettings.feature3Desc,
+    feature3Icon: dbSettings.feature3Icon,
+    footerText: dbSettings.footerText,
+    primaryColor: dbSettings.primaryColor,
+    accentColor: dbSettings.accentColor,
+  } : defaultSettings;
+
+  const features = [
+    { title: settings.feature1Title, desc: settings.feature1Desc, icon: settings.feature1Icon, color: "blue" },
+    { title: settings.feature2Title, desc: settings.feature2Desc, icon: settings.feature2Icon, color: "green" },
+    { title: settings.feature3Title, desc: settings.feature3Desc, icon: settings.feature3Icon, color: "purple" },
+  ];
 
   return (
     <div className="relative min-h-screen flex items-center justify-center px-4 py-12">
@@ -53,55 +117,37 @@ export default function Home() {
         <div className="hidden lg:block text-white space-y-8">
           <div className="space-y-6">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 bg-blue-500 rounded-xl flex items-center justify-center shadow-lg">
+              <div 
+                className="w-12 h-12 rounded-xl flex items-center justify-center shadow-lg"
+                style={{ backgroundColor: settings.primaryColor }}
+              >
                 <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
                 </svg>
               </div>
-              <h1 className="text-4xl font-bold">OptiQueue</h1>
+              <h1 className="text-4xl font-bold">{settings.title}</h1>
             </div>
             
             <p className="text-xl text-blue-100 leading-relaxed">
-              Streamline your school's service counters with intelligent queue management
+              {settings.description}
             </p>
           </div>
 
           <div className="space-y-5 pt-4">
-            <div className="flex items-start gap-4 p-5 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20">
-              <div className="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center flex-shrink-0 mt-1">
-                <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
+            {features.map((feature, idx) => (
+              <div key={idx} className="flex items-start gap-4 p-5 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20">
+                <div 
+                  className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 mt-1 bg-${feature.color}-500`}
+                  style={{ backgroundColor: idx === 0 ? settings.primaryColor : idx === 1 ? settings.accentColor : '#a855f7' }}
+                >
+                  {iconMap[feature.icon] || iconMap.clock}
+                </div>
+                <div>
+                  <h3 className="font-semibold text-lg mb-1">{feature.title}</h3>
+                  <p className="text-blue-200 text-sm leading-relaxed">{feature.desc}</p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-semibold text-lg mb-1">Real-Time Tracking</h3>
-                <p className="text-blue-200 text-sm leading-relaxed">Monitor queue positions and wait times instantly across all service counters</p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-4 p-5 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20">
-              <div className="w-10 h-10 bg-green-500 rounded-lg flex items-center justify-center flex-shrink-0 mt-1">
-                <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-                </svg>
-              </div>
-              <div>
-                <h3 className="font-semibold text-lg mb-1">Multi-Counter Management</h3>
-                <p className="text-blue-200 text-sm leading-relaxed">Coordinate registrar, cashier, accounting, and other service counters efficiently</p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-4 p-5 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20">
-              <div className="w-10 h-10 bg-purple-500 rounded-lg flex items-center justify-center flex-shrink-0 mt-1">
-                <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                </svg>
-              </div>
-              <div>
-                <h3 className="font-semibold text-lg mb-1">Data & Analytics</h3>
-                <p className="text-blue-200 text-sm leading-relaxed">Track peak hours, average wait times, and service efficiency metrics</p>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
 
@@ -110,10 +156,10 @@ export default function Home() {
           <Card className="backdrop-blur-xl bg-white/95 dark:bg-gray-900/95 border-gray-200/50 shadow-2xl">
             <CardHeader className="space-y-2">
               <CardTitle className="text-2xl font-bold text-gray-900 dark:text-white">
-                Sign In
+                {settings.loginHeading}
               </CardTitle>
               <CardDescription className="text-base">
-                Access your OptiQueue account to manage queues and services
+                {settings.loginSubtext}
               </CardDescription>
             </CardHeader>
 
@@ -146,14 +192,15 @@ export default function Home() {
                 <span className="text-gray-600 dark:text-gray-400">Don't have an account?</span>
                 <Link
                   href="/register"
-                  className="font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 hover:underline"
+                  className="font-semibold hover:underline"
+                  style={{ color: settings.primaryColor }}
                 >
                   Register as Student
                 </Link>
               </div>
               
               <p className="text-center text-xs text-gray-500 dark:text-gray-400">
-                © {new Date().getFullYear()} OptiQueue. All rights reserved.
+                {settings.footerText}
               </p>
             </CardFooter>
           </Card>

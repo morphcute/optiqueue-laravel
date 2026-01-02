@@ -1,13 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { prisma } from "@/lib/prisma"; // ✅ USE SHARED INSTANCE
+import { prisma } from "@/lib/prisma";
 
 export async function GET(request: NextRequest) {
-  const token = request.nextUrl.searchParams.get("token"); // [web:50]
+  const token = request.nextUrl.searchParams.get("token");
 
   if (!token) {
     return NextResponse.json(
       { status: "error", message: "Missing token." },
-      { status: 400 }
+      { status: 400 },
     );
   }
 
@@ -25,27 +25,45 @@ export async function GET(request: NextRequest) {
   if (!queue) {
     return NextResponse.json(
       { status: "error", message: "Ticket not found." },
-      { status: 404 }
+      { status: 404 },
     );
   }
 
-  // waitingAhead = count of "active" tickets created earlier in the same service
-  // Active = not called, not missed, not canceled
+  // Effective service: original vs transferred
+  const effectiveServiceId =
+    queue.TransferredTicket === 1 && queue.TransferredServiceID !== null
+      ? queue.TransferredServiceID
+      : queue.ServiceID;
+
+  // waitingAhead = count of active tickets created earlier in the same *effective* service
   const waitingAhead = await prisma.queue.count({
     where: {
-      ServiceID: queue.ServiceID,
       CreatedDateTime: { lt: queue.CreatedDateTime },
       Called: 0,
       Missed: 0,
       canceled_by_user: false,
+      OR: [
+        {
+          TransferredTicket: 0,
+          ServiceID: effectiveServiceId,
+        },
+        {
+          TransferredTicket: 1,
+          TransferredServiceID: effectiveServiceId,
+        },
+      ],
     },
   });
+
+  const fullTicketNumber = `${queue.PreferredPrefix ?? ""}${
+    queue.TicketNumber
+  }`;
 
   return NextResponse.json({
     status: "success",
     ticket: {
       QueueID: queue.QueueID,
-      TicketNumber: queue.TicketNumber,
+      TicketNumber: fullTicketNumber,
       ServiceName: queue.service.Name,
       DepartmentName: queue.service.department.name,
       Called: queue.Called,

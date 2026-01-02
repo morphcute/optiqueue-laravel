@@ -24,14 +24,15 @@ model User {
   reset_token       String?
 
   // User tracking
-  student_id           String?  @unique
-  total_queues_created Int      @default(0)
-  total_no_shows       Int      @default(0)
-  total_canceled       Int      @default(0)
-  is_suspended         Boolean  @default(false)
+  student_id           String?   @unique
+  total_queues_created Int       @default(0)
+  total_no_shows       Int       @default(0)
+  total_canceled       Int       @default(0)
+  is_suspended         Boolean   @default(false)
   suspended_until      DateTime?
   suspension_reason    String?
-  queue_credits        Int      @default(10)
+  queue_credits        Int       @default(10)
+  last_credit_reset    DateTime? // NEW: Track last credit reset
 
   // Relations
   calls          Call[]
@@ -205,13 +206,42 @@ model Session {
 }
 
 model LoginSettings {
-  id            Int      @id @default(1) // Only one record
-  title         String   @default("Welcome to OptiQueue")
-  description   String   @default("Sign in to manage queues, counters, and analytics.")
-  backgroundUrl String   @default("https://images.pexels.com/photos/1181400/pexels-photo-1181400.jpeg")
-  bannerText    String   @default("Smart, real-time queuing for modern schools.")
-  updatedAt     DateTime @updatedAt
-
+  id              Int      @id @default(1)
+  title           String   @default("Welcome to OptiQueue")
+  description     String   @default("Sign in to manage queues, counters, and analytics.")
+  backgroundUrl   String   @default("https://images.pexels.com/photos/1181400/pexels-photo-1181400.jpeg")
+  bannerText      String   @default("Smart, real-time queuing for modern schools.")
+  
+  // Login page specific
+  loginHeading    String   @default("Sign In")
+  loginSubtext    String   @default("Access your OptiQueue account to manage queues and services")
+  
+  // Feature cards (can be JSON or separate fields)
+  feature1Title   String   @default("Real-Time Tracking")
+  feature1Desc    String   @default("Monitor queue positions and wait times instantly across all service counters")
+  feature1Icon    String   @default("clock")
+  
+  feature2Title   String   @default("Multi-Counter Management")
+  feature2Desc    String   @default("Coordinate registrar, cashier, accounting, and other service counters efficiently")
+  feature2Icon    String   @default("clipboard")
+  
+  feature3Title   String   @default("Data & Analytics")
+  feature3Desc    String   @default("Track peak hours, average wait times, and service efficiency metrics")
+  feature3Icon    String   @default("chart")
+  
+  // Register page specific
+  registerHeading String   @default("Student Registration")
+  registerSubtext String   @default("Join OptiQueue and say goodbye to long waiting lines at school service counters")
+  
+  // Footer
+  footerText      String   @default("© 2026 OptiQueue. All rights reserved.")
+  
+  // Brand colors (optional)
+  primaryColor    String   @default("#3b82f6") // blue-600
+  accentColor     String   @default("#10b981") // green-500
+  
+  updatedAt       DateTime @updatedAt
+  
   @@map("login_settings")
 }
 

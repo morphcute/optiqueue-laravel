@@ -5,6 +5,11 @@
 [build.environment]
   TZ = "Asia/Manila"
 
+# Functions configuration for scheduled jobs
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
 [env]
   [env.production]
     NODE_ENV = "production"
@@ -14,3 +19,7 @@
   [headers.values]
     "Cache-Control" = "no-cache, no-store, must-revalidate"
     "Content-Type" = "application/json"
+
+# Next.js plugin
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

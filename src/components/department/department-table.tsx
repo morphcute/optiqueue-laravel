@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 
 type Department = {
   departmentId: number;
@@ -14,56 +15,66 @@ export default function DepartmentTable({
 }: {
   departments: Department[];
 }) {
-  if (departments?.length === 0) {
+  if (!departments || departments.length === 0) {
     return (
-      <div className="text-center py-12 text-gray-400">
-        <p className="text-lg">No departments available</p>
+      <div className="py-10 text-center text-sm text-muted-foreground">
+        <p className="text-base font-medium">No departments available</p>
       </div>
     );
   }
 
   return (
     <div className="w-full overflow-x-auto">
-      <table className="w-full">
+      <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-gray-700 bg-gray-900">
-            <th className="px-6 py-4 text-left text-sm font-semibold">Name</th>
-            <th className="px-6 py-4 text-left text-sm font-semibold">Created</th>
-            <th className="px-6 py-4 text-left text-sm font-semibold">Status</th>
-            <th className="px-6 py-4 text-left text-sm font-semibold">Actions</th>
+          <tr className="border-b border-border bg-muted/60">
+            <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+              Department
+            </th>
+            <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+              Created
+            </th>
+            <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+              Status
+            </th>
+            <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+              Actions
+            </th>
           </tr>
         </thead>
         <tbody>
           {departments.map((d) => (
             <tr
               key={d.departmentId}
-              className="border-b border-gray-700 hover:bg-gray-800/50 transition-colors"
+              className="border-b border-border bg-card hover:bg-muted/60 transition-colors"
             >
-              <td className="px-6 py-4 font-medium">{d.name}</td>
+              <td className="px-4 py-2.5 font-medium text-foreground sm:px-6">
+                {d.name}
+              </td>
 
-              <td className="px-6 py-4 text-sm text-gray-400">
+              <td className="px-4 py-2.5 text-muted-foreground sm:px-6">
                 {new Date(d.datecreated).toLocaleDateString()}
               </td>
 
-              <td className="px-6 py-4">
+              <td className="px-4 py-2.5 sm:px-6">
                 <span
-                  className={`px-3 py-1 rounded text-sm font-medium ${
+                  className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                     d.status === "Active"
-                      ? "bg-green-600/20 text-green-400 border border-green-600/50"
-                      : "bg-red-600/20 text-red-400 border border-red-600/50"
+                      ? "bg-emerald-500/10 text-emerald-500 border border-emerald-500/40"
+                      : "bg-destructive/10 text-destructive border border-destructive/40"
                   }`}
                 >
                   {d.status}
                 </span>
               </td>
 
-              <td className="px-6 py-4">
-                <a
+              <td className="px-4 py-2.5 sm:px-6">
+                <Link
                   href={`/department/departments/${d.departmentId}`}
-                  className="px-4 py-2 bg-yellow-500 hover:bg-yellow-600 text-black rounded font-medium transition-colors inline-block"
+                  className="inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
                 >
                   Edit
-                </a>
+                </Link>
               </td>
             </tr>
           ))}

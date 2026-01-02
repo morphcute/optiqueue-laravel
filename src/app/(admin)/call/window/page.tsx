@@ -1,9 +1,22 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState, useCallback } from "react";
+import {
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+  useCallback,
+} from "react";
 import { useSearchParams } from "next/navigation";
 import toast, { Toaster } from "react-hot-toast";
-import { Phone, PhoneForwarded, ArrowRight, Users, ClipboardList, Search } from "lucide-react";
+import {
+  Phone,
+  PhoneForwarded,
+  ArrowRight,
+  Users,
+  ClipboardList,
+  Search,
+} from "lucide-react";
 
 type SearchedTicket = {
   QueueID: number;
@@ -30,21 +43,24 @@ function CallWindowContent() {
 
   const [services, setServices] = useState<any[]>([]);
   const [assignedServices, setAssignedServices] = useState<any[]>([]);
-  const [selectedService, setSelectedService] = useState<string | null>(serviceid);
+  const [selectedService, setSelectedService] =
+    useState<string | null>(serviceid);
 
   const [showTransferModal, setShowTransferModal] = useState(false);
   const [transferServiceId, setTransferServiceId] = useState("");
 
   const [searchTicketInput, setSearchTicketInput] = useState("");
-  const [searchedTicket, setSearchedTicket] = useState<SearchedTicket | null>(null);
+  const [searchedTicket, setSearchedTicket] =
+    useState<SearchedTicket | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
 
-  const ids = useMemo(() => {
-    return {
+  const ids = useMemo(
+    () => ({
       usersID: userid ? Number(userid) : 0,
       counterID: counterid ? Number(counterid) : 0,
-    };
-  }, [userid, counterid]);
+    }),
+    [userid, counterid],
+  );
 
   const hasRequiredIds = ids.usersID > 0 && ids.counterID > 0;
 
@@ -54,7 +70,9 @@ function CallWindowContent() {
 
     const fetchCounterDetails = async () => {
       try {
-        const res = await fetch(`/api/counters/${counterid}/details`, { cache: "no-store" });
+        const res = await fetch(`/api/counters/${counterid}/details`, {
+          cache: "no-store",
+        });
         const data = await res.json();
 
         if (data.status === "success") {
@@ -72,25 +90,26 @@ function CallWindowContent() {
   }, [counterid]);
 
   // Fetch assigned services (poll)
-
   useEffect(() => {
     if (!counterid) return;
 
     const fetchAssignedServices = async () => {
       try {
-        const res = await fetch(`/api/counters/${counterid}/assigned-services`, { cache: "no-store" });
+        const res = await fetch(
+          `/api/counters/${counterid}/assigned-services`,
+          { cache: "no-store" },
+        );
         const data = await res.json();
 
         if (data.status === "success") {
           setAssignedServices(data.data || []);
-          
-          // ✅ FIXED: Only set selectedService if it's null AND we have services
-          // Don't reset it if user already selected one
+
+          // preserve manual selection
           setSelectedService((prev) => {
-            if (prev) return prev; // Keep user's selection
-            
-            // Only pick first if nothing selected yet
-            return (data.data || []).length > 0 ? String(data.data[0].id) : null;
+            if (prev) return prev;
+            return (data.data || []).length > 0
+              ? String(data.data[0].id)
+              : null;
           });
         }
       } catch (err) {
@@ -124,7 +143,10 @@ function CallWindowContent() {
 
     const updateQueueInfo = async () => {
       try {
-        const res = await fetch(`/api/counters/${counterid}/queue-stats`, { cache: "no-store" });
+        const res = await fetch(
+          `/api/counters/${counterid}/queue-stats`,
+          { cache: "no-store" },
+        );
         const data = await res.json();
 
         if (data.status === "success") {
@@ -148,7 +170,6 @@ function CallWindowContent() {
     }
 
     try {
-      // ✅ POST because this mutates the queue (Called=1 + create call row)
       const res = await fetch("/api/queue/call", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -162,11 +183,12 @@ function CallWindowContent() {
       const data = await res.json().catch(() => null);
 
       if (!res.ok) {
-        toast.error(data?.message || `Error calling ticket (${res.status})`);
+        toast.error(
+          data?.message || `Error calling ticket (${res.status})`,
+        );
         return;
       }
 
-      // ✅ Normal empty state (no scary error)
       if (data?.status === "empty") {
         toast("No tickets in queue", { icon: "ℹ️" });
         return;
@@ -174,7 +196,14 @@ function CallWindowContent() {
 
       if (data?.status === "success") {
         setQueueId(data.queueid);
-        setNowServing(data.TicketNumber || "N/A");
+
+        const full =
+          data.FullTicketNumber ??
+          (data.Prefix
+            ? `${data.Prefix}${data.TicketNumber}`
+            : data.TicketNumber);
+
+        setNowServing(full || "N/A");
         setTimes(3);
         toast.success("Ticket called successfully!");
         return;
@@ -240,12 +269,23 @@ function CallWindowContent() {
       const data = await res.json().catch(() => null);
 
       if (!res.ok) {
-        toast.error(data?.message || `Error recalling ticket (${res.status})`);
+        toast.error(
+          data?.message || `Error recalling ticket (${res.status})`,
+        );
         return;
       }
 
       if (data?.status === "success") {
         setTimes((t) => t - 1);
+
+        const full =
+          data.FullTicketNumber ??
+          (data.Prefix
+            ? `${data.Prefix}${data.TicketNumber}`
+            : data.TicketNumber);
+
+        if (full) setNowServing(full);
+
         toast.success("Ticket recalled");
         return;
       }
@@ -314,9 +354,14 @@ function CallWindowContent() {
     setSearchedTicket(null);
 
     try {
-      const res = await fetch(`/api/queue/search-ticket?ticket=${encodeURIComponent(trimmed)}`, {
-        cache: "no-store",
-      });
+      const res = await fetch(
+        `/api/queue/search-ticket?ticket=${encodeURIComponent(
+          trimmed,
+        )}`,
+        {
+          cache: "no-store",
+        },
+      );
       const data = await res.json().catch(() => null);
 
       if (!res.ok || data?.status !== "success") {
@@ -351,7 +396,9 @@ function CallWindowContent() {
       return;
     }
 
-    const match = searchedTicket.TicketNumber.match(/^([A-Za-z]+)(\d+)$/);
+    const match = searchedTicket.TicketNumber.match(
+      /^([A-Za-z]+)(\d+)$/,
+    );
     if (!match) {
       toast.error("Invalid ticket format");
       return;
@@ -400,8 +447,12 @@ function CallWindowContent() {
         <div className="bg-gradient-to-r from-primary/10 via-primary/5 to-transparent border border-border rounded-xl p-4 sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h1 className="text-2xl sm:text-4xl font-bold text-foreground">{counterName}</h1>
-              <p className="text-xs sm:text-sm text-muted-foreground mt-1">{serviceName}</p>
+              <h1 className="text-2xl sm:text-4xl font-bold text-foreground">
+                {counterName}
+              </h1>
+              <p className="text-xs sm:text-sm text-muted-foreground mt-1">
+                {serviceName}
+              </p>
             </div>
 
             <div className="flex gap-3 sm:gap-4">
@@ -412,7 +463,9 @@ function CallWindowContent() {
                     Total Queue
                   </p>
                 </div>
-                <p className="text-3xl sm:text-5xl font-bold text-primary">{totalQueue}</p>
+                <p className="text-3xl sm:text-5xl font-bold text-primary">
+                  {totalQueue}
+                </p>
               </div>
 
               <div className="bg-card border border-border rounded-xl p-4 sm:p-5 min-w-[120px] sm:min-w-[160px] text-center shadow-sm hover:shadow-md transition-shadow">
@@ -422,7 +475,9 @@ function CallWindowContent() {
                     Served
                   </p>
                 </div>
-                <p className="text-3xl sm:text-5xl font-bold text-green-500">{served}</p>
+                <p className="text-3xl sm:text-5xl font-bold text-green-500">
+                  {served}
+                </p>
               </div>
             </div>
           </div>
@@ -467,7 +522,9 @@ function CallWindowContent() {
         {/* Search Ticket (Today) */}
         <div className="bg-card border border-border rounded-xl p-4 sm:p-6 flex flex-col gap-4">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="text-base sm:text-lg font-semibold">Search Ticket (Today)</h2>
+            <h2 className="text-base sm:text-lg font-semibold">
+              Search Ticket (Today)
+            </h2>
             <p className="text-xs sm:text-sm text-muted-foreground">
               Find any ticket issued today and transfer it if staff forgot.
             </p>
@@ -499,15 +556,25 @@ function CallWindowContent() {
             <div className="mt-2 sm:mt-4 rounded-lg border border-border bg-muted/40 p-3 sm:p-4 flex flex-col gap-3">
               <div className="flex flex-wrap justify-between items-center gap-3">
                 <div>
-                  <p className="text-xs sm:text-sm text-muted-foreground">Ticket</p>
-                  <p className="text-xl sm:text-2xl font-bold">{searchedTicket.TicketNumber}</p>
+                  <p className="text-xs sm:text-sm text-muted-foreground">
+                    Ticket
+                  </p>
+                  <p className="text-xl sm:text-2xl font-bold">
+                    {searchedTicket.TicketNumber}
+                  </p>
                 </div>
                 <div>
-                  <p className="text-xs sm:text-sm text-muted-foreground">Service</p>
-                  <p className="font-semibold text-sm sm:text-base">{searchedTicket.ServiceName}</p>
+                  <p className="text-xs sm:text-sm text-muted-foreground">
+                    Service
+                  </p>
+                  <p className="font-semibold text-sm sm:text-base">
+                    {searchedTicket.ServiceName}
+                  </p>
                 </div>
                 <div>
-                  <p className="text-xs sm:text-sm text-muted-foreground">Department</p>
+                  <p className="text-xs sm:text-sm text-muted-foreground">
+                    Department
+                  </p>
                   <p className="font-semibold text-sm sm:text-base">
                     {searchedTicket.DepartmentName}
                   </p>
@@ -522,7 +589,10 @@ function CallWindowContent() {
                 >
                   <option value="">Select target service...</option>
                   {services.map((service: any) => (
-                    <option key={service.ServiceID} value={service.ServiceID}>
+                    <option
+                      key={service.ServiceID}
+                      value={service.ServiceID}
+                    >
                       {service.Name}
                     </option>
                   ))}
@@ -554,7 +624,10 @@ function CallWindowContent() {
           <div className="inline-flex flex-wrap items-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 bg-muted/50 rounded-full text-xs sm:text-sm">
             <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
             <p className="font-medium text-muted-foreground">
-              Remaining Calls: <span className="font-bold text-foreground">{times} TIME(S)</span>
+              Remaining Calls:{" "}
+              <span className="font-bold text-foreground">
+                {times} TIME(S)
+              </span>
             </p>
           </div>
         </div>
@@ -596,16 +669,22 @@ function CallWindowContent() {
       {showTransferModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 animate-in fade-in duration-200 px-3">
           <div className="bg-card border-2 border-border rounded-2xl p-5 sm:p-8 max-w-md w-full shadow-2xl animate-in zoom-in-95 duration-200">
-            <h2 className="text-2xl sm:text-3xl font-bold mb-2">Transfer Ticket</h2>
+            <h2 className="text-2xl sm:text-3xl font-bold mb-2">
+              Transfer Ticket
+            </h2>
             <p className="text-sm sm:text-base text-muted-foreground mb-4 sm:mb-6">
               Moving ticket{" "}
-              <span className="font-bold text-primary text-lg sm:text-xl">{nowServing}</span> to
-              another service
+              <span className="font-bold text-primary text-lg sm:text-xl">
+                {nowServing}
+              </span>{" "}
+              to another service
             </p>
 
             <div className="space-y-3 sm:space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-2">Select Target Service</label>
+                <label className="block text-sm font-medium mb-2">
+                  Select Target Service
+                </label>
                 <select
                   value={transferServiceId}
                   onChange={(e) => setTransferServiceId(e.target.value)}
@@ -613,7 +692,10 @@ function CallWindowContent() {
                 >
                   <option value="">Choose a service...</option>
                   {services.map((service: any) => (
-                    <option key={service.ServiceID} value={service.ServiceID}>
+                    <option
+                      key={service.ServiceID}
+                      value={service.ServiceID}
+                    >
                       {service.Name}
                     </option>
                   ))}

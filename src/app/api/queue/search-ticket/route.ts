@@ -1,20 +1,31 @@
 // src/app/api/queue/search-ticket/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma"; // ✅ USE SHARED INSTANCE
+import { prisma } from "@/lib/prisma";
 
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = req.nextUrl;
-    const ticket = searchParams.get("ticket"); // full ticket, e.g. PAY024
+    const ticket = searchParams.get("ticket"); // full ticket, e.g. ENR1003
 
     if (!ticket) {
       return NextResponse.json(
         { status: "error", message: "Missing ticket parameter" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    // Today range in DB time
+    // Split into prefix + numeric part
+    const match = ticket.match(/^([A-Za-z]+)(\d+)$/);
+    if (!match) {
+      return NextResponse.json(
+        { status: "error", message: "Invalid ticket format" },
+        { status: 400 },
+      );
+    }
+
+    const [, prefix, numericPart] = match;
+
+    // Today range in DB time (UTC; adjust if using PH helpers)
     const now = new Date();
     const startOfDay = new Date(
       now.getFullYear(),
@@ -23,7 +34,7 @@ export async function GET(req: NextRequest) {
       0,
       0,
       0,
-      0
+      0,
     );
     const endOfDay = new Date(
       now.getFullYear(),
@@ -32,13 +43,14 @@ export async function GET(req: NextRequest) {
       23,
       59,
       59,
-      999
+      999,
     );
 
     // Find the queue row for today's date
     const queue = await prisma.queue.findFirst({
       where: {
-        TicketNumber: ticket,         // already prefix + number
+        TicketNumber: numericPart, // numeric-only, e.g. "1003"
+        PreferredPrefix: prefix,   // e.g. "ENR"
         CreatedDateTime: {
           gte: startOfDay,
           lte: endOfDay,
@@ -59,16 +71,26 @@ export async function GET(req: NextRequest) {
           status: "error",
           message: "Ticket not found for today",
         },
-        { status: 404 }
+        { status: 404 },
       );
     }
+
+    const fullTicketNumber = `${queue.PreferredPrefix ?? ""}${
+      queue.TicketNumber
+    }`;
+
+    const effectiveServiceId =
+      queue.TransferredTicket === 1 && queue.TransferredServiceID !== null
+        ? queue.TransferredServiceID
+        : queue.ServiceID;
 
     return NextResponse.json({
       status: "success",
       ticket: {
         QueueID: queue.QueueID,
-        TicketNumber: queue.TicketNumber,
+        TicketNumber: fullTicketNumber, // prefixed form for UI
         ServiceID: queue.ServiceID,
+        EffectiveServiceID: effectiveServiceId, // current owner
         ServiceName: queue.service.Name,
         DepartmentName: queue.service.department.name,
         Called: queue.Called,
@@ -82,7 +104,7 @@ export async function GET(req: NextRequest) {
     console.error("Error searching ticket:", error);
     return NextResponse.json(
       { status: "error", message: "Failed to search ticket" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

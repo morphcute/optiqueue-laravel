@@ -48,7 +48,6 @@ export function LoginSettingsDialog({ initial }: Props) {
     setIsPending(true);
     try {
       await saveLoginSettings(settings);
-      // Close only after successful save
       setIsOpen(false);
     } catch (error) {
       console.error("Failed to save settings:", error);
@@ -65,12 +64,7 @@ export function LoginSettingsDialog({ initial }: Props) {
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => {
-      // Prevent closing while pending
-      if (!isPending) {
-        setIsOpen(open);
-      }
-    }}>
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
         <button 
           className="w-full flex items-center gap-3 px-4 py-2 text-sm hover:bg-muted/50 transition-colors text-left rounded-md"
@@ -86,15 +80,21 @@ export function LoginSettingsDialog({ initial }: Props) {
 
       <DialogContent 
         className="sm:max-w-[520px] border-primary/20 shadow-xl"
-        // Allow the X button to close, but prevent outside clicks
         onEscapeKeyDown={(e) => {
-          if (!isPending) {
+          if (isPending) {
             e.preventDefault();
-            handleClose();
           }
         }}
-        onPointerDownOutside={(e) => e.preventDefault()}
-        onInteractOutside={(e) => e.preventDefault()}
+        onPointerDownOutside={(e) => {
+          if (isPending) {
+            e.preventDefault();
+          }
+        }}
+        onInteractOutside={(e) => {
+          if (isPending) {
+            e.preventDefault();
+          }
+        }}
       >
         <DialogHeader>
           <DialogTitle className="text-xl">Customize Login Page</DialogTitle>

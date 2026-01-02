@@ -1,6 +1,8 @@
 // src/app/api/queue/generate-ticket/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getPhilippineTime } from "@/lib/timezone";
+import { getTodayPhilippineRange } from "@/lib/day-range";
 import crypto from "crypto";
 
 export const dynamic = "force-dynamic";
@@ -8,64 +10,59 @@ export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
   try {
     const startTime = performance.now();
-    
+
     // Parse request body
-    let body;
+    let body: any;
     try {
       body = await req.json();
-    } catch (e) {
+    } catch {
       return NextResponse.json(
         { status: "error", message: "Invalid JSON in request body" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     const { serviceid, userId } = body;
 
-    console.log("🎫 Generating ticket for service:", serviceid, "userId:", userId);
-
-    // Validation
+    // Basic validation
     if (!serviceid) {
       return NextResponse.json(
         { status: "error", message: "Service ID (serviceid) is required" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    const serviceIdNum = parseInt(serviceid);
-
+    const serviceIdNum = parseInt(serviceid, 10);
     if (isNaN(serviceIdNum)) {
       return NextResponse.json(
         { status: "error", message: "Service ID must be a valid number" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    // Parse userId only if provided
+    // userId is optional
     let userIdNum: number | null = null;
-    if (userId) {
-      userIdNum = parseInt(userId);
+    if (userId !== undefined && userId !== null && userId !== "") {
+      userIdNum = parseInt(userId, 10);
       if (isNaN(userIdNum)) {
         return NextResponse.json(
           { status: "error", message: "User ID must be a valid number" },
-          { status: 400 }
+          { status: 400 },
         );
       }
     }
 
-    // Get service with department
+    // Get service (for DefaultNumber, Prefix, names)
     const service = await prisma.service.findUnique({
       where: { ServiceID: serviceIdNum },
       select: {
         ServiceID: true,
-        Prefix: true,
-        DefaultNumber: true,
         Name: true,
+        DefaultNumber: true,
+        Prefix: true,
         departmentId: true,
         department: {
-          select: {
-            name: true,
-          },
+          select: { name: true },
         },
       },
     });
@@ -73,23 +70,32 @@ export async function POST(req: NextRequest) {
     if (!service) {
       return NextResponse.json(
         { status: "error", message: "Service not found" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
-    console.log("✅ Service:", service.Name);
+    // Time helpers (PH day range)
+    const philippineNow = getPhilippineTime();
+    const { start, end } = getTodayPhilippineRange();
 
-    // Generate token
+    // Random token for QR
     const token = crypto.randomBytes(16).toString("hex");
 
-    // Parallel operations for performance
-    const [maxResult, customer, waitingResult] = await Promise.all([
+    // Parallel work:
+    // 1) max numeric TicketNumber today for this service
+    // 2) create WALK-IN customer
+    // 3) current waiting count
+    const [maxTicketToday, customer, waitingResult] = await Promise.all([
       prisma.queue.aggregate({
         where: {
-          PreferredPrefix: service.Prefix,
+          ServiceID: serviceIdNum,
+          CreatedDateTime: {
+            gte: start,
+            lte: end,
+          },
         },
         _max: {
-          DefaultNumber: true,
+          TicketNumber: true, // stored as numeric text, e.g. "1000"
         },
       }),
       prisma.customer.create({
@@ -110,116 +116,118 @@ export async function POST(req: NextRequest) {
       }),
     ]);
 
-    const maxNumber = maxResult._max.DefaultNumber || 0;
-    const nextNumber =
-      maxNumber > 0
-        ? maxNumber + 1
-        : parseInt(service.DefaultNumber?.toString() || "1");
-    const ticketNumber = `${service.Prefix}${String(nextNumber).padStart(3, "0")}`;
+    // Base starting number from service (e.g. 1000)
+    const baseDefault = service.DefaultNumber ?? 1000;
 
-    console.log("🎫 Ticket:", ticketNumber);
+    // Determine next numeric ticket number
+    let nextTicketNumber: number;
+    if (!maxTicketToday._max.TicketNumber) {
+      // No ticket yet today for this service
+      nextTicketNumber = baseDefault;
+    } else {
+      const lastTicketNum = parseInt(
+        maxTicketToday._max.TicketNumber,
+        10,
+      );
+      nextTicketNumber = Number.isNaN(lastTicketNum)
+        ? baseDefault
+        : lastTicketNum + 1;
+    }
 
-    // Create queue, QR scan, and optionally student ticket
+    const ticketNumberStr = String(nextTicketNumber); // TicketNumber is String in Prisma
+
+    // Transaction: queue + qr_scans + optional student_tickets + user updates
     const result = await prisma.$transaction(async (tx) => {
-      // Create queue entry
       const queueEntry = await tx.queue.create({
         data: {
           ServiceID: serviceIdNum,
           TransferredServiceID: serviceIdNum,
           CustomerID: customer.CustomerID,
-          TicketNumber: ticketNumber,
+          TicketNumber: ticketNumberStr,    // numeric only, e.g. "1000"
           Called: 0,
-          PreferredPrefix: service.Prefix,
+          PreferredPrefix: service.Prefix,  // keep prefix as metadata if needed
           TransferredTicket: 0,
-          DefaultNumber: nextNumber,
+          DefaultNumber: baseDefault,       // always the service default, e.g. 1000
           Missed: 0,
-          token: token,
-          CreatedDateTime: new Date(),
+          token,
+          CreatedDateTime: philippineNow,
           created_from: userIdNum ? "mobile" : "station",
-          user_id: userIdNum, // Will be null if not provided
+          user_id: userIdNum,               // null for walk-ins
         },
         select: {
           QueueID: true,
         },
       });
 
-      // Create QR scan
-      const qrScan = await tx.qrScan.create({
+      await tx.qrScan.create({
         data: {
-          token: token,
+          token,
           scanned: false,
-        },
-        select: {
-          id: true,
         },
       });
 
-      let studentTicket = null;
+      let studentTicket: { id: number } | null = null;
 
-      // Only create student ticket and update user if userId is provided
       if (userIdNum) {
+        // Create student ticket snapshot
         studentTicket = await tx.studentTicket.create({
           data: {
             userId: userIdNum,
             queueId: queueEntry.QueueID,
-            ticketNumber: ticketNumber,
+            ticketNumber: ticketNumberStr,
             serviceName: service.Name,
-            departmentName: service.department?.name || "Unknown",
+            departmentName: service.department?.name ?? "Unknown",
             status: "waiting",
             position: waitingResult + 1,
+            createdAt: philippineNow,
           },
           select: {
             id: true,
           },
         });
 
-        // Update user's queue count
+        // Update user stats, decrement credits
         await tx.user.update({
           where: { UserID: userIdNum },
           data: {
-            total_queues_created: {
-              increment: 1,
-            },
-            queue_credits: {
-              decrement: 1,
-            },
+            total_queues_created: { increment: 1 },
+            queue_credits: { decrement: 1 },
           },
         });
       }
 
-      return { queueEntry, qrScan, studentTicket };
+      return { queueEntry, studentTicket };
     });
 
     const endTime = performance.now();
     console.log(
-      `✅ SUCCESS! Generated ticket in ${(endTime - startTime).toFixed(0)}ms`
+      `✅ SUCCESS! Generated ticket #${ticketNumberStr} for service ${service.Name} in ${(endTime - startTime).toFixed(0)}ms`,
     );
 
     const response: any = {
       status: "success",
-      ticketNumber,
+      ticketNumber: ticketNumberStr,
       waiting: waitingResult,
       token,
       queueId: result.queueEntry.QueueID,
       serviceName: service.Name,
-      departmentName: service.department?.name || "Unknown",
+      departmentName: service.department?.name ?? "Unknown",
     };
 
-    // Add studentTicketId only if it was created
     if (result.studentTicket) {
       response.studentTicketId = result.studentTicket.id;
     }
 
-    return NextResponse.json(response);
+    return NextResponse.json(response, { status: 200 });
   } catch (error: any) {
-    console.error("❌ ERROR:", error.message);
+    console.error("❌ ERROR generating ticket:", error);
 
     return NextResponse.json(
       {
         status: "error",
-        message: error.message || "Internal server error",
+        message: error?.message ?? "Internal server error",
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

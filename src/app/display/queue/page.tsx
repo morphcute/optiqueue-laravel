@@ -27,31 +27,200 @@ interface Video {
   isSelected: number;
 }
 
+type DisplayLayout = "design1" | "design2";
+
+/* ===== DESIGN 1 (RED) COLLAGE ===== */
+function CounterCollageRed({
+  counters,
+  displayData,
+}: {
+  counters: CounterData[];
+  displayData: { [key: number]: { service: string; ticket: string } };
+}) {
+  const count = counters.length;
+
+  let rowClass = "auto-rows-[minmax(220px,1fr)]";
+  if (count >= 3 && count <= 4) {
+    rowClass = "auto-rows-[minmax(180px,1fr)]";
+  } else if (count >= 5) {
+    rowClass = "auto-rows-[minmax(140px,1fr)]";
+  }
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <div className="border-b border-border px-4 py-2.5">
+        <h2 className="text-center text-base md:text-lg font-semibold uppercase tracking-[0.25em] text-muted-foreground">
+          Service Status
+        </h2>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-3 py-3">
+        <div className={`grid w-full gap-3 grid-cols-1 ${rowClass}`}>
+          {counters.map((counter, index) => {
+            const service = displayData[index]?.service || "—";
+            const ticket = displayData[index]?.ticket || "";
+
+            return (
+              <div
+                key={counter.CountersID}
+                className="flex h-full flex-col justify-between rounded-2xl border border-border bg-background/95 px-4 py-3 shadow-sm"
+              >
+                <div className="flex items-center gap-4">
+                  {/* Counter bubble */}
+                  <div className="flex flex-col items-center justify-center">
+                    <span className="text-xs md:text-base font-semibold uppercase tracking-wide text-muted-foreground">
+                      Counter
+                    </span>
+                    <span className="mt-1 inline-flex h-10 w-10 items-center justify-center rounded-md bg-primary text-base md:text-lg font-bold text-primary-foreground">
+                      {index + 1}
+                    </span>
+                  </div>
+
+                  {/* Ticket (wide) + Service (narrow) */}
+                  <div className="flex-1 flex gap-4 items-center">
+                    {/* Ticket - wide, bright, big text */}
+                    <div className="flex-1">
+                      <span className="text-xs md:text-base font-semibold uppercase tracking-wide text-muted-foreground">
+                        Ticket
+                      </span>
+                      <div
+                        id={`prionumber-${index}`}
+                        className="mt-1 flex min-h-[3.2rem] items-center justify-center rounded-md bg-slate-100 px-3 py-2 text-2xl md:text-3xl font-black tracking-[0.4em] text-slate-900"
+                      >
+                        {ticket || "—"}
+                      </div>
+                    </div>
+
+                    {/* Service - narrower field */}
+                    <div className="w-[40%] min-w-[180px]">
+                      <span className="text-xs md:text-base font-semibold uppercase tracking-wide text-muted-foreground">
+                        Service
+                      </span>
+                      <div className="mt-1 w-full rounded-md border border-border bg-card px-2 py-1.5">
+                        <p className="truncate text-base md:text-lg font-medium text-foreground">
+                          {service}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ===== DESIGN 2 (PURPLE) COLLAGE ===== */
+function CounterCollagePurple({
+  counters,
+  displayData,
+}: {
+  counters: CounterData[];
+  displayData: { [key: number]: { service: string; ticket: string } };
+}) {
+  return (
+    <div className="flex h-full flex-col overflow-hidden rounded-2xl border-4 border-purple-500 bg-card shadow-2xl">
+      <div className="border-b border-border bg-slate-50/60 px-4 py-2.5">
+        <h2 className="text-center text-base md:text-lg font-semibold uppercase tracking-[0.25em] text-slate-600">
+          Service Status
+        </h2>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-3 py-3">
+        <div className="grid w-full grid-cols-1 gap-4 auto-rows-[minmax(180px,1fr)] md:grid-cols-2 md:auto-rows-[minmax(200px,1fr)]">
+          {counters.map((counter, index) => {
+            const service = displayData[index]?.service || "—";
+            const ticket = displayData[index]?.ticket || "";
+
+            return (
+              <div
+                key={counter.CountersID}
+                className="flex flex-col justify-between rounded-2xl border border-purple-200 bg-gradient-to-br from-slate-50 to-slate-100 px-4 py-3 shadow-sm"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="flex flex-col items-center justify-center">
+                    <span className="text-xs md:text-base font-semibold uppercase tracking-wide text-purple-700">
+                      Counter
+                    </span>
+                    <span className="mt-1 inline-flex h-10 w-10 items-center justify-center rounded-md bg-gradient-to-br from-purple-600 to-pink-600 text-base md:text-lg font-bold text-white shadow">
+                      {index + 1}
+                    </span>
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <span className="text-xs md:text-base font-semibold uppercase tracking-wide text-purple-700">
+                      Service
+                    </span>
+                    <div className="mt-1 w-full rounded-md border border-purple-200 bg-white px-2 py-1.5">
+                      <p className="truncate text-base md:text-lg font-semibold text-slate-800">
+                        {service}
+                      </p>
+                    </div>
+
+                    <div className="mt-3">
+                      <span className="text-xs md:text-base font-semibold uppercase tracking-wide text-purple-700">
+                        Ticket
+                      </span>
+                      {ticket ? (
+                        <div
+                          id={`prionumber-${index}`}
+                          className="mt-1 flex min-h-[3rem] items-center justify-center rounded-md bg-gradient-to-r from-purple-600 to-pink-600 px-2 py-2 text-2xl md:text-3xl font-black tracking-[0.3em] text-white shadow-md"
+                        >
+                          {ticket}
+                        </div>
+                      ) : (
+                        <div className="mt-1 flex min-h-[3rem] items-center justify-center rounded-md bg-slate-200 text-lg font-semibold text-slate-400">
+                          —
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function QueueDisplayPage() {
   const [counters, setCounters] = useState<CounterData[]>([]);
-  const [displayData, setDisplayData] = useState<{ [key: number]: { service: string; ticket: string } }>({});
+  const [displayData, setDisplayData] = useState<{
+    [key: number]: { service: string; ticket: string };
+  }>({});
   const [videos, setVideos] = useState<Video[]>([]);
   const [currentVideoIndex, setCurrentVideoIndex] = useState(0);
-  const [departmentTickets, setDepartmentTickets] = useState<{ [key: string]: string[] }>({});
+  const [departmentTickets, setDepartmentTickets] = useState<{
+    [key: string]: string[];
+  }>({});
   const [currentTime, setCurrentTime] = useState<string>("");
   const [videoVolume, setVideoVolume] = useState(70);
-  const [displayLayout, setDisplayLayout] = useState<"design1" | "design2">("design1");
+  const [displayLayout, setDisplayLayout] =
+    useState<DisplayLayout>("design1");
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const voiceQueueRef = useRef<string[]>([]);
   const isVoicePlayingRef = useRef(false);
-  const prionumberTimersRef = useRef<{ [key: number]: NodeJS.Timeout }>({});
+  const prionumberTimersRef = useRef<{ [key: number]: NodeJS.Timeout }>(
+    {},
+  );
   const announcedIdsRef = useRef<Set<number>>(new Set());
   const channelRef = useRef<BroadcastChannel | null>(null);
   const isInitialLoadRef = useRef(true);
 
-  // Persisted settings (volume + layout) + broadcast updates
+  // persisted settings + broadcast
   useEffect(() => {
     const savedVolume = localStorage.getItem("videoVolume");
     const savedLayout = localStorage.getItem("displayLayout");
     const volumeToSet = savedVolume ? parseInt(savedVolume) : 70;
-    const layoutToSet = (savedLayout as "design1" | "design2") || "design1";
+    const layoutToSet =
+      (savedLayout as DisplayLayout) || ("design1" as DisplayLayout);
 
     setVideoVolume(volumeToSet);
     setDisplayLayout(layoutToSet);
@@ -63,15 +232,20 @@ export default function QueueDisplayPage() {
     try {
       channelRef.current = new BroadcastChannel("video-volume");
       channelRef.current.onmessage = (event) => {
-        if (event.data.type === "VOLUME_CHANGE") setVideoVolume(event.data.volume);
-        if (event.data.type === "LAYOUT_CHANGE") setDisplayLayout(event.data.layout);
+        if (event.data.type === "VOLUME_CHANGE")
+          setVideoVolume(event.data.volume);
+        if (event.data.type === "LAYOUT_CHANGE")
+          setDisplayLayout(event.data.layout);
       };
     } catch {
       fallbackInterval = setInterval(() => {
         const v = localStorage.getItem("videoVolume");
         const l = localStorage.getItem("displayLayout");
-        if (v) setVideoVolume((prev) => (prev !== parseInt(v) ? parseInt(v) : prev));
-        if (l) setDisplayLayout(l as "design1" | "design2");
+        if (v)
+          setVideoVolume((prev) =>
+            prev !== parseInt(v) ? parseInt(v) : prev,
+          );
+        if (l) setDisplayLayout(l as DisplayLayout);
       }, 500);
     }
 
@@ -85,37 +259,43 @@ export default function QueueDisplayPage() {
     if (videoRef.current) videoRef.current.volume = videoVolume / 100;
   }, [videoVolume]);
 
-  // Preload audio
+  // preload audio
   useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.load();
-    }
+    if (audioRef.current) audioRef.current.load();
   }, []);
 
-  // ResponsiveVoice
+  // responsiveVoice
   useEffect(() => {
     if ((window as any).responsiveVoice) return;
     const script = document.createElement("script");
-    script.src = "https://code.responsivevoice.org/responsivevoice.js?key=z39BXOJ0";
+    script.src =
+      "https://code.responsivevoice.org/responsivevoice.js?key=z39BXOJ0";
     script.async = true;
     document.body.appendChild(script);
     return () => {
-      if (document.body.contains(script)) document.body.removeChild(script);
+      if (document.body.contains(script))
+        document.body.removeChild(script);
     };
   }, []);
 
-  // Clock
+  // clock
   useEffect(() => {
     const updateTime = () => {
       const now = new Date();
-      setCurrentTime(now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+      setCurrentTime(
+        now.toLocaleTimeString("en-US", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        }),
+      );
     };
     updateTime();
     const interval = setInterval(updateTime, 1000);
     return () => clearInterval(interval);
   }, []);
 
-  // Counters
+  // counters
   useEffect(() => {
     const fetchCounters = async () => {
       try {
@@ -129,45 +309,49 @@ export default function QueueDisplayPage() {
     fetchCounters();
   }, []);
 
+  // videos
   useEffect(() => {
-  const fetchVideos = async () => {
-    try {
-      const res = await fetch("/api/videos", { cache: "no-store" });
-      const data = await res.json();
-      
-      // ✅ FIXED: Check if there's a selected video first
-      const selectedVideo = (data.videos || []).find((v: Video) => v.isSelected === 1);
-      
-      let playableVideos: Video[];
-      
-      if (selectedVideo) {
-        // If a video is selected, ONLY play that one
-        playableVideos = [selectedVideo];
-      } else {
-        // If no video is selected, play all loop videos
-        playableVideos = (data.videos || []).filter((v: Video) => v.isLoop === 1);
-      }
+    const fetchVideos = async () => {
+      try {
+        const res = await fetch("/api/videos", { cache: "no-store" });
+        const data = await res.json();
 
-      setVideos((prev) => {
-        const prevIds = prev.map((v) => v.id).sort().join(",");
-        const newIds = playableVideos.map((v: Video) => v.id).sort().join(",");
-        if (prevIds !== newIds) {
-          setCurrentVideoIndex(0);
-          return playableVideos;
+        const selectedVideo = (data.videos || []).find(
+          (v: Video) => v.isSelected === 1,
+        );
+
+        let playableVideos: Video[];
+        if (selectedVideo) {
+          playableVideos = [selectedVideo];
+        } else {
+          playableVideos = (data.videos || []).filter(
+            (v: Video) => v.isLoop === 1,
+          );
         }
-        return prev;
-      });
-    } catch (err) {
-      console.error("Failed to fetch videos:", err);
-    }
-  };
 
-  fetchVideos();
-  const videoInterval = setInterval(fetchVideos, 5000);
-  return () => clearInterval(videoInterval);
-}, []);
+        setVideos((prev) => {
+          const prevIds = prev.map((v) => v.id).sort().join(",");
+          const newIds = playableVideos
+            .map((v: Video) => v.id)
+            .sort()
+            .join(",");
+          if (prevIds !== newIds) {
+            setCurrentVideoIndex(0);
+            return playableVideos;
+          }
+          return prev;
+        });
+      } catch (err) {
+        console.error("Failed to fetch videos:", err);
+      }
+    };
 
-  // Video playback
+    fetchVideos();
+    const videoInterval = setInterval(fetchVideos, 5000);
+    return () => clearInterval(videoInterval);
+  }, []);
+
+  // video playback
   useEffect(() => {
     if (videos.length === 0 || !videoRef.current) return;
 
@@ -176,17 +360,24 @@ export default function QueueDisplayPage() {
     if (!currentVideo) return;
 
     let videoUrl = currentVideo.url;
-    if (!videoUrl.startsWith("http") && !videoUrl.startsWith("/")) videoUrl = "/" + videoUrl;
+    if (!videoUrl.startsWith("http") && !videoUrl.startsWith("/"))
+      videoUrl = "/" + videoUrl;
 
     videoElement.src = videoUrl;
 
     const savedVolume = localStorage.getItem("videoVolume");
     videoElement.volume = savedVolume ? parseInt(savedVolume) / 100 : 0.7;
 
-    videoElement.oncanplay = () => videoElement.play().catch(() => {});
+    videoElement.oncanplay = () => {
+      videoElement.play().catch(() => {});
+    };
+
     videoElement.onended = () => {
-      if (videos.length > 1) setCurrentVideoIndex((prev) => (prev + 1) % videos.length);
-      else if (videos.length === 1 && currentVideo.isLoop === 1) {
+      if (videos.length > 1) {
+        setCurrentVideoIndex(
+          (prev) => (prev + 1) % videos.length,
+        );
+      } else if (videos.length === 1 && currentVideo.isLoop === 1) {
         videoElement.currentTime = 0;
         videoElement.play().catch(() => {});
       }
@@ -199,12 +390,9 @@ export default function QueueDisplayPage() {
     };
   }, [videos, currentVideoIndex]);
 
-  const playDingSound = async (): Promise<void> => {
-    return new Promise((resolve) => {
-      // MUTE VIDEO WHEN PLAYING SOUND
-      if (videoRef.current) {
-        videoRef.current.muted = true;
-      }
+  const playDingSound = async (): Promise<void> =>
+    new Promise((resolve) => {
+      if (videoRef.current) videoRef.current.muted = true;
 
       if (!audioRef.current) {
         resolve();
@@ -212,483 +400,425 @@ export default function QueueDisplayPage() {
       }
 
       audioRef.current.currentTime = 0;
-
-      // Try to play, with fallback
       const playPromise = audioRef.current.play();
       if (playPromise !== undefined) {
-        playPromise
-          .then(() => {
-            // Audio is playing
-          })
-          .catch((err) => {
-            console.warn("Audio play failed:", err);
-            resolve();
-          });
+        playPromise.catch(() => resolve());
       }
 
-      // Set a timeout to ensure we move forward even if audio fails
-      const timeoutId = setTimeout(() => {
-        resolve();
-      }, 3000); // Wait max 3 seconds for audio
+      const timeoutId = setTimeout(resolve, 3000);
 
-      // If audio ends naturally, resolve early
       const handleEnded = () => {
         clearTimeout(timeoutId);
         audioRef.current?.removeEventListener("ended", handleEnded);
         resolve();
       };
 
-      audioRef.current.addEventListener("ended", handleEnded, { once: true });
+      audioRef.current.addEventListener("ended", handleEnded, {
+        once: true,
+      });
     });
-  };
 
-  const playVoiceMessage = async (messageVoice: string): Promise<void> => {
-    return new Promise((resolve) => {
+  const playVoiceMessage = async (message: string): Promise<void> =>
+    new Promise((resolve) => {
       const responsiveVoice = (window as any).responsiveVoice;
       if (!responsiveVoice) {
-        console.warn("ResponsiveVoice not loaded");
         resolve();
         return;
       }
 
-      responsiveVoice.speak(messageVoice, "US English Female", {
+      responsiveVoice.speak(message, "US English Female", {
         rate: 0.9,
-        onend: () => {
-          resolve();
-        },
-        onerror: (error: any) => {
-          console.error("Speech error:", error);
-          resolve();
-        },
+        onend: resolve,
+        onerror: () => resolve(),
       });
     });
-  };
 
   const playNextVoice = async () => {
     if (voiceQueueRef.current.length === 0) {
       isVoicePlayingRef.current = false;
-      // UNMUTE VIDEO WHEN DONE
       if (videoRef.current) {
         const savedVolume = localStorage.getItem("videoVolume");
         videoRef.current.muted = false;
-        videoRef.current.volume = savedVolume ? parseInt(savedVolume) / 100 : 0.7;
+        videoRef.current.volume = savedVolume
+          ? parseInt(savedVolume) / 100
+          : 0.7;
       }
       return;
     }
 
-    const messageVoice = voiceQueueRef.current.shift() || "";
+    const message = voiceQueueRef.current.shift() || "";
     isVoicePlayingRef.current = true;
 
     try {
-      // Play ding sound first (and mute video)
       await playDingSound();
-
-      // WAIT for ding to finish, then speak the message
-      await playVoiceMessage(messageVoice);
-
-      // NOW process the next voice in queue
+      await playVoiceMessage(message);
       isVoicePlayingRef.current = false;
       playNextVoice();
-    } catch (error) {
-      console.error("Error in playNextVoice:", error);
+    } catch {
       isVoicePlayingRef.current = false;
-      // UNMUTE VIDEO ON ERROR
       if (videoRef.current) {
         const savedVolume = localStorage.getItem("videoVolume");
         videoRef.current.muted = false;
-        videoRef.current.volume = savedVolume ? parseInt(savedVolume) / 100 : 0.7;
+        videoRef.current.volume = savedVolume
+          ? parseInt(savedVolume) / 100
+          : 0.7;
       }
       playNextVoice();
     }
   };
 
-  const blinkElement = (elementId: string) => {
-    const element = document.getElementById(elementId);
-    if (!element) return;
-    
-    // Remove existing animation if present
-    element.classList.remove("animate-pulse-custom");
-    
-    // Force reflow to restart animation
-    void element.offsetWidth;
-    
-    // Add animation
-    element.classList.add("animate-pulse-custom");
-    
-    // Animation lasts 5 seconds (5 blinks at 0.6s per blink)
-    setTimeout(() => element.classList.remove("animate-pulse-custom"), 5000);
+  const blinkElement = (id: string) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove("animate-pulse-custom");
+    void el.offsetWidth;
+    el.classList.add("animate-pulse-custom");
+    setTimeout(() => el.classList.remove("animate-pulse-custom"), 5000);
   };
 
-  const setupPriorityTimer = (counterIndex: number) => {
-    if (prionumberTimersRef.current[counterIndex]) clearTimeout(prionumberTimersRef.current[counterIndex]);
-    prionumberTimersRef.current[counterIndex] = setTimeout(() => {
-      setDisplayData((prev) => ({ ...prev, [counterIndex]: { service: "", ticket: "" } }));
+  const setupPriorityTimer = (idx: number) => {
+    if (prionumberTimersRef.current[idx])
+      clearTimeout(prionumberTimersRef.current[idx]);
+    prionumberTimersRef.current[idx] = setTimeout(() => {
+      setDisplayData((prev) => ({
+        ...prev,
+        [idx]: { service: "", ticket: "" },
+      }));
     }, 120000);
   };
 
-  const ackCalls = async (callIds: number[]) => {
-    if (callIds.length === 0) return;
+  const ackCalls = async (ids: number[]) => {
+    if (!ids.length) return;
     try {
       await fetch("/api/queue/ack-calls", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         cache: "no-store",
-        body: JSON.stringify({ callIds }),
+        body: JSON.stringify({ callIds: ids }),
       });
-    } catch (err) {
-      console.error("Failed to ack calls:", err);
-    }
+    } catch {}
   };
 
-  const normalize = (s: string) => s.replace(/\s/g, "").trim().toLowerCase();
+  const normalize = (s: string) =>
+    s.replace(/\s/g, "").trim().toLowerCase();
 
   const checkCalls = useCallback(async () => {
     try {
-      const res = await fetch(`/api/queue/display-calls?t=${Date.now()}`, { cache: "no-store" });
+      const res = await fetch(
+        `/api/queue/display-calls?t=${Date.now()}`,
+        { cache: "no-store" },
+      );
       const data = await res.json();
 
       if (data.status !== "success" || !data.calls) return;
 
-      const calls = Array.isArray(data.calls) ? data.calls : [data.calls];
+      const calls = Array.isArray(data.calls)
+        ? data.calls
+        : [data.calls];
       const toAck: number[] = [];
 
       calls.forEach((call: CallData) => {
         if (announcedIdsRef.current.has(call.CallID)) return;
 
-        const counterIndex = counters.findIndex((c) => normalize(c.counterName) === normalize(call.CounterName));
-        if (counterIndex === -1) return;
+        const idx = counters.findIndex(
+          (c) => normalize(c.counterName) === normalize(call.CounterName),
+        );
+        if (idx === -1) return;
 
         announcedIdsRef.current.add(call.CallID);
         toAck.push(call.CallID);
 
-        const ticket = `${call.Prefix}${String(call.TicketNumber).padStart(3, "0")}`;
+        const ticket = call.TicketNumber;
 
         setDisplayData((prev) => ({
           ...prev,
-          [counterIndex]: { service: call.ServiceName, ticket },
+          [idx]: { service: call.ServiceName, ticket },
         }));
 
-        setupPriorityTimer(counterIndex);
+        setupPriorityTimer(idx);
+        blinkElement(`prionumber-${idx}`);
 
-        // 🔥 BLINK ALWAYS - even on first load
-        blinkElement(`prionumber-${counterIndex}`);
-
-        // 🔥 ONLY ANNOUNCE IF NOT INITIAL LOAD
         if (!isInitialLoadRef.current) {
-          const messageVoice = `Ticket Number ${ticket}, at Counter ${counterIndex + 1}`;
-          voiceQueueRef.current.push(messageVoice);
+          const msg = `Ticket Number ${ticket}, at Counter ${idx + 1}`;
+          voiceQueueRef.current.push(msg);
           if (!isVoicePlayingRef.current) playNextVoice();
         }
       });
 
-      // 🔥 Mark all existing calls as acknowledged on first load
-      if (isInitialLoadRef.current) {
-        await ackCalls(toAck);
-        isInitialLoadRef.current = false;
-      } else {
-        await ackCalls(toAck);
-      }
-    } catch (err) {
-      console.error("Error fetching calls:", err);
-    }
+      await ackCalls(toAck);
+      isInitialLoadRef.current = false;
+    } catch {}
   }, [counters]);
 
   const updateDepartmentTable = useCallback(async () => {
     try {
-      const res = await fetch("/api/queue/department-tickets", { cache: "no-store" });
+      const res = await fetch("/api/queue/department-tickets", {
+        cache: "no-store",
+      });
       const data = await res.json();
       if (data.status === "success") setDepartmentTickets(data.tickets);
-    } catch (err) {
-      console.error("Failed to fetch department tickets:", err);
-    }
+    } catch {}
   }, []);
 
   useEffect(() => {
-    if (counters.length === 0) return;
-
+    if (!counters.length) return;
     checkCalls();
     updateDepartmentTable();
-
     const callInterval = setInterval(checkCalls, 3000);
-    const departmentInterval = setInterval(updateDepartmentTable, 1000);
-
+    const deptInterval = setInterval(updateDepartmentTable, 1000);
     return () => {
       clearInterval(callInterval);
-      clearInterval(departmentInterval);
+      clearInterval(deptInterval);
     };
   }, [counters.length, checkCalls, updateDepartmentTable]);
 
-  // DESIGN 1 - ORIGINAL RED THEME
+  /* ===== DESIGN 1 RENDER ===== */
   if (displayLayout === "design1") {
     return (
-      <div className="w-screen h-screen flex flex-col bg-black overflow-hidden">
+      <div className="flex h-screen w-screen flex-col overflow-hidden bg-black">
         <audio ref={audioRef} src="/sounds/callin.mp3" preload="auto" />
 
-        <div className="bg-gradient-to-r from-red-800 via-red-700 to-red-800 px-3 py-2 shadow-2xl border-b-2 border-red-900 flex-shrink-0">
-          <div className="flex justify-between items-center gap-2">
-            <Image src="/assets/img/test-logo-edit.png" alt="Logo" width={60} height={30} priority className="object-contain" />
-            <div className="flex-1 text-center min-w-0">
-              <h1 className="text-2xl md:text-3xl font-black text-white tracking-wider drop-shadow-lg">OptiQueue</h1>
-              <p className="text-white text-xs md:text-sm font-semibold opacity-90">
+        <div className="flex-shrink-0 border-b-2 border-red-900 bg-gradient-to-r from-red-800 via-red-700 to-red-800 px-3 py-2 shadow-2xl">
+          <div className="flex items-center justify-between gap-2">
+            <Image
+              src="/assets/img/OptiQueue.png"
+              alt="Logo"
+              width={60}
+              height={30}
+              priority
+              className="object-contain"
+            />
+            <div className="min-w-0 flex-1 text-center">
+              <h1 className="text-2xl md:text-3xl font-black tracking-wider text-white drop-shadow-lg">
+                OptiQueue
+              </h1>
+              <p className="text-xs md:text-sm font-semibold text-white opacity-90">
                 MANUEL S. ENVERGA UNIVERSITY FOUNDATION - CANDELARIA INC.
               </p>
             </div>
-            <div className="text-white text-right text-sm md:text-lg font-bold font-mono flex-shrink-0">{currentTime}</div>
+            <div className="flex-shrink-0 font-mono text-sm md:text-lg font-bold text-white">
+              {currentTime}
+            </div>
           </div>
         </div>
 
-        <div className="flex-1 flex gap-2 p-2 overflow-hidden">
-          <div className="w-1/3 flex flex-col gap-2 overflow-hidden">
-            <div className="flex-1 bg-black rounded-md shadow-xl border-3 border-red-700 overflow-hidden relative">
-              <video ref={videoRef} className="w-full h-full object-contain bg-black" />
+        <div className="flex flex-1 gap-3 overflow-hidden p-2">
+          <div className="flex w-1/3 flex-col gap-3 overflow-hidden">
+            <div className="relative flex-1 overflow-hidden rounded-xl border border-border bg-black shadow-xl">
+              <video
+                ref={videoRef}
+                className="h-full w-full bg-black object-contain"
+              />
               {videos.length > 1 && (
-                <div className="absolute bottom-2 right-2 bg-black/70 text-white px-3 py-1 rounded-full text-xs font-bold">
+                <div className="absolute bottom-2 right-2 rounded-full bg-black/70 px-3 py-1 text-xs font-bold text-white">
                   {currentVideoIndex + 1} / {videos.length}
                 </div>
               )}
             </div>
 
             {Object.keys(departmentTickets).length > 0 && (
-              <div className="bg-white rounded-md shadow-xl overflow-hidden flex flex-col flex-shrink-0" style={{ height: "120px" }}>
-                <div className="bg-gradient-to-r from-red-700 to-red-600 px-2 py-1 flex-shrink-0">
-                  <h2 className="text-xs font-black text-white uppercase">WAITING</h2>
+              <div className="flex-shrink-0 rounded-xl border border-border bg-card shadow-sm">
+                <div className="border-b border-border px-3 py-1.5">
+                  <h2 className="text-xs font-semibold uppercase tracking-[0.25em] text-muted-foreground">
+                    Waiting
+                  </h2>
                 </div>
-                <div className="grid grid-cols-3 gap-0.5 p-1.5 overflow-y-auto flex-1">
-                  {Object.entries(departmentTickets).map(([dept, tickets]) => (
-                    <div key={dept}>
-                      <div className="bg-gradient-to-r from-red-700 to-red-600 text-white p-0.5 rounded mb-0.5 font-bold text-center text-xs">
-                        {dept}
-                      </div>
-                      <div className="space-y-0.5">
+                <div className="grid max-h-[130px] grid-cols-3 gap-1.5 overflow-y-auto p-2">
+                  {Object.entries(departmentTickets).map(
+                    ([dept, tickets]) => (
+                      <div key={dept} className="space-y-1">
+                        <div className="rounded-md bg-primary px-1.5 py-1 text-center text-[11px] font-semibold uppercase tracking-wide text-primary-foreground">
+                          {dept}
+                        </div>
                         {(tickets as string[]).slice(0, 2).map((ticket, idx) => (
                           <div
                             key={idx}
-                            className={`p-0.5 rounded font-bold text-center text-xs ${
-                              ticket === "-" ? "bg-gray-200 text-gray-400" : idx === 0 ? "bg-yellow-400 text-gray-900 font-black" : "bg-blue-200 text-blue-900"
+                            className={`rounded-md px-1.5 py-1 text-center text-xs font-bold ${
+                              ticket === "-"
+                                ? "bg-muted text-muted-foreground"
+                                : idx === 0
+                                ? "bg-yellow-400 text-slate-900"
+                                : "bg-blue-200 text-slate-900"
                             }`}
                           >
                             {ticket}
                           </div>
                         ))}
                       </div>
-                    </div>
-                  ))}
+                    ),
+                  )}
                 </div>
               </div>
             )}
           </div>
 
-          <div className="w-2/3 flex flex-col overflow-hidden">
-            <div className="grid grid-cols-2 gap-2 h-full auto-rows-fr overflow-hidden">
-              {counters.map((counter, index) => (
-                <div key={counter.CountersID} className="bg-gradient-to-br from-white to-gray-50 rounded-md shadow-lg border-3 border-red-700 flex flex-col overflow-hidden">
-                  <div className="bg-gradient-to-r from-red-700 to-red-600 px-3 py-1.5 flex-shrink-0 border-b-2 border-red-900">
-                    <p className="text-white text-xs font-bold uppercase leading-tight">COUNTER</p>
-                    <p className="text-3xl font-black text-white leading-none">{index + 1}</p>
-                  </div>
-                  <div className="px-3 py-1 bg-gray-50 border-b-2 border-gray-300 flex-shrink-0">
-                    <p className="text-gray-600 text-xs font-bold uppercase leading-tight">Service</p>
-                    <p className="text-sm font-bold text-gray-800 truncate h-5 flex items-center">{displayData[index]?.service || "—"}</p>
-                  </div>
-                  <div className="flex-1 px-3 py-2 flex flex-col items-center justify-center bg-gradient-to-b from-white to-gray-100 overflow-hidden">
-                    <p className="text-red-700 text-xs font-bold uppercase leading-tight mb-1 flex-shrink-0">Now Serving</p>
-                    {displayData[index]?.ticket ? (
-                      <div
-                        id={`prionumber-${index}`}
-                        className="bg-gradient-to-br from-red-700 via-red-600 to-red-800 text-white px-3 py-2 rounded-lg text-2xl lg:text-3xl font-black tracking-widest shadow-lg w-full text-center flex items-center justify-center flex-1 min-h-0"
-                      >
-                        {displayData[index].ticket}
-                      </div>
-                    ) : (
-                      <div className="text-gray-300 text-2xl font-light flex-1 flex items-center justify-center">—</div>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+          <div className="w-2/3 overflow-hidden">
+            <CounterCollageRed
+              counters={counters}
+              displayData={displayData}
+            />
           </div>
         </div>
 
-        <div className="bg-gradient-to-r from-red-900 via-red-800 to-red-900 text-white text-center py-1 border-t-2 border-red-700 flex-shrink-0">
-          <div className="text-xs font-semibold">©2025 Manuel S. Enverga University Foundation - Candelaria Inc. All Rights Reserved.</div>
-          <div className="text-xs opacity-85">Developers: Kim Lester L. Evangelista &amp; Ronnel F. Maala</div>
+        <div className="flex-shrink-0 border-t-2 border-red-700 bg-gradient-to-r from-red-900 via-red-800 to-red-900 py-1 text-center text-white">
+          <div className="text-xs font-semibold">
+            ©2025 Manuel S. Enverga University Foundation - Candelaria Inc. All
+            Rights Reserved.
+          </div>
+          <div className="text-xs opacity-85">
+            Developers: Kim Lester L. Evangelista &amp; Ronnel F. Maala
+          </div>
         </div>
 
         <style jsx>{`
           @keyframes pulse-custom {
-            0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.5; transform: scale(1.08); }
+            0%,
+            100% {
+              opacity: 1;
+              transform: scale(1);
+            }
+            50% {
+              opacity: 0.5;
+              transform: scale(1.08);
+            }
           }
-          .animate-pulse-custom { animation: pulse-custom 0.6s ease-in-out 5; }
+          .animate-pulse-custom {
+            animation: pulse-custom 0.6s ease-in-out 5;
+          }
         `}</style>
       </div>
     );
   }
 
-  // DESIGN 2 - Modern Purple Theme (COMPACT)
+  /* ===== DESIGN 2 RENDER (WAITING COPIED FROM DESIGN 1) ===== */
   return (
-    <div className="fixed inset-0 flex flex-col bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 overflow-hidden">
+    <div className="fixed inset-0 flex flex-col overflow-hidden bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
       <audio ref={audioRef} src="/sounds/callin.mp3" preload="auto" />
 
-      {/* Header - Modern Design */}
-      <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 shadow-2xl border-b-4 border-purple-400 flex-shrink-0">
-        <div className="px-6 py-4 flex items-center justify-between gap-6">
+      <div className="flex-shrink-0 border-b-4 border-purple-400 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 shadow-2xl">
+        <div className="flex items-center justify-between gap-6 px-6 py-4">
           <div className="flex-shrink-0">
             <Image
-              src="/assets/img/test-logo-edit.png"
+              src="/assets/img/OptiQueue.png"
               alt="Logo"
               width={60}
               height={60}
               className="rounded-lg shadow-lg"
             />
           </div>
-
           <div className="flex-1 text-center">
-            <h1 className="text-4xl font-black text-white tracking-tighter drop-shadow-lg">OptiQueue</h1>
-            <p className="text-purple-100 text-sm font-semibold mt-1">
+            <h1 className="text-4xl font-black tracking-tighter text-white drop-shadow-lg">
+              OptiQueue
+            </h1>
+            <p className="mt-1 text-sm font-semibold text-purple-100">
               MANUEL S. ENVERGA UNIVERSITY FOUNDATION
             </p>
           </div>
-
-          <div className="flex items-center gap-2 flex-shrink-0 bg-white/10 px-4 py-2 rounded-xl backdrop-blur-sm">
-            <span className="text-white font-mono font-bold text-lg">{currentTime}</span>
+          <div className="flex-shrink-0 rounded-xl bg-white/10 px-4 py-2 backdrop-blur-sm">
+            <span className="font-mono text-lg font-bold text-white">
+              {currentTime}
+            </span>
           </div>
         </div>
       </div>
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex gap-6 p-6 overflow-hidden">
-        {/* Left Panel - Video + Waiting */}
-        <div className="w-[40%] h-full flex flex-col gap-4">
-          {/* Video Container */}
-          <div className="flex-1 min-h-0 bg-white rounded-2xl shadow-2xl overflow-hidden border-4 border-purple-500 relative group">
+      <div className="flex flex-1 gap-6 overflow-hidden p-6">
+        <div className="flex h-full w-[40%] flex-col gap-4">
+          <div className="group relative min-h-0 flex-1 overflow-hidden rounded-2xl border border-purple-500 bg-black shadow-2xl">
             <video
               ref={videoRef}
-              className="w-full h-full object-contain bg-black"
+              className="h-full w-full bg-black object-contain"
             />
             {videos.length > 1 && (
-              <div className="absolute bottom-4 right-4 bg-black/80 text-white px-3 py-1 rounded-full text-sm font-bold group-hover:bg-black/90 transition">
+              <div className="absolute bottom-4 right-4 rounded-full bg-black/80 px-3 py-1 text-sm font-bold text-white transition group-hover:bg-black/90">
                 {currentVideoIndex + 1} / {videos.length}
               </div>
             )}
           </div>
 
-          {/* Waiting Section */}
+          {/* Waiting copied from design 1 */}
           {Object.keys(departmentTickets).length > 0 && (
-            <div className="flex-shrink-0 bg-white rounded-2xl shadow-lg p-4 border-l-4 border-purple-500" style={{ minHeight: "200px" }}>
-              <h2 className="text-center text-purple-700 font-black text-xl mb-4 uppercase tracking-wider">
-                WAITING
-              </h2>
-              <div className="grid grid-cols-3 gap-4">
-                {Object.entries(departmentTickets).map(([dept, tickets]) => (
-                  <div key={dept}>
-                    <div className="bg-gradient-to-r from-purple-600 to-pink-600 text-white py-2 rounded-lg font-bold text-center text-sm uppercase tracking-wider mb-3">
-                      {dept}
-                    </div>
-                    <div className="space-y-2">
+            <div className="flex-shrink-0 rounded-xl border border-border bg-card shadow-sm">
+              <div className="border-b border-border px-3 py-1.5">
+                <h2 className="text-xs font-semibold uppercase tracking-[0.25em] text-muted-foreground">
+                  Waiting
+                </h2>
+              </div>
+              <div className="grid max-h-[130px] grid-cols-3 gap-1.5 overflow-y-auto p-2">
+                {Object.entries(departmentTickets).map(
+                  ([dept, tickets]) => (
+                    <div key={dept} className="space-y-1">
+                      <div className="rounded-md bg-primary px-1.5 py-1 text-center text-[11px] font-semibold uppercase tracking-wide text-primary-foreground">
+                        {dept}
+                      </div>
                       {(tickets as string[]).slice(0, 2).map((ticket, idx) => (
                         <div
                           key={idx}
-                          className={`py-3 rounded-lg font-black text-center text-lg tracking-wider ${
+                          className={`rounded-md px-1.5 py-1 text-center text-xs font-bold ${
                             ticket === "-"
-                              ? "bg-gray-100 text-gray-400"
+                              ? "bg-muted text-muted-foreground"
                               : idx === 0
-                              ? "bg-yellow-400 text-gray-900 shadow-lg"
-                              : "bg-blue-200 text-blue-900"
+                              ? "bg-yellow-400 text-slate-900"
+                              : "bg-blue-200 text-slate-900"
                           }`}
                         >
                           {ticket}
                         </div>
                       ))}
                     </div>
-                  </div>
-                ))}
+                  ),
+                )}
               </div>
             </div>
           )}
         </div>
 
-        {/* Right Panel - Counter Table (COMPACT) */}
-        <div className="w-[60%] h-full bg-white rounded-2xl shadow-2xl p-2.5 flex flex-col overflow-hidden border-4 border-purple-500">
-          <h2 className="text-center text-purple-700 font-black text-lg mb-2 uppercase tracking-wider flex-shrink-0">
-          Service Status
-          </h2>
-
-          <div className="flex-1 overflow-y-auto pr-1">
-            <div className="space-y-1">
-              {counters.map((counter, index) => (
-                <div
-                  key={counter.CountersID}
-                  className="bg-gradient-to-r from-slate-50 to-slate-100 rounded-md border-2 border-purple-300 px-2.5 py-1.5 hover:shadow-lg transition-shadow flex-shrink-0"
-                >
-                  <div className="grid grid-cols-3 gap-2 items-center">
-                    {/* Counter Number */}
-                    <div className="flex flex-col items-center justify-center">
-                      <div className="text-[9px] font-bold text-purple-600 uppercase leading-tight">
-                        Counter
-                      </div>
-                      <div className="w-9 h-9 bg-gradient-to-br from-purple-600 to-pink-600 rounded-md flex items-center justify-center shadow">
-                        <span className="text-base font-black text-white">
-                          {index + 1}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Service Name */}
-                    <div className="flex flex-col items-center justify-center px-1">
-                      <div className="text-[9px] font-bold text-purple-600 uppercase leading-tight">
-                        Service
-                      </div>
-                      <div className="w-full bg-white rounded-md px-2 py-1 border border-purple-200 text-center">
-                        <p className="font-bold text-xs text-gray-800 leading-tight line-clamp-1">
-                          {displayData[index]?.service || "—"}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Ticket */}
-                    <div className="flex flex-col items-center justify-center">
-                      <div className="text-[9px] font-bold text-purple-600 uppercase leading-tight">
-                        Ticket
-                      </div>
-                      {displayData[index]?.ticket ? (
-                        <div
-                          id={`prionumber-${index}`}
-                          className="w-full bg-gradient-to-br from-purple-600 to-pink-600 text-white rounded-md px-2 py-1.5 text-center font-black text-lg md:text-xl tracking-widest shadow"
-                        >
-                          {displayData[index].ticket}
-                        </div>
-                      ) : (
-                        <div className="w-full bg-gray-100 text-gray-300 rounded-md px-2 py-1.5 text-center font-bold text-base">
-                          —
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+        <div className="h-full w-[60%] overflow-hidden">
+          <CounterCollagePurple
+            counters={counters}
+            displayData={displayData}
+          />
         </div>
       </div>
 
-      {/* Footer - Modern Design */}
-      <div className="bg-gradient-to-r from-slate-900 to-slate-800 border-t-4 border-purple-500 py-3 px-6 flex-shrink-0">
-        <div className="text-center text-slate-300 text-xs space-y-1">
-          <p className="font-semibold">©2025 Manuel S. Enverga University Foundation - Candelaria Inc.</p>
-          <p className="text-slate-400">Developers: Kim Lester L. Evangelista & Ronnel F. Maala</p>
+      <div className="flex-shrink-0 border-t-4 border-purple-500 bg-gradient-to-r from-slate-900 to-slate-800 px-6 py-3">
+        <div className="space-y-1 text-center text-xs text-slate-300">
+          <p className="font-semibold">
+            ©2025 Manuel S. Enverga University Foundation - Candelaria Inc.
+          </p>
+          <p className="text-slate-400">
+            Developers: Kim Lester L. Evangelista &amp; Ronnel F. Maala
+          </p>
         </div>
       </div>
 
       <style jsx>{`
         @keyframes pulse-custom {
-          0%, 100% { opacity: 1; transform: scale(1); }
-          50% { opacity: 0.5; transform: scale(1.05); }
+          0%,
+          100% {
+            opacity: 1;
+            transform: scale(1);
+          }
+          50% {
+            opacity: 0.5;
+            transform: scale(1.05);
+          }
         }
-        .animate-pulse-custom { animation: pulse-custom 0.6s ease-in-out 5; }
+        .animate-pulse-custom {
+          animation: pulse-custom 0.6s ease-in-out 5;
+        }
 
-        * { box-sizing: border-box; }
-        html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; }
+        * {
+          box-sizing: border-box;
+        }
+        html,
+        body {
+          width: 100%;
+          height: 100%;
+          margin: 0;
+          padding: 0;
+          overflow: hidden;
+        }
       `}</style>
     </div>
   );

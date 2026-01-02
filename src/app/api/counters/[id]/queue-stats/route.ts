@@ -1,10 +1,10 @@
-// app/api/queue-stats/[id]/route.ts  (example path)
+// app/api/queue-stats/[id]/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const { id } = await params;
@@ -13,7 +13,7 @@ export async function GET(
     if (Number.isNaN(counterid)) {
       return NextResponse.json(
         { status: "error", message: "Invalid counter id" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -24,7 +24,7 @@ export async function GET(
     if (!counter) {
       return NextResponse.json(
         { status: "error", message: "Counter not found" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -34,7 +34,7 @@ export async function GET(
       counter.AssignedService2,
       counter.AssignedService3,
       counter.AssignedService4,
-    ].filter((sid) => sid > 0);
+    ].filter((sid) => typeof sid === "number" && sid > 0);
 
     if (serviceIds.length === 0) {
       return NextResponse.json({
@@ -44,25 +44,55 @@ export async function GET(
       });
     }
 
-    // Run both counts in parallel (minor speedup)
-    const [totalQueue, served] = await Promise.all([
-      prisma.queue.count({
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    // Group by service fields to respect transferred tickets
+    const [queueGroups, servedGroups] = await Promise.all([
+      prisma.queue.groupBy({
+        by: ["ServiceID", "TransferredServiceID", "TransferredTicket"],
+        _count: true,
         where: {
-          ServiceID: { in: serviceIds },
           Called: 0,
           Missed: 0,
+          canceled_by_user: false,
         },
       }),
-      prisma.queue.count({
+      prisma.queue.groupBy({
+        by: ["ServiceID", "TransferredServiceID", "TransferredTicket"],
+        _count: true,
         where: {
-          ServiceID: { in: serviceIds },
           Called: 1,
           CreatedDateTime: {
-            gte: new Date(new Date().setHours(0, 0, 0, 0)),
+            gte: startOfToday,
           },
         },
       }),
     ]);
+
+    const totalQueue = queueGroups.reduce((acc, row) => {
+      const effectiveServiceId =
+        row.TransferredTicket === 1 && row.TransferredServiceID !== null
+          ? row.TransferredServiceID
+          : row.ServiceID;
+
+      if (serviceIds.includes(effectiveServiceId)) {
+        return acc + row._count;
+      }
+      return acc;
+    }, 0);
+
+    const served = servedGroups.reduce((acc, row) => {
+      const effectiveServiceId =
+        row.TransferredTicket === 1 && row.TransferredServiceID !== null
+          ? row.TransferredServiceID
+          : row.ServiceID;
+
+      if (serviceIds.includes(effectiveServiceId)) {
+        return acc + row._count;
+      }
+      return acc;
+    }, 0);
 
     return NextResponse.json({
       status: "success",
@@ -73,7 +103,7 @@ export async function GET(
     console.error("Error fetching queue stats:", error);
     return NextResponse.json(
       { status: "error", message: "Failed to fetch queue stats" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

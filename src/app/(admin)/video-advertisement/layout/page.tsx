@@ -13,7 +13,7 @@ export default function DisplayLayoutPage() {
   useEffect(() => {
     try {
       channelRef.current = new BroadcastChannel("video-volume");
-    } catch (err) {
+    } catch {
       console.warn("BroadcastChannel not supported");
     }
     return () => {
@@ -49,7 +49,7 @@ export default function DisplayLayoutPage() {
         newLayout === "design1"
           ? "Design 1 (Red Theme)"
           : "Design 2 (Purple Theme)"
-      }`
+      }`,
     );
     setLoading(false);
   };
@@ -108,6 +108,7 @@ export default function DisplayLayoutPage() {
                   {/* Left - Video + Waiting */}
                   <div className="w-1/3 flex flex-col gap-1.5 sm:gap-2 h-full">
                     <div className="flex-1 bg-red-900 rounded border-[3px] border-red-700" />
+                    {/* Waiting block preview (matches real design1) */}
                     <div className="h-20 sm:h-24 bg-white rounded border-[3px] border-red-700 flex flex-col overflow-hidden">
                       <div className="h-7 sm:h-8 bg-gradient-to-r from-red-700 to-red-600 flex items-center justify-center">
                         <span className="text-[10px] sm:text-xs font-black text-white uppercase">
@@ -115,13 +116,13 @@ export default function DisplayLayoutPage() {
                         </span>
                       </div>
                       <div className="flex-1 grid grid-cols-3 gap-1 p-1.5 sm:p-2">
-                        {["A", "C", "R"].map((dept, i) => (
+                        {["ACC", "CASH", "REG"].map((dept, i) => (
                           <div key={i} className="space-y-0.5 sm:space-y-1">
                             <div className="h-3 bg-gradient-to-r from-red-700 to-red-600 rounded text-[9px] sm:text-[10px] text-white text-center font-bold">
                               {dept}
                             </div>
                             <div className="h-4 bg-yellow-400 text-gray-900 text-[9px] sm:text-[10px] font-black text-center rounded">
-                              REQ001
+                              ENR1000
                             </div>
                           </div>
                         ))}
@@ -129,35 +130,44 @@ export default function DisplayLayoutPage() {
                     </div>
                   </div>
 
-                  {/* Right - 2x4 Counter Grid */}
-                  <div className="w-2/3 grid grid-cols-2 gap-1.5 sm:gap-2 h-full">
-                    {[1, 2, 3, 4].map((i) => (
+                  {/* Right - single column of wide rows (ticket first) */}
+                  <div className="w-2/3 flex flex-col gap-1.5 sm:gap-2 h-full">
+                    {[1, 2, 3].map((i) => (
                       <div
                         key={i}
-                        className="flex flex-col bg-gradient-to-br from-white to-gray-50 rounded border-[3px] border-red-700 overflow-hidden h-full"
+                        className="flex bg-gradient-to-br from-white to-gray-50 rounded border-[3px] border-red-700 overflow-hidden h-full"
                       >
-                        <div className="bg-gradient-to-r from-red-700 to-red-600 h-12 sm:h-14 flex flex-col justify-center px-2.5 sm:px-3 border-b-2 border-red-900">
-                          <span className="text-[10px] sm:text-xs text-white uppercase font-bold">
-                            COUNTER
+                        {/* Counter bubble */}
+                        <div className="w-12 sm:w-14 bg-gradient-to-b from-red-700 to-red-800 flex flex-col items-center justify-center border-r-2 border-red-900 px-1.5">
+                          <span className="text-[9px] sm:text-[10px] text-white uppercase font-bold">
+                            CNT
                           </span>
-                          <span className="text-xl sm:text-2xl font-black text-white">
+                          <span className="text-lg sm:text-xl font-black text-white">
                             {i}
                           </span>
                         </div>
-                        <div className="h-10 sm:h-12 bg-gray-50 px-2.5 sm:px-3 py-1.5 sm:py-2 border-b-2 border-gray-300 flex flex-col justify-center">
-                          <span className="text-[10px] sm:text-xs text-gray-600 uppercase font-bold">
-                            Service
-                          </span>
-                          <span className="text-xs sm:text-sm font-bold text-gray-800">
-                            Request
-                          </span>
-                        </div>
-                        <div className="flex-1 min-h-16 sm:min-h-20 bg-gradient-to-b from-white to-gray-100 flex flex-col items-center justify-center px-2.5 sm:px-3 py-2 sm:py-3">
-                          <span className="text-[10px] sm:text-xs text-red-700 uppercase font-bold mb-1.5 sm:mb-2">
-                            Now Serving
-                          </span>
-                          <div className="bg-gradient-to-br from-red-700 via-red-600 to-red-800 text-white px-3 sm:px-4 py-2 sm:py-3 rounded-lg text-base sm:text-xl font-black w-full text-center shadow-lg">
-                            REQ005
+
+                        {/* Ticket + Service */}
+                        <div className="flex-1 flex flex-col justify-center px-2.5 sm:px-3 py-1.5 sm:py-2">
+                          <div className="flex items-center gap-2 sm:gap-3">
+                            {/* Ticket wide */}
+                            <div className="flex-1">
+                              <span className="text-[9px] sm:text-[10px] text-gray-600 uppercase font-bold">
+                                Ticket
+                              </span>
+                              <div className="mt-0.5 bg-slate-900 text-white rounded px-2 py-1 text-xs sm:text-sm font-black tracking-[0.25em] text-center">
+                                ENR10{i}2
+                              </div>
+                            </div>
+                            {/* Service narrow */}
+                            <div className="w-24 sm:w-32">
+                              <span className="text-[9px] sm:text-[10px] text-gray-600 uppercase font-bold">
+                                Service
+                              </span>
+                              <div className="mt-0.5 bg-white border border-gray-300 rounded px-2 py-1 text-[10px] sm:text-xs font-semibold text-gray-800 truncate">
+                                Enrollment
+                              </div>
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -180,8 +190,8 @@ export default function DisplayLayoutPage() {
                   Design 1 - Red Theme
                 </p>
                 <p className="text-[11px] sm:text-xs text-muted-foreground mt-1">
-                  Classic 2-column layout: video/waiting left (33%), 8 counters
-                  right (67%)
+                  Classic layout: video + waiting left, tall single-column
+                  counter list right with big ticket numbers.
                 </p>
               </div>
             </button>
@@ -220,27 +230,24 @@ export default function DisplayLayoutPage() {
                     {/* Video */}
                     <div className="flex-1 bg-white rounded-2xl border-4 border-purple-500 shadow-2xl" />
 
-                    {/* Waiting */}
-                    <div className="h-24 sm:h-28 bg-white rounded-2xl border-l-4 border-purple-500 p-2.5 sm:p-3 shadow-lg flex flex-col">
-                      <div className="text-center text-purple-700 font-black text-[11px] sm:text-sm mb-1.5 sm:mb-2 uppercase tracking-wider">
-                        WAITING
+                    {/* Waiting – now same style as Design 1 */}
+                    <div className="h-24 sm:h-28 bg-white rounded-xl border border-border shadow-sm flex flex-col overflow-hidden">
+                      <div className="h-7 sm:h-8 bg-gradient-to-r from-purple-600 to-pink-600 flex items-center justify-center">
+                        <span className="text-[10px] sm:text-xs font-black text-white uppercase">
+                          WAITING
+                        </span>
                       </div>
-                      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 flex-1">
-                        {["Accounting", "Cashier", "Register"].map(
-                          (dept, i) => (
-                            <div key={i} className="space-y-0.5 sm:space-y-1">
-                              <div className="bg-gradient-to-r from-purple-600 to-pink-600 text-white py-0.5 sm:py-1 px-1 rounded font-bold text-[9px] sm:text-[10px] text-center uppercase">
-                                {dept.slice(0, 3)}
-                              </div>
-                              <div className="py-1 sm:py-1.5 bg-yellow-400 text-gray-900 font-black text-xs sm:text-sm text-center rounded shadow">
-                                PAY200
-                              </div>
-                              <div className="py-0.5 sm:py-1 bg-blue-200 text-blue-900 font-black text-[9px] sm:text-[11px] text-center rounded">
-                                REQ004
-                              </div>
+                      <div className="flex-1 grid grid-cols-3 gap-1 p-1.5 sm:p-2">
+                        {["ACC", "CASH", "REG"].map((dept, i) => (
+                          <div key={i} className="space-y-0.5 sm:space-y-1">
+                            <div className="h-3 bg-gradient-to-r from-purple-600 to-pink-600 rounded text-[9px] sm:text-[10px] text-white text-center font-bold">
+                              {dept}
                             </div>
-                          )
-                        )}
+                            <div className="h-4 bg-yellow-400 text-gray-900 text-[9px] sm:text-[10px] font-black text-center rounded">
+                              ENR1000
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   </div>
@@ -289,7 +296,7 @@ export default function DisplayLayoutPage() {
                               </span>
                               {i === 1 ? (
                                 <div className="w-full bg-gradient-to-br from-purple-600 to-pink-600 text-white rounded px-1.5 sm:px-2 py-1.5 text-center font-black text-xs sm:text-sm shadow">
-                                  REQ005
+                                  ENR1022
                                 </div>
                               ) : (
                                 <div className="w-full bg-gray-100 text-gray-300 rounded px-1.5 sm:px-2 py-1.5 text-center font-bold text-[10px] sm:text-[11px]">
@@ -319,8 +326,8 @@ export default function DisplayLayoutPage() {
                   Design 2 - Purple Theme
                 </p>
                 <p className="text-[11px] sm:text-xs text-muted-foreground mt-1">
-                  Modern layout: video top-left (40%), compact 8-counter table
-                  right (60%)
+                  Modern layout: video + shared waiting left, compact 8-counter
+                  table right.
                 </p>
               </div>
             </button>

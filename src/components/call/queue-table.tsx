@@ -12,9 +12,9 @@ export type Queue = {
 };
 
 export default function QueueTable({ queues }: { queues: Queue[] }) {
-  if (queues?.length === 0) {
+  if (!queues || queues.length === 0) {
     return (
-      <div className="text-center py-12 text-gray-400">
+      <div className="text-center py-12 text-muted-foreground">
         <p className="text-lg">No records found for today</p>
       </div>
     );
@@ -23,74 +23,89 @@ export default function QueueTable({ queues }: { queues: Queue[] }) {
   const getStatusStyles = (status: string) => {
     switch (status) {
       case "Called":
-        return "bg-green-600/20 text-green-400 border border-green-600/50";
+        return "bg-emerald-500/10 text-emerald-500 border border-emerald-500/40";
       case "Waiting":
-        return "bg-yellow-600/20 text-yellow-400 border border-yellow-600/50";
+        return "bg-amber-500/10 text-amber-500 border border-amber-500/40";
       default:
-        return "bg-red-600/20 text-red-400 border border-red-600/50";
+        return "bg-red-500/10 text-red-500 border border-red-500/40";
     }
   };
 
   return (
     <div className="w-full overflow-x-auto">
-      <table className="w-full">
+      <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-gray-700 bg-gray-900">
-            <th className="px-6 py-4 text-left text-sm font-semibold">Queue ID</th>
-            <th className="px-6 py-4 text-left text-sm font-semibold">Ticket</th>
-            <th className="px-6 py-4 text-left text-sm font-semibold">Service</th>
-            <th className="px-6 py-4 text-left text-sm font-semibold">Status</th>
-            <th className="px-6 py-4 text-left text-sm font-semibold">Queued</th>
-            <th className="px-6 py-4 text-left text-sm font-semibold">Called</th>
+          <tr className="border-b border-border bg-muted/60">
+            <th className="px-4 sm:px-6 py-3 text-left font-semibold text-muted-foreground">
+              Queue ID
+            </th>
+            <th className="px-4 sm:px-6 py-3 text-left font-semibold text-muted-foreground">
+              Ticket
+            </th>
+            <th className="px-4 sm:px-6 py-3 text-left font-semibold text-muted-foreground">
+              Service
+            </th>
+            <th className="px-4 sm:px-6 py-3 text-left font-semibold text-muted-foreground">
+              Status
+            </th>
+            <th className="px-4 sm:px-6 py-3 text-left font-semibold text-muted-foreground">
+              Queued
+            </th>
+            <th className="px-4 sm:px-6 py-3 text-left font-semibold text-muted-foreground">
+              Called
+            </th>
           </tr>
         </thead>
         <tbody>
           {queues.map((q, idx) => {
             const key = `${q.QueueID}-${q.Status}-${q.CreatedDateTime ?? ""}-${q.CalledDateTime ?? ""}-${idx}`;
+
             return (
               <tr
                 key={key}
-                className="border-b border-gray-700 hover:bg-gray-800/50 transition-colors"
+                className="border-b border-border/60 hover:bg-accent/40 transition-colors"
               >
-                <td className="px-6 py-4 font-semibold text-blue-400">{q.QueueID}</td>
+                <td className="px-4 sm:px-6 py-3 font-semibold text-primary">
+                  {q.QueueID}
+                </td>
 
-                <td className="px-6 py-4 font-medium">
+                <td className="px-4 sm:px-6 py-3">
                   {q.TicketNumber ? (
-                    <code className="px-2 py-1 bg-gray-800 text-gray-300 rounded text-sm font-mono">
+                    <code className="px-2 py-1 rounded bg-muted text-foreground text-xs sm:text-sm font-mono">
                       {q.TicketNumber}
                     </code>
                   ) : (
-                    <span className="text-gray-500">—</span>
+                    <span className="text-muted-foreground">—</span>
                   )}
                 </td>
 
-                <td className="px-6 py-4">
+                <td className="px-4 sm:px-6 py-3">
                   {q.ServiceName ? (
-                    <span className="px-2 py-1 bg-blue-900/50 text-blue-200 rounded text-xs">
+                    <span className="inline-flex items-center px-2 py-1 rounded bg-primary/10 text-primary text-xs sm:text-sm">
                       {q.ServiceName}
                     </span>
                   ) : (
-                    <span className="text-gray-500">—</span>
+                    <span className="text-muted-foreground">—</span>
                   )}
                 </td>
 
-                <td className="px-6 py-4">
+                <td className="px-4 sm:px-6 py-3">
                   <span
-                    className={`px-3 py-1 rounded text-sm font-medium ${getStatusStyles(
-                      q.Status
+                    className={`inline-flex items-center px-3 py-1 rounded-full text-xs sm:text-sm font-medium ${getStatusStyles(
+                      q.Status,
                     )}`}
                   >
                     {q.Status}
                   </span>
                 </td>
 
-                <td className="px-6 py-4 text-sm text-gray-300">
+                <td className="px-4 sm:px-6 py-3 text-xs sm:text-sm text-foreground">
                   {q.CreatedDateTime
                     ? new Date(q.CreatedDateTime).toLocaleString()
                     : "—"}
                 </td>
 
-                <td className="px-6 py-4 text-sm text-gray-400">
+                <td className="px-4 sm:px-6 py-3 text-xs sm:text-sm text-muted-foreground">
                   {q.CalledDateTime
                     ? new Date(q.CalledDateTime).toLocaleString()
                     : "—"}
