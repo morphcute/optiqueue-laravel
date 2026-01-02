@@ -1,4 +1,6 @@
 // src/app/page.tsx
+
+import type { ReactElement } from "react";
 import { Metadata } from "next";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,7 +49,7 @@ const defaultSettings = {
 };
 
 // Icon mapping
-const iconMap: Record<string, JSX.Element> = {
+const iconMap: Record<string, ReactElement> = {
   clock: (
     <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
