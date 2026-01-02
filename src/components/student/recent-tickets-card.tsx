@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { StudentTicketDialog } from "@/components/student/student-ticket-dialog";
+import { Clock, Users, Ticket, ChevronRight } from "lucide-react";
 
 interface RecentTicket {
   id: number;
@@ -11,6 +12,9 @@ interface RecentTicket {
   serviceName: string;
   departmentName: string;
   createdAt: string;
+  position?: number;
+  waiting?: number;
+  status?: "waiting" | "called" | "serving" | "completed";
 }
 
 interface Props {
@@ -26,36 +30,181 @@ export function RecentTicketsCard({ tickets }: Props) {
     setDialogOpen(true);
   };
 
+  const getStatusConfig = (status?: string) => {
+    switch (status) {
+      case "called":
+        return {
+          label: "Called",
+          color: "bg-amber-500/20 text-amber-400 border-amber-500/30",
+          glow: "shadow-amber-500/20",
+          pulse: true,
+        };
+      case "serving":
+        return {
+          label: "Serving",
+          color: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30",
+          glow: "shadow-emerald-500/20",
+          pulse: true,
+        };
+      case "completed":
+        return {
+          label: "Completed",
+          color: "bg-slate-500/20 text-slate-400 border-slate-500/30",
+          glow: "",
+          pulse: false,
+        };
+      default:
+        return {
+          label: "Waiting",
+          color: "bg-blue-500/20 text-blue-400 border-blue-500/30",
+          glow: "shadow-blue-500/20",
+          pulse: false,
+        };
+    }
+  };
+
+  if (tickets.length === 0) {
+    return (
+      <Card className="border-slate-700/40 bg-slate-800/30">
+        <CardHeader className="pb-4">
+          <CardTitle className="text-base font-semibold text-slate-50 flex items-center gap-2">
+            <Ticket className="h-4 w-4 text-blue-400" />
+            Recent Tickets
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-col items-center justify-center py-8 text-center">
+            <div className="mb-3 rounded-full bg-slate-800/60 p-4">
+              <Ticket className="h-8 w-8 text-slate-600" />
+            </div>
+            <p className="text-sm font-medium text-slate-400">No recent tickets</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Your queue tickets will appear here
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Recent Tickets</CardTitle>
+      <Card className="border-slate-700/40 bg-slate-800/30">
+        <CardHeader className="pb-4">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-base font-semibold text-slate-50 flex items-center gap-2">
+              <Ticket className="h-4 w-4 text-blue-400" />
+              Recent Tickets
+            </CardTitle>
+            <span className="text-xs text-slate-500">
+              {tickets.length} {tickets.length === 1 ? "ticket" : "tickets"}
+            </span>
+          </div>
         </CardHeader>
-        <CardContent className="space-y-3">
-          {tickets.map((ticket) => (
-            <button
-              key={ticket.id}
-              onClick={() => openTicket(ticket.id)}
-              className="w-full rounded-lg border bg-gray-50 px-3 py-3 text-left text-sm transition hover:-translate-y-[1px] hover:border-blue-500/60 hover:bg-blue-50/60 dark:bg-gray-800 dark:hover:bg-gray-800/80"
-              type="button"
-            >
-              <div className="mb-1 flex items-center justify-between">
-                <span className="font-mono text-lg font-bold text-blue-600 dark:text-blue-400">
-                  {ticket.ticketNumber}
-                </span>
-                <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] uppercase tracking-[0.16em] text-gray-700 dark:bg-gray-700 dark:text-gray-300">
-                  waiting
-                </span>
-              </div>
-              <p className="text-xs text-gray-600 dark:text-gray-400">
-                {ticket.serviceName} · {ticket.departmentName}
-              </p>
-              <p className="text-[11px] text-gray-500 dark:text-gray-500">
-                {new Date(ticket.createdAt).toLocaleString()}
-              </p>
-            </button>
-          ))}
+        <CardContent className="space-y-2.5">
+          {tickets.map((ticket) => {
+            const statusConfig = getStatusConfig(ticket.status);
+            const isActive = ticket.status === "waiting" || ticket.status === "called";
+
+            return (
+              <button
+                key={ticket.id}
+                onClick={() => openTicket(ticket.id)}
+                className={`group relative w-full overflow-hidden rounded-xl border bg-gradient-to-br transition-all duration-300 hover:-translate-y-0.5 ${
+                  isActive
+                    ? "border-slate-700/60 from-slate-800/80 to-slate-800/60 hover:border-blue-500/50 hover:shadow-lg " + statusConfig.glow
+                    : "border-slate-700/40 from-slate-800/60 to-slate-800/40 hover:border-slate-600/50"
+                }`}
+                type="button"
+              >
+                {/* Animated gradient overlay for active tickets */}
+                {isActive && (
+                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-blue-500/5 to-transparent translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000" />
+                )}
+
+                <div className="relative p-4">
+                  {/* Header: Ticket Number & Status */}
+                  <div className="mb-3 flex items-start justify-between">
+                    <div>
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="font-mono text-2xl font-black tracking-wide text-blue-400 group-hover:text-blue-300 transition-colors">
+                          {ticket.ticketNumber}
+                        </span>
+                        {statusConfig.pulse && (
+                          <div className="relative flex h-2 w-2">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
+                          </div>
+                        )}
+                      </div>
+                      <p className="text-xs font-medium text-slate-400">
+                        {ticket.serviceName}
+                      </p>
+                    </div>
+
+                    <span
+                      className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] ${statusConfig.color}`}
+                    >
+                      {statusConfig.label}
+                    </span>
+                  </div>
+
+                  {/* Queue Stats */}
+                  {isActive && (ticket.position !== undefined || ticket.waiting !== undefined) && (
+                    <div className="mb-3 grid grid-cols-2 gap-2">
+                      {ticket.position !== undefined && (
+                        <div className="rounded-lg border border-slate-700/50 bg-slate-900/50 px-3 py-2">
+                          <p className="text-[10px] text-slate-500 mb-0.5">Position</p>
+                          <p className="text-base font-bold text-slate-200">
+                            #{ticket.position}
+                          </p>
+                        </div>
+                      )}
+                      {ticket.waiting !== undefined && (
+                        <div className="rounded-lg border border-slate-700/50 bg-slate-900/50 px-3 py-2">
+                          <p className="text-[10px] text-slate-500 mb-0.5 flex items-center gap-1">
+                            <Users className="h-3 w-3" />
+                            Ahead
+                          </p>
+                          <p className="text-base font-bold text-slate-200">
+                            {ticket.waiting}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Footer: Department & Time */}
+                  <div className="flex items-center justify-between border-t border-slate-700/30 pt-2.5 mt-2.5">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs text-slate-500 mb-0.5">Department</p>
+                      <p className="text-xs font-medium text-slate-300 truncate">
+                        {ticket.departmentName}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 ml-2">
+                      <div className="text-right">
+                        <p className="text-[10px] text-slate-500 flex items-center justify-end gap-1">
+                          <Clock className="h-3 w-3" />
+                          {new Date(ticket.createdAt).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </p>
+                      </div>
+                      <ChevronRight className="h-4 w-4 text-slate-600 group-hover:text-blue-400 transition-colors" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Active indicator line */}
+                {isActive && (
+                  <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-blue-500 to-transparent" />
+                )}
+              </button>
+            );
+          })}
         </CardContent>
       </Card>
 
