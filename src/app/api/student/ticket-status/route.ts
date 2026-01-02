@@ -1,4 +1,3 @@
-// src/app/api/student/ticket-status/route.ts
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
@@ -16,7 +15,7 @@ export async function GET(req: Request) {
       );
     }
 
-    // Load student ticket with its queue + service
+    // Load student ticket with its queue
     const ticket = await prisma.studentTicket.findUnique({
       where: { id: Number(ticketId) },
       include: {
@@ -33,29 +32,7 @@ export async function GET(req: Request) {
 
     const queue = ticket.queue;
 
-    // Determine ticket status based on queue state
-    let ticketStatus = ticket.status; // Start with current status
-
-    if (queue.canceled_by_user) {
-      ticketStatus = "canceled";
-    } else if (queue.Missed === 1) {
-      ticketStatus = "no_show";
-    } else if (queue.Called === 1) {
-      // Queue has been called - update to "called" or "completed"
-      ticketStatus = "completed"; // Change from "called" to "completed" for better UX
-    } else {
-      ticketStatus = "waiting";
-    }
-
-    // Update StudentTicket status if it changed
-    if (ticketStatus !== ticket.status) {
-      await prisma.studentTicket.update({
-        where: { id: Number(ticketId) },
-        data: { status: ticketStatus },
-      });
-    }
-
-    // Limit to today's queues (same as public-status)
+    // Limit to today's queues
     const now = new Date();
     const startOfDay = new Date(
       now.getFullYear(),
@@ -76,7 +53,64 @@ export async function GET(req: Request) {
       999
     );
 
-    // 1) Total waiting for this service (like public page "Waiting: 39")
+    // Find the latest Called = 1 for this service (the only one that should be "serving")
+    const latestCalled = await prisma.queue.findFirst({
+      where: {
+        ServiceID: queue.ServiceID,
+        CreatedDateTime: {
+          gte: startOfDay,
+          lte: endOfDay,
+        },
+        Called: 1,
+      },
+      orderBy: {
+        CreatedDateTime: "desc", // newest called ticket
+      },
+      select: {
+        QueueID: true,
+        TicketNumber: true,
+        CreatedDateTime: true,
+      },
+    });
+
+    // ---- STATUS DERIVATION (using CreatedDateTime) ----
+    let ticketStatus = ticket.status;
+    const called = queue.Called; // 0 or 1
+
+    if (queue.canceled_by_user) {
+      ticketStatus = "canceled";
+    } else if (queue.Missed === 1) {
+      ticketStatus = "no_show";
+    } else if (
+      // Only the most recently called ticket is "serving"
+      queue.Called === 1 &&
+      latestCalled &&
+      queue.QueueID === latestCalled.QueueID
+    ) {
+      ticketStatus = "serving";
+    } else if (
+      latestCalled &&
+      queue.CreatedDateTime < latestCalled.CreatedDateTime
+    ) {
+      // This ticket was created before the latest called ticket -> it has already been served
+      ticketStatus = "completed";
+    } else {
+      ticketStatus = "waiting";
+    }
+
+    // Persist status on student_ticket if it changed
+    if (ticketStatus !== ticket.status) {
+      await prisma.studentTicket.update({
+        where: { id: Number(ticketId) },
+        data: {
+          status: ticketStatus,
+          completedAt:
+            ticketStatus === "completed" ? new Date() : ticket.completedAt,
+        },
+      });
+    }
+
+    // 1) Total waiting for this service
     const totalWaiting = await prisma.queue.count({
       where: {
         ServiceID: queue.ServiceID,
@@ -91,7 +125,7 @@ export async function GET(req: Request) {
       },
     });
 
-    // 2) This ticket's position and "ahead of you" based on queue order
+    // 2) This ticket's position & "ahead of you"
     const serviceQueues = await prisma.queue.findMany({
       where: {
         ServiceID: queue.ServiceID,
@@ -105,7 +139,7 @@ export async function GET(req: Request) {
         was_no_show: false,
       },
       orderBy: {
-        CreatedDateTime: "asc", // same ordering as public-status
+        CreatedDateTime: "asc",
       },
       select: {
         QueueID: true,
@@ -122,7 +156,9 @@ export async function GET(req: Request) {
       ticketNumber: ticket.ticketNumber,
       departmentName: ticket.departmentName,
       serviceName: ticket.serviceName,
-      ticketStatus: ticketStatus, // ← Returns synced status
+      ticketStatus,
+      called, // 0 or 1
+      currentServingTicketNumber: latestCalled?.TicketNumber || null,
       totalWaiting,
       position,
       waitingAhead,

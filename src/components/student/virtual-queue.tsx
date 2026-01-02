@@ -58,7 +58,7 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
   const [activeTicket, setActiveTicket] = useState<ActiveTicket | null>(null);
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-  const [collapsedDepts, setCollapsedDepts] = useState<Set<number>>(new Set());
+  const [expandedDepts, setExpandedDepts] = useState<Set<number>>(new Set()); // collapsed by default
   const [joining, setJoining] = useState(false);
 
   // Load departments on mount
@@ -107,15 +107,16 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
     loadAllServices();
   }, [departments]);
 
+  // Toggle expanded department set
   const toggleDepartment = (deptId: number) => {
-    setCollapsedDepts((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(deptId)) {
-        newSet.delete(deptId);
+    setExpandedDepts((prev) => {
+      const next = new Set(prev);
+      if (next.has(deptId)) {
+        next.delete(deptId); // collapse
       } else {
-        newSet.add(deptId);
+        next.add(deptId); // expand
       }
-      return newSet;
+      return next;
     });
   };
 
@@ -323,7 +324,6 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
   if (step === "confirm" && selectedService && selectedDepartment) {
     return (
       <div className="space-y-5">
-        {/* Back Button */}
         <button
           onClick={goBack}
           className="flex items-center gap-2 text-sm text-slate-400 transition hover:text-slate-200"
@@ -342,7 +342,6 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
             </p>
           </div>
 
-          {/* Selection Summary */}
           <div className="space-y-4 rounded-xl border border-blue-500/30 bg-blue-500/5 p-5">
             <div>
               <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-blue-300">
@@ -365,7 +364,6 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
             </div>
           </div>
 
-          {/* Credit Usage Info */}
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-amber-500/20">
@@ -393,7 +391,6 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
             </div>
           </div>
 
-          {/* Action Buttons */}
           <div className="flex gap-3">
             <Button
               variant="outline"
@@ -463,7 +460,7 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
         )}
       </div>
 
-      {/* Loading State */}
+      {/* Loading / Empty / List */}
       {loading ? (
         <div className="flex items-center justify-center py-12">
           <div className="text-center">
@@ -488,7 +485,7 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
       ) : (
         <div className="max-h-[500px] space-y-3 overflow-y-auto pr-1 scrollbar-thin scrollbar-track-slate-800/50 scrollbar-thumb-slate-700">
           {filteredDepartments.map((dept) => {
-            const isCollapsed = collapsedDepts.has(dept.departmentId);
+            const isExpanded = expandedDepts.has(dept.departmentId);
 
             return (
               <div
@@ -517,7 +514,7 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
                       </svg>
                     </div>
                     <div>
-                      <h3 className="text-sm font-bold text-slate-50">
+                      <h3 className="text-sm font.bold text-slate-50">
                         {dept.departmentName}
                       </h3>
                       <p className="mt-0.5 text-xs text-slate-400">
@@ -527,14 +524,14 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {!isCollapsed && (
+                    {isExpanded && (
                       <span className="rounded-full bg-blue-600/20 px-2.5 py-1 text-xs font-semibold text-blue-400">
                         Open
                       </span>
                     )}
                     <svg
                       className={`h-5 w-5 text-slate-400 transition-transform ${
-                        isCollapsed ? "" : "rotate-180"
+                        isExpanded ? "rotate-180" : ""
                       }`}
                       fill="none"
                       stroke="currentColor"
@@ -551,7 +548,7 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
                 </button>
 
                 {/* Services List */}
-                {!isCollapsed && (
+                {isExpanded && (
                   <div className="border-t border-slate-700/30 bg-slate-900/30">
                     <div className="space-y-1 p-3">
                       {dept.services.map((service) => (

@@ -10,7 +10,14 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Users, CheckCircle2, Clock, AlertCircle, Building2, Sparkles } from "lucide-react";
+import {
+  Users,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  Building2,
+  Sparkles,
+} from "lucide-react";
 
 interface StudentTicketDialogProps {
   ticketId: number | null;
@@ -27,6 +34,7 @@ interface TicketStatus {
   position: number;
   waitingAhead: number;
   createdAt: string;
+  status?: string; // 'waiting' | 'serving' | 'completed' | 'no_show' | 'canceled'
 }
 
 export function StudentTicketDialog({
@@ -60,6 +68,7 @@ export function StudentTicketDialog({
             position: data.position,
             waitingAhead: data.waitingAhead,
             createdAt: data.createdAt,
+            status: data.ticketStatus, // from API
           });
         }
       } catch (e) {
@@ -81,31 +90,48 @@ export function StudentTicketDialog({
     onOpenChange(v);
   };
 
-  const isNearTurn = !!status && status.waitingAhead <= 3;
-  const isYourTurn = !!status && status.waitingAhead === 0;
+  // Flags with clear precedence:
+  // 1) serving
+  // 2) completed
+  // 3) near turn
+  const isYourTurn = !!status && status.status === "serving";
 
-  const waitingText =
-    status && status.waitingAhead === 0
-      ? "Ikaw na ang susunod."
-      : status
-      ? `${status.waitingAhead} ${
-          status.waitingAhead === 1 ? "person" : "people"
-        } waiting ahead.`
-      : "";
+  const isCompleted = !!status && status.status === "completed";
+
+  const isNearTurn =
+    !!status &&
+    !isYourTurn &&
+    !isCompleted &&
+    status.waitingAhead <= 3 &&
+    status.waitingAhead > 0;
+
+  const waitingText = !status
+    ? ""
+    : isCompleted
+    ? "Your ticket has been completed"
+    : isYourTurn
+    ? "You are now being served"
+    : `${status.waitingAhead} ${
+        status.waitingAhead === 1 ? "person" : "people"
+      } waiting ahead.`;
 
   return (
     <Dialog open={open} onOpenChange={closeDialog}>
       <DialogContent className="w-full max-w-xs sm:max-w-md border-slate-700/40 bg-slate-900">
         <DialogHeader className="space-y-2">
           <div className="flex items-center justify-center mb-2">
-            <div className={`flex h-12 w-12 items-center justify-center rounded-full transition-all ${
-              isYourTurn 
-                ? "bg-emerald-500/20 animate-pulse" 
-                : "bg-blue-500/20"
-            }`}>
-              <Sparkles className={`h-6 w-6 ${
-                isYourTurn ? "text-emerald-400" : "text-blue-400"
-              }`} />
+            <div
+              className={`flex h-12 w-12 items-center justify-center rounded-full transition-all ${
+                isYourTurn
+                  ? "bg-emerald-500/20 animate-pulse"
+                  : "bg-blue-500/20"
+              }`}
+            >
+              <Sparkles
+                className={`h-6 w-6 ${
+                  isYourTurn ? "text-emerald-400" : "text-blue-400"
+                }`}
+              />
             </div>
           </div>
           <DialogTitle className="text-center text-lg font-bold text-slate-50">
@@ -122,29 +148,39 @@ export function StudentTicketDialog({
               <div className="h-12 w-12 animate-spin rounded-full border-4 border-slate-700 border-t-blue-500" />
               <div className="absolute inset-0 h-12 w-12 animate-ping rounded-full border-4 border-blue-500/30" />
             </div>
-            <p className="mt-4 text-xs font-medium text-slate-400">Loading ticket...</p>
+            <p className="mt-4 text-xs font-medium text-slate-400">
+              Loading ticket...
+            </p>
           </div>
         ) : !status ? (
           <div className="rounded-lg border border-slate-700/50 bg-slate-800/30 py-8 text-center">
             <AlertCircle className="mx-auto h-10 w-10 text-slate-600 mb-3" />
-            <p className="text-sm font-medium text-slate-400">Ticket not available</p>
-            <p className="mt-1 text-xs text-slate-500">This ticket may have expired</p>
+            <p className="text-sm font-medium text-slate-400">
+              Ticket not available
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              This ticket may have expired
+            </p>
           </div>
         ) : (
           <div className="space-y-4 py-2">
             {/* Status Banner */}
-            <div className={`relative overflow-hidden rounded-xl border px-4 py-3 ${
-              isYourTurn
-                ? "border-emerald-500/50 bg-gradient-to-r from-emerald-500/20 to-emerald-500/10"
-                : "border-slate-700/50 bg-slate-800/50"
-            }`}>
+            <div
+              className={`relative overflow-hidden rounded-xl border px-4 py-3 ${
+                isYourTurn
+                  ? "border-emerald-500/50 bg-gradient-to-r from-emerald-500/20 to-emerald-500/10"
+                  : "border-slate-700/50 bg-slate-800/50"
+              }`}
+            >
               {isYourTurn && (
                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-emerald-400/10 to-transparent animate-shimmer" />
               )}
               <div className="relative flex items-center justify-between text-xs">
-                <div className={`flex items-center gap-2 font-semibold ${
-                  isYourTurn ? "text-emerald-300" : "text-blue-300"
-                }`}>
+                <div
+                  className={`flex items-center gap-2 font-semibold ${
+                    isYourTurn ? "text-emerald-300" : "text-blue-300"
+                  }`}
+                >
                   <CheckCircle2 className="h-4 w-4" />
                   <span>Position #{status.position || 0}</span>
                 </div>
@@ -155,11 +191,38 @@ export function StudentTicketDialog({
               </div>
             </div>
 
+            {/* NOW SERVING Banner */}
+            {isYourTurn && (
+              <div className="relative overflow-hidden rounded-2xl border border-emerald-500/50 bg-gradient-to-r from-emerald-500/30 via-emerald-500/20 to-emerald-500/30 p-4 shadow-lg shadow-emerald-500/20">
+                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-emerald-300/20 to-transparent animate-shimmer" />
+                <div className="relative text-center">
+                  <p className="text-2xl font-black uppercase tracking-[0.3em] text-emerald-300 drop-shadow-[0_0_10px_rgba(52,211,153,0.5)]">
+                    NOW SERVING
+                  </p>
+                  <p className="mt-1 text-xs font-medium text-emerald-200/80">
+                    Please proceed to the counter
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* COMPLETED Banner */}
+            {isCompleted && !isYourTurn && (
+              <div className="relative overflow-hidden rounded-2xl border border-blue-500/50 bg-gradient-to-r from-blue-500/30 via-blue-500/20 to-blue-500/30 p-4 shadow-lg shadow-blue-500/20">
+                <div className="relative text-center">
+                  <p className="text-2xl font-black uppercase tracking-[0.3em] text-blue-300 drop-shadow-[0_0_10px_rgba(59,130,246,0.5)]">
+                    COMPLETED ✓
+                  </p>
+                  <p className="mt-1 text-xs font-medium text-blue-200/80">
+                    Your transaction has been processed
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* Ticket Number - Hero Section */}
             <div className="relative overflow-hidden rounded-2xl border border-blue-500/30 bg-gradient-to-br from-blue-500/20 via-blue-500/10 to-transparent p-6 text-center shadow-lg shadow-blue-500/10">
-              {/* Animated background */}
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_120%,rgba(59,130,246,0.1),transparent)]" />
-              
               <div className="relative">
                 <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-blue-400/80">
                   Ticket Number
@@ -167,8 +230,6 @@ export function StudentTicketDialog({
                 <p className="font-mono text-5xl font-black tracking-[0.15em] text-blue-300 drop-shadow-[0_0_20px_rgba(59,130,246,0.3)]">
                   {status.ticketNumber}
                 </p>
-                
-                {/* Decorative elements */}
                 <div className="absolute -left-4 top-1/2 h-16 w-16 -translate-y-1/2 rounded-full bg-blue-500/10 blur-2xl" />
                 <div className="absolute -right-4 top-1/2 h-16 w-16 -translate-y-1/2 rounded-full bg-blue-500/10 blur-2xl" />
               </div>
@@ -187,16 +248,20 @@ export function StudentTicketDialog({
                   </p>
                 </div>
               </div>
-              
+
               <div className="group relative overflow-hidden rounded-xl border border-slate-700/50 bg-slate-800/60 p-4 transition-all hover:border-slate-600/50 hover:bg-slate-800/80">
                 <div className="absolute inset-0 bg-gradient-to-br from-slate-700/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
                 <div className="relative">
                   <p className="mb-1.5 text-[10px] font-medium uppercase tracking-wider text-slate-500">
                     Ahead of You
                   </p>
-                  <p className={`text-2xl font-bold ${
-                    status.waitingAhead === 0 ? "text-emerald-400" : "text-slate-50"
-                  }`}>
+                  <p
+                    className={`text-2xl font-bold ${
+                      status.waitingAhead === 0
+                        ? "text-emerald-400"
+                        : "text-slate-50"
+                    }`}
+                  >
                     {status.waitingAhead}
                   </p>
                 </div>
@@ -204,51 +269,73 @@ export function StudentTicketDialog({
             </div>
 
             {/* Status Message */}
-            <div className={`text-center rounded-lg px-3 py-2 ${
-              isYourTurn 
-                ? "bg-emerald-500/10 border border-emerald-500/30" 
-                : "bg-slate-800/40"
-            }`}>
-              <p className={`text-xs font-medium ${
-                isYourTurn ? "text-emerald-300" : "text-slate-400"
-              }`}>
+            <div
+              className={`text-center rounded-lg px-3 py-2 ${
+                isCompleted
+                  ? "bg-blue-500/10 border border-blue-500/30"
+                  : isYourTurn
+                  ? "bg-emerald-500/10 border border-emerald-500/30"
+                  : "bg-slate-800/40"
+              }`}
+            >
+              <p
+                className={`text-xs font-medium ${
+                  isCompleted
+                    ? "text-blue-300"
+                    : isYourTurn
+                    ? "text-emerald-300"
+                    : "text-slate-400"
+                }`}
+              >
                 {waitingText}
               </p>
             </div>
 
             {/* Near Turn Warning */}
             {isNearTurn && (
-              <div className={`animate-fade-in rounded-xl border p-4 ${
-                isYourTurn
-                  ? "border-emerald-500/50 bg-gradient-to-br from-emerald-500/20 to-emerald-500/5"
-                  : "border-amber-500/40 bg-gradient-to-br from-amber-500/20 to-amber-500/5"
-              }`}>
+              <div
+                className={`animate-fade-in rounded-xl border p-4 ${
+                  isYourTurn
+                    ? "border-emerald-500/50 bg-gradient-to-br from-emerald-500/20 to-emerald-500/5"
+                    : "border-amber-500/40 bg-gradient-to-br from-amber-500/20 to-amber-500/5"
+                }`}
+              >
                 <div className="flex items-start gap-3">
                   <div className="flex-shrink-0 mt-0.5">
                     <div className="relative flex h-5 w-5">
-                      <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                        isYourTurn ? "bg-emerald-400" : "bg-amber-400"
-                      }`}></span>
-                      <AlertCircle className={`relative h-5 w-5 ${
-                        isYourTurn ? "text-emerald-400" : "text-amber-400"
-                      }`} />
+                      <span
+                        className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                          isYourTurn ? "bg-emerald-400" : "bg-amber-400"
+                        }`}
+                      ></span>
+                      <AlertCircle
+                        className={`relative h-5 w-5 ${
+                          isYourTurn ? "text-emerald-400" : "text-amber-400"
+                        }`}
+                      />
                     </div>
                   </div>
                   <div className="flex-1">
-                    <p className={`text-xs font-semibold mb-1 ${
-                      isYourTurn ? "text-emerald-200" : "text-amber-200"
-                    }`}>
+                    <p
+                      className={`text-xs font-semibold mb-1 ${
+                        isYourTurn ? "text-emerald-200" : "text-amber-200"
+                      }`}
+                    >
                       {isYourTurn
-                        ? "You're next! 🎯"
+                        ? "NOW SERVING 🎯"
                         : status.waitingAhead === 1
-                        ? "Almost your turn! ⏰"
+                        ? "You're next! ⏰"
                         : status.waitingAhead === 2
-                        ? "Get ready! 📍"
-                        : "Your turn is coming up! 🔔"}
+                        ? "Almost your turn! 📍"
+                        : "Get ready! 🔔"}
                     </p>
-                    <p className={`text-[11px] leading-relaxed ${
-                      isYourTurn ? "text-emerald-100/90" : "text-amber-100/90"
-                    }`}>
+                    <p
+                      className={`text-[11px] leading-relaxed ${
+                        isYourTurn
+                          ? "text-emerald-100/90"
+                          : "text-amber-100/90"
+                      }`}
+                    >
                       {isYourTurn
                         ? "Please proceed to the counter immediately. Your ticket is being called."
                         : "Please stay near the counter area and be ready when your number is called."}
@@ -266,7 +353,7 @@ export function StudentTicketDialog({
                   Service Details
                 </span>
               </div>
-              
+
               <div className="space-y-2.5 text-xs">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-slate-500">Department</span>
