@@ -23,9 +23,24 @@ type Props = {
 const defaultSettings: LoginSettings = {
   title: "Welcome to OptiQueue",
   description: "Sign in to manage queues, counters, and analytics.",
-  backgroundUrl:
-    "https://images.pexels.com/photos/1181400/pexels-photo-1181400.jpeg",
+  backgroundUrl: "https://images.pexels.com/photos/1181400/pexels-photo-1181400.jpeg",
   bannerText: "Smart, real-time queuing for modern schools.",
+  loginHeading: "Sign In",
+  loginSubtext: "Access your OptiQueue account to manage queues and services",
+  feature1Title: "Real-Time Tracking",
+  feature1Desc: "Monitor queue positions and wait times instantly across all service counters",
+  feature1Icon: "clock",
+  feature2Title: "Multi-Counter Management",
+  feature2Desc: "Coordinate registrar, cashier, accounting, and other service counters efficiently",
+  feature2Icon: "clipboard",
+  feature3Title: "Data & Analytics",
+  feature3Desc: "Track peak hours, average wait times, and service efficiency metrics",
+  feature3Icon: "chart",
+  registerHeading: "Create Account",
+  registerSubtext: "Join OptiQueue to access our services",
+  footerText: "© 2026 OptiQueue. All rights reserved.",
+  primaryColor: "#3b82f6",
+  accentColor: "#10b981",
 };
 
 export function LoginSettingsDialog({ initial }: Props) {
