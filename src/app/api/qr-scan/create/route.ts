@@ -1,8 +1,5 @@
-// app/api/qr-scan/create/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { prisma } from "@/lib/prisma";
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,7 +9,7 @@ export async function POST(request: NextRequest) {
     if (!token) {
       return NextResponse.json(
         { error: "Token is required" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -45,9 +42,7 @@ export async function POST(request: NextRequest) {
     console.error("Error creating QR scan record:", error);
     return NextResponse.json(
       { error: "Failed to create QR scan record" },
-      { status: 500 }
+      { status: 500 },
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }

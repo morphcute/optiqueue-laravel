@@ -11,6 +11,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  // Find ticket by token
   const queue = await prisma.queue.findUnique({
     where: { token },
     include: {
@@ -28,6 +29,12 @@ export async function GET(request: NextRequest) {
       { status: 404 },
     );
   }
+
+  // Also load QR scan status for this token
+  const qrScan = await prisma.qrScan.findUnique({
+    where: { token },
+    select: { scanned: true, scanned_at: true },
+  });
 
   // Effective service: original vs transferred
   const effectiveServiceId =
@@ -55,9 +62,7 @@ export async function GET(request: NextRequest) {
     },
   });
 
-  const fullTicketNumber = `${queue.PreferredPrefix ?? ""}${
-    queue.TicketNumber
-  }`;
+  const fullTicketNumber = `${queue.PreferredPrefix ?? ""}${queue.TicketNumber}`;
 
   return NextResponse.json({
     status: "success",
@@ -71,6 +76,9 @@ export async function GET(request: NextRequest) {
       canceled_by_user: queue.canceled_by_user,
       CreatedDateTime: queue.CreatedDateTime.toISOString(),
       waitingAhead,
+      // NEW: QR scan info
+      qrScanned: qrScan?.scanned ?? false,
+      qrScannedAt: qrScan?.scanned_at ?? null,
     },
   });
 }

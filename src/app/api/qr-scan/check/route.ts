@@ -1,8 +1,5 @@
-// app/api/qr-scan/check/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { prisma } from "@/lib/prisma";
 
 export async function GET(request: NextRequest) {
   try {
@@ -12,7 +9,7 @@ export async function GET(request: NextRequest) {
     if (!token) {
       return NextResponse.json(
         { error: "Token is required" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -27,7 +24,7 @@ export async function GET(request: NextRequest) {
     if (!qrScan) {
       return NextResponse.json(
         { scanned: false, message: "QR scan record not found" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -39,7 +36,7 @@ export async function GET(request: NextRequest) {
     console.error("Error checking QR scan:", error);
     return NextResponse.json(
       { error: "Failed to check QR scan status" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

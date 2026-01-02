@@ -1,8 +1,5 @@
-// app/api/qr-scan/mark/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { prisma } from "@/lib/prisma";
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,7 +9,7 @@ export async function POST(request: NextRequest) {
     if (!token) {
       return NextResponse.json(
         { error: "Token is required" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -21,37 +18,42 @@ export async function POST(request: NextRequest) {
     });
 
     let alreadyScanned = false;
+    let scanned = false;
 
     if (!existingQrScan) {
-      await prisma.qrScan.create({
+      const created = await prisma.qrScan.create({
         data: {
           token,
           scanned: true,
           scanned_at: new Date(),
         },
       });
+      scanned = created.scanned;
     } else if (!existingQrScan.scanned) {
-      await prisma.qrScan.update({
+      const updated = await prisma.qrScan.update({
         where: { token },
         data: {
           scanned: true,
           scanned_at: new Date(),
         },
       });
+      scanned = updated.scanned;
     } else {
       alreadyScanned = true;
+      scanned = true;
     }
 
     return NextResponse.json({
       success: true,
       alreadyScanned,
+      scanned,
       message: "QR code marked as scanned",
     });
   } catch (error) {
     console.error("Error marking QR scan:", error);
     return NextResponse.json(
       { error: "Failed to mark QR scan" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
