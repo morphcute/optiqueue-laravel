@@ -678,7 +678,7 @@ export default function GenerateTicketPage() {
 
             <div className="bg-slate-700/50 rounded-xl p-3 sm:p-4 mb-4 sm:mb-6 border border-slate-600 flex items-start gap-3 sm:gap-4">
               <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-emerald-500/20 flex items-center justify-center flex-shrink-0">
-                <Users className="w-4 h-4 sm:w-5 h-5 text-emerald-400" />
+                <Users className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400" />
               </div>
               <div className="text-xs sm:text-sm">
                 <p className="text-slate-300">
