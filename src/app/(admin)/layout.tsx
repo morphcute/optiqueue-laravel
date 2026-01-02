@@ -18,9 +18,9 @@ export default async function AdminLayout({
     redirect("/");
   }
 
-  // Redirect students to public queue
+  // Redirect students to their dashboard
   if (currentUser.Role === "Student") {
-    redirect("/public-queue");
+    redirect("/student/dashboard");
   }
 
   // Only allow Admin and Staff

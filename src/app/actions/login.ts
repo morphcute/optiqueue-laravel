@@ -61,14 +61,14 @@ export async function credentialsLoginAction(
 
   const role = user.Role;
 
-  if (role === "Administrator") {
-    redirect("/dashboard");
-  } else if (role === "Staff") {
+  // Role-based redirects
+  if (role === "Administrator" || role === "Staff") {
     redirect("/dashboard");
   } else if (role === "Student") {
-    redirect("/public-queue");
+    redirect("/student/dashboard");
   } else {
-    redirect("/public-queue");
+    // Fallback for any other roles
+    redirect("/");
   }
 
   return { error: undefined };
