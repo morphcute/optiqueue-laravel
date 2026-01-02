@@ -33,7 +33,7 @@ interface TicketData {
   token: string;
   queueId: number;
   position: number;
-  preferredPrefix: string; // NEW
+  preferredPrefix: string;
 }
 
 // Format time in Manila timezone
@@ -64,7 +64,7 @@ export default function GenerateTicketPage() {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [selectedDepartment, setSelectedDepartment] = useState<number | null>(
-    null
+    null,
   );
   const [selectedDepartmentName, setSelectedDepartmentName] = useState("");
   const [selectedService, setSelectedService] = useState<number | null>(null);
@@ -72,12 +72,12 @@ export default function GenerateTicketPage() {
   const [ticketData, setTicketData] = useState<TicketData | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [ticketMethod, setTicketMethod] = useState<"print" | "mobile" | null>(
-    null
+    null,
   );
   const [loadingDepartments, setLoadingDepartments] = useState(true);
   const [loadingServices, setLoadingServices] = useState(false);
   const [qrScanned, setQrScanned] = useState(false);
-  const [tempToken, setTempToken] = useState<string>("");
+  const [tempToken, setTempToken] = useState<string>(""); // now holds REAL queue token
 
   const [currentTime, setCurrentTime] = useState<string>("");
   const [currentDateTime, setCurrentDateTime] = useState<string>("");
@@ -85,7 +85,7 @@ export default function GenerateTicketPage() {
 
   const selectedServiceObj = useMemo(
     () => services.find((s) => s.ServiceID === selectedService) || null,
-    [services, selectedService]
+    [services, selectedService],
   );
 
   // Set mounted flag and update Manila time
@@ -138,7 +138,7 @@ export default function GenerateTicketPage() {
 
       try {
         const response = await fetch(
-          `/api/qr-scan/check?token=${encodeURIComponent(tempToken)}`
+          `/api/qr-scan/check?token=${encodeURIComponent(tempToken)}`,
         );
         const data = await response.json();
 
@@ -148,10 +148,16 @@ export default function GenerateTicketPage() {
           isPolling = false;
           clearInterval(pollInterval);
 
-          console.log("✅ QR Code was scanned! Generating ticket...");
+          console.log("✅ QR Code was scanned!");
 
-          // NOW GENERATE THE TICKET
-          await generateActualTicket();
+          // Ticket already exists; just show success state
+          setQrScanned(true);
+
+          // Redirect after 5 seconds
+          setTimeout(() => {
+            console.log("🔄 Redirecting to: /display/users-ticket");
+            window.location.replace("/display/users-ticket");
+          }, 5000);
         }
       } catch (error) {
         console.error("❌ Error checking QR scan status:", error);
@@ -167,51 +173,6 @@ export default function GenerateTicketPage() {
       clearInterval(pollInterval);
     };
   }, [step, tempToken]);
-
-  // Generate actual ticket after QR scan
-  const generateActualTicket = async () => {
-    if (!selectedService) return;
-
-    try {
-      const res = await fetch("/api/queue/generate-ticket", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          serviceid: selectedService,
-        }),
-      });
-
-      const data = await res.json();
-
-      if (data.status === "success") {
-        const waitingAhead = Math.max(0, data.waiting - 1);
-
-        setTicketData({
-          ticketNumber: data.ticketNumber,
-          waiting: waitingAhead,
-          token: data.token,
-          queueId: data.queueId,
-          position: data.waiting,
-          preferredPrefix: selectedServiceObj?.Prefix ?? "",
-        });
-
-        // Show success state
-        setQrScanned(true);
-
-        // Redirect after 5 seconds
-        setTimeout(() => {
-          console.log("🔄 Redirecting to: /display/users-ticket");
-          window.location.replace("/display/users-ticket");
-        }, 5000);
-      } else {
-        console.error("API Error:", data);
-        toast.error(data.message || "Failed to generate ticket");
-      }
-    } catch (err) {
-      console.error("Failed to generate ticket:", err);
-      toast.error("Error generating ticket");
-    }
-  };
 
   // Load departments on mount
   useEffect(() => {
@@ -257,6 +218,7 @@ export default function GenerateTicketPage() {
     setStep(3);
   };
 
+  // BOTH print and mobile now generate the ticket first
   const handleGenerateTicket = async (method: "print" | "mobile") => {
     if (!selectedService) {
       toast.error("Please select a service first.");
@@ -267,58 +229,54 @@ export default function GenerateTicketPage() {
     setIsGenerating(true);
 
     try {
+      const res = await fetch("/api/queue/generate-ticket", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          serviceid: selectedService,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (data.status !== "success") {
+        console.error("API Error:", data);
+        toast.error(data.message || "Failed to generate ticket");
+        return;
+      }
+
+      const waitingAhead = Math.max(0, data.waiting - 1);
+
+      const newTicket: TicketData = {
+        ticketNumber: data.ticketNumber,
+        waiting: waitingAhead,
+        token: data.token, // REAL queue token
+        queueId: data.queueId,
+        position: data.waiting,
+        preferredPrefix: selectedServiceObj?.Prefix ?? "",
+      };
+
+      setTicketData(newTicket);
+
       if (method === "print") {
-        // For print, generate ticket immediately
-        const res = await fetch("/api/queue/generate-ticket", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            serviceid: selectedService,
-          }),
-        });
-
-        const data = await res.json();
-
-        if (data.status === "success") {
-          const waitingAhead = Math.max(0, data.waiting - 1);
-
-          setTicketData({
-            ticketNumber: data.ticketNumber,
-            waiting: waitingAhead,
-            token: data.token,
-            queueId: data.queueId,
-            position: data.waiting,
-            preferredPrefix: selectedServiceObj?.Prefix ?? "",
-          });
-
-          setStep(4);
-          toast.success("✅ Ticket generated successfully!");
-        } else {
-          console.error("API Error:", data);
-          toast.error(data.message || "Failed to generate ticket");
-        }
+        setStep(4);
+        toast.success("✅ Ticket generated successfully!");
       } else {
-        // For mobile, just generate a temporary token for QR
-        // NO TICKET GENERATION YET - only after scan
-        const randomToken =
-          Math.random().toString(36).substring(2, 15) +
-          Math.random().toString(36).substring(2, 15);
+        // Mobile: use real token in qr_scans and QR
+        setTempToken(data.token);
 
-        setTempToken(randomToken);
-
-        // Create QR scan record
         try {
           await fetch("/api/qr-scan/create", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ token: randomToken }),
+            body: JSON.stringify({ token: data.token }),
           });
         } catch (error) {
           console.error("Failed to create QR scan record:", error);
         }
 
         setStep(5);
-        toast.success("✅ QR Code ready! Scan to generate ticket.");
+        toast.success("✅ QR Code ready! Scan to open your ticket.");
       }
     } catch (err) {
       console.error("Failed to process request:", err);
@@ -344,8 +302,7 @@ export default function GenerateTicketPage() {
 
   const ticketUrl = useMemo(() => {
     if (!tempToken) return "";
-    const baseUrl =
-      process.env.NEXT_PUBLIC_APP_URL ?? window.location.origin;
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? window.location.origin;
     return `${baseUrl}/ticket?token=${encodeURIComponent(tempToken)}`;
   }, [tempToken]);
 
@@ -443,8 +400,7 @@ export default function GenerateTicketPage() {
             </button>
 
             <p className="text-center text-slate-400 text-xs sm:text-sm mt-4">
-              After the print dialog closes, the kiosk will return to the
-              start.
+              After the print dialog closes, the kiosk will return to the start.
             </p>
           </div>
         </div>
@@ -484,9 +440,7 @@ export default function GenerateTicketPage() {
               <p className="text-lg font-semibold mb-2">
                 {selectedDepartmentName}
               </p>
-              <p className="text-base text-gray-700">
-                {selectedServiceName}
-              </p>
+              <p className="text-base text-gray-700">{selectedServiceName}</p>
             </div>
           </div>
         </div>
@@ -560,7 +514,7 @@ export default function GenerateTicketPage() {
                   </p>
                   <p className="text-xs sm:text-sm text-slate-400 text-center max-w-md px-4">
                     Scan the QR code with your phone. Your ticket will be
-                    generated automatically after scanning.
+                    opened automatically after scanning.
                   </p>
                 </>
               ) : (
@@ -602,7 +556,8 @@ export default function GenerateTicketPage() {
                     <div className="flex items-center justify-center gap-2 mt-4">
                       <button
                         onClick={() =>
-                          ticketUrl && navigator.clipboard.writeText(ticketUrl)
+                          ticketUrl &&
+                          navigator.clipboard.writeText(ticketUrl)
                         }
                         className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-full bg-slate-700 text-xs text-slate-200 hover:bg-slate-600 touch-manipulation"
                       >
@@ -612,7 +567,7 @@ export default function GenerateTicketPage() {
                     </div>
 
                     <p className="text-xs sm:text-sm text-slate-400 mt-4 px-4">
-                      Scan the QR code to generate your ticket instantly.
+                      Scan the QR code to open your ticket instantly.
                     </p>
                   </div>
                 </div>
@@ -723,7 +678,7 @@ export default function GenerateTicketPage() {
 
             <div className="bg-slate-700/50 rounded-xl p-3 sm:p-4 mb-4 sm:mb-6 border border-slate-600 flex items-start gap-3 sm:gap-4">
               <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-emerald-500/20 flex items-center justify-center flex-shrink-0">
-                <Users className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400" />
+                <Users className="w-4 h-4 sm:w-5 h-5 text-emerald-400" />
               </div>
               <div className="text-xs sm:text-sm">
                 <p className="text-slate-300">
@@ -777,7 +732,7 @@ export default function GenerateTicketPage() {
                       Mobile Ticket
                     </h3>
                     <p className="text-xs sm:text-sm text-purple-100">
-                      Scan QR to generate ticket
+                      Scan QR to open ticket
                     </p>
                   </div>
                   {isGenerating && <Zap className="w-5 h-5 animate-spin" />}
@@ -786,7 +741,8 @@ export default function GenerateTicketPage() {
             </div>
 
             <p className="text-center text-slate-400 text-xs sm:text-sm mt-6 sm:mt-8">
-              Mobile ticket will be generated after scanning the QR code.
+              Mobile ticket is created now and will open after scanning the QR
+              code.
             </p>
           </div>
         </div>
@@ -951,13 +907,13 @@ export default function GenerateTicketPage() {
           {/* footer */}
           <div className="text-center text-slate-400 text-xs sm:text-sm space-y-2 pt-6 sm:pt-8 border-t border-slate-700 px-4">
             <p>
-              Welcome to the Manuel S. Enverga University Foundation - Candelaria
-              Inc. Queuing System.
+              Welcome to the Manuel S. Enverga University Foundation -
+              Candelaria Inc. Queuing System.
             </p>
             <p>We are committed to providing efficient and courteous service.</p>
             <p className="text-xs text-slate-500 mt-3 sm:mt-4">
-              © 2025 Manuel S. Enverga University Foundation - Candelaria Inc. All
-              Rights Reserved.
+              © 2025 Manuel S. Enverga University Foundation - Candelaria Inc.
+              All Rights Reserved.
             </p>
           </div>
         </div>
