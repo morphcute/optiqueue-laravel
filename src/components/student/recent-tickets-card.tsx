@@ -1,7 +1,7 @@
 // src/components/student/recent-tickets-card.tsx
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { StudentTicketDialog } from "@/components/student/student-ticket-dialog";
 import { Clock, Users, Ticket, ChevronRight } from "lucide-react";
@@ -14,7 +14,7 @@ interface RecentTicket {
   createdAt: string;
   position?: number;
   waiting?: number;
-  status?: "waiting" | "called" | "serving" | "completed";
+  status?: "waiting" | "called" | "serving" | "completed" | "no_show" | "canceled";
 }
 
 interface Props {
@@ -24,6 +24,67 @@ interface Props {
 export function RecentTicketsCard({ tickets }: Props) {
   const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [enhancedTickets, setEnhancedTickets] = useState<RecentTicket[]>(tickets);
+
+  // Poll for real-time status updates for active tickets
+  useEffect(() => {
+    const activeTicketIds = tickets
+      .filter(t => t.status === "waiting" || t.status === "called" || t.status === "serving")
+      .map(t => t.id);
+
+    if (activeTicketIds.length === 0) {
+      setEnhancedTickets(tickets);
+      return;
+    }
+
+    const pollStatuses = async () => {
+      try {
+        const updates = await Promise.all(
+          activeTicketIds.map(async (ticketId) => {
+            const res = await fetch(
+              `/api/student/ticket-status?ticketId=${ticketId}`,
+              { cache: "no-store" }
+            );
+            const data = await res.json();
+            if (data.status === "success") {
+              return {
+                id: ticketId,
+                waiting: data.waitingAhead,
+                position: data.position,
+                ticketStatus: data.ticketStatus, // Use the synced status from API
+              };
+            }
+            return null;
+          })
+        );
+
+        setEnhancedTickets((prev) =>
+          prev.map((ticket) => {
+            const update = updates.find((u) => u?.id === ticket.id);
+            if (!update) return ticket;
+
+            // Use the status from the API which syncs with Queue.Called
+            return {
+              ...ticket,
+              waiting: update.waiting,
+              position: update.position,
+              status: update.ticketStatus || ticket.status,
+            };
+          })
+        );
+      } catch (error) {
+        console.error("Failed to poll ticket statuses", error);
+      }
+    };
+
+    // Initial poll
+    pollStatuses();
+
+    // Poll every 5 seconds
+    const interval = setInterval(pollStatuses, 5000);
+
+    return () => clearInterval(interval);
+  }, [tickets]);
 
   const openTicket = (id: number) => {
     setSelectedTicketId(id);
@@ -53,6 +114,20 @@ export function RecentTicketsCard({ tickets }: Props) {
           glow: "",
           pulse: false,
         };
+      case "no_show":
+        return {
+          label: "No Show",
+          color: "bg-red-500/20 text-red-400 border-red-500/30",
+          glow: "",
+          pulse: false,
+        };
+      case "canceled":
+        return {
+          label: "Canceled",
+          color: "bg-slate-500/20 text-slate-400 border-slate-500/30",
+          glow: "",
+          pulse: false,
+        };
       default:
         return {
           label: "Waiting",
@@ -63,7 +138,7 @@ export function RecentTicketsCard({ tickets }: Props) {
     }
   };
 
-  if (tickets.length === 0) {
+  if (enhancedTickets.length === 0) {
     return (
       <Card className="border-slate-700/40 bg-slate-800/30">
         <CardHeader className="pb-4">
@@ -97,14 +172,14 @@ export function RecentTicketsCard({ tickets }: Props) {
               Recent Tickets
             </CardTitle>
             <span className="text-xs text-slate-500">
-              {tickets.length} {tickets.length === 1 ? "ticket" : "tickets"}
+              {enhancedTickets.length} {enhancedTickets.length === 1 ? "ticket" : "tickets"}
             </span>
           </div>
         </CardHeader>
         <CardContent className="space-y-2.5">
-          {tickets.map((ticket) => {
+          {enhancedTickets.map((ticket) => {
             const statusConfig = getStatusConfig(ticket.status);
-            const isActive = ticket.status === "waiting" || ticket.status === "called";
+            const isActive = ticket.status === "waiting" || ticket.status === "called" || ticket.status === "serving";
 
             return (
               <button
@@ -166,7 +241,9 @@ export function RecentTicketsCard({ tickets }: Props) {
                             <Users className="h-3 w-3" />
                             Ahead
                           </p>
-                          <p className="text-base font-bold text-slate-200">
+                          <p className={`text-base font-bold ${
+                            ticket.waiting === 0 ? "text-amber-400" : "text-slate-200"
+                          }`}>
                             {ticket.waiting}
                           </p>
                         </div>
