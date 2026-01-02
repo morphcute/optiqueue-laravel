@@ -67,34 +67,6 @@ async function callNextFromParams(params: {
   // transaction + race safety
   for (let attempt = 0; attempt < 3; attempt++) {
     const result = await prisma.$transaction(async (tx: any) => {
-      // 1) Finish the CURRENTLY SERVED ticket (if any) for this service
-      const currentServing = await tx.queue.findFirst({
-        where: {
-          ServiceID: targetServiceId,
-          Called: 1,
-        },
-        orderBy: { CreatedDateTime: "desc" },
-        select: { QueueID: true },
-      });
-
-      if (currentServing) {
-        // Mark queue row as no longer called
-        await tx.queue.update({
-          where: { QueueID: currentServing.QueueID },
-          data: { Called: 0 },
-        });
-
-        // Mark any linked student ticket as completed
-        await tx.studentTicket.updateMany({
-          where: { queueId: currentServing.QueueID },
-          data: {
-            status: "completed",
-            completedAt: new Date(),
-          },
-        });
-      }
-
-      // 2) Find NEXT ticket to call
       const nextQueue = await tx.queue.findFirst({
         where: {
           AND: [
@@ -141,12 +113,6 @@ async function callNextFromParams(params: {
         select: { CallID: true },
       });
 
-      // Optionally mark linked student ticket as serving
-      await tx.studentTicket.updateMany({
-        where: { queueId: nextQueue.QueueID },
-        data: { status: "serving" },
-      });
-
       return {
         kind: "success" as const,
         queueid: nextQueue.QueueID,
@@ -166,6 +132,7 @@ async function callNextFromParams(params: {
     }
 
     if (result.kind === "empty") {
+      // ✅ no 404, no red console error
       return NextResponse.json(
         { status: "empty", message: "No tickets in queue" },
         { status: 200 }
@@ -176,10 +143,7 @@ async function callNextFromParams(params: {
   }
 
   return NextResponse.json(
-    {
-      status: "retry",
-      message: "Next ticket was just taken. Please try again.",
-    },
+    { status: "retry", message: "Next ticket was just taken. Please try again." },
     { status: 409 }
   );
 }
@@ -207,10 +171,7 @@ export async function POST(req: NextRequest) {
 
     const usersID = parseInt(String(body.usersID ?? "0"), 10);
     const counterid = parseInt(String(body.counterid ?? "0"), 10);
-    const serviceid =
-      body.serviceid !== undefined && body.serviceid !== null
-        ? String(body.serviceid)
-        : null;
+    const serviceid = body.serviceid !== undefined && body.serviceid !== null ? String(body.serviceid) : null;
 
     return await callNextFromParams({ usersID, counterid, serviceid });
   } catch (error) {
