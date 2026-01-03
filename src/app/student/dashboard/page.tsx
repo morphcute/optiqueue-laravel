@@ -43,7 +43,7 @@ async function getCurrentUser() {
     redirect("/");
   }
 
-  // Only allow students here (case‑insensitive)
+  // Only allow students here (case-insensitive)
   const normalizedRole = user.Role.toUpperCase();
   if (normalizedRole !== "STUDENT") {
     redirect("/dashboard");

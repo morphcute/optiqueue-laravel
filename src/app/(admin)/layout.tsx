@@ -6,7 +6,11 @@ import AdminLayoutClient from "./layout.client";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminLayout({ children }: { children: ReactNode }) {
+export default async function AdminLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
   const currentUser = await getCurrentQueueUser();
 
   if (!currentUser) {
@@ -29,9 +33,5 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     redirect("/");
   }
 
-  return (
-    <AdminLayoutClient currentUser={currentUser}>
-      {children}
-    </AdminLayoutClient>
-  );
+  return <AdminLayoutClient currentUser={currentUser}>{children}</AdminLayoutClient>;
 }

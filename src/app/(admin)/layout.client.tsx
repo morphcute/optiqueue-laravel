@@ -11,14 +11,10 @@ type Props = {
   currentUser: User;
 };
 
-export default function AdminLayoutClient({
-  children,
-  currentUser,
-}: Props) {
+export default function AdminLayoutClient({ children, currentUser }: Props) {
   return (
     <SidebarProvider defaultOpen={true}>
       <div className="flex min-h-screen w-full">
-        {/* AppSidebar */}
         <AppSidebar
           user={{
             UserID: currentUser.UserID,
@@ -30,12 +26,7 @@ export default function AdminLayoutClient({
         />
 
         <div className="flex flex-1 flex-col w-full">
-          {/* HeaderBar */}
-          <HeaderBar
-            currentUser={currentUser}
-          />
-
-          {/* Main Content */}
+          <HeaderBar currentUser={currentUser} />
           <main className="flex-1 p-6 bg-background text-foreground w-full">
             {children}
           </main>
