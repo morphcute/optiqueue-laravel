@@ -37,7 +37,6 @@ export async function credentialsLoginAction(
   const expires = new Date();
   expires.setDate(expires.getDate() + 7);
 
-  // Create session and update LoggedIn status to "Yes"
   await prisma.session.create({
     data: {
       user_id: user.UserID,
@@ -61,13 +60,12 @@ export async function credentialsLoginAction(
 
   const role = user.Role;
 
-  // Role-based redirects
-  if (role === "Administrator" || role === "Staff") {
+  // Admin/staff → dashboard; students → student dashboard
+  if (role === "Administrator" || role === "Staff" || role === "Admin") {
     redirect("/dashboard");
   } else if (role === "Student") {
     redirect("/student/dashboard");
   } else {
-    // Fallback for any other roles
     redirect("/");
   }
 

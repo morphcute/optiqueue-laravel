@@ -29,16 +29,18 @@ export function LoginForm({ primaryColor = "#3b82f6" }: LoginFormProps) {
       const result = await signIn("credentials", {
         email,
         password,
-        redirect: false,
+        redirect: false,          // we decide what to do next
       });
 
       if (result?.error) {
         setError("Invalid email or password");
-      } else {
-        router.push("/dashboard");
-        router.refresh();
+        return;
       }
-    } catch (error) {
+
+      // Credentials success → let server-side router decide by role
+      router.push("/auth/redirect");
+      router.refresh();
+    } catch (err) {
       setError("Something went wrong. Please try again.");
     } finally {
       setIsLoading(false);

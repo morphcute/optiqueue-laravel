@@ -12,11 +12,11 @@ import {
   CardDescription,
   CardContent,
 } from "@/components/ui/card";
-import { cookies } from "next/headers";
 import { logoutAction } from "@/app/actions/logout";
 import { VirtualQueue } from "@/components/student/virtual-queue";
 import { Toaster } from "react-hot-toast";
 import { RecentTicketsCard } from "@/components/student/recent-tickets-card";
+import { auth } from "@/auth"; // Your NextAuth config
 
 export const metadata: Metadata = {
   title: "Student Dashboard | OptiQueue",
@@ -24,29 +24,30 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-// Get current user from session
+// Get current user from NextAuth session
 async function getCurrentUser() {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("session_token");
+  const session = await auth();
 
-  if (!sessionCookie) {
+  if (!session?.user?.email) {
     redirect("/");
   }
 
-  const session = await prisma.session.findUnique({
-    where: { session_token: sessionCookie.value },
-    include: { user: true },
+  const user = await prisma.user.findFirst({
+    where: { 
+      Email: session.user.email,
+      status: "Active"
+    },
   });
 
-  if (!session || session.expires_at < new Date()) {
+  if (!user) {
     redirect("/");
   }
 
-  if (session.user.Role !== "Student") {
+  if (user.Role !== "Student") {
     redirect("/dashboard");
   }
 
-  return session.user;
+  return user;
 }
 
 // Fetch recent tickets for this student (include queue for prefix)
@@ -504,10 +505,7 @@ export default async function StudentDashboard() {
                     </svg>
                     <div className="absolute inset-0 flex items-center justify-center">
                       <span className="text-sm font-bold">
-                        {Math.round(
-                          (currentUser.queue_credits / 10) * 100,
-                        )}
-                        %
+                        {Math.round((currentUser.queue_credits / 10) * 100)}%
                       </span>
                     </div>
                   </div>
