@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 export const dynamic = "force-dynamic";
 
 export default async function AuthRedirectPage() {
+  // 1. Get current session; this is per-request and per-cookie
   const session = await auth();
 
   if (!session?.user?.email) {
@@ -14,20 +15,19 @@ export default async function AuthRedirectPage() {
 
   const email = session.user.email;
 
-  // Always read from the legacy users table
-  const user = await prisma.user.findFirst({
+  // 2. Find the corresponding user row in legacy users table
+  const dbUser = await prisma.user.findFirst({
     where: {
       Email: email,
       status: "Active",
     },
   });
 
-  // If user row is missing, treat as Student by default
-  const role = user?.Role ?? "Student";
-
+  // If there is no row at all, treat as Student by default
+  const role = dbUser?.Role ?? "Student";
   const normalizedRole = role.toUpperCase();
 
-  // Admin or staff roles → /dashboard
+  // 3. Route based only on THIS role
   if (
     normalizedRole === "ADMINISTRATOR" ||
     normalizedRole === "STAFF" ||
@@ -36,6 +36,5 @@ export default async function AuthRedirectPage() {
     redirect("/dashboard");
   }
 
-  // Everyone else → /student/dashboard
   redirect("/student/dashboard");
 }
