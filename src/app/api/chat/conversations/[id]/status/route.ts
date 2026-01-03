@@ -2,13 +2,13 @@
 // FILE: src/app/api/chat/conversations/[id]/status/route.ts
 // Update conversation status (staff only)
 // ============================================
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentQueueUser } from "@/lib/auth";
 
 export async function PATCH(
-  request: Request,
-  { params }: { params: { id: string } }
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const user = await getCurrentQueueUser();
@@ -17,7 +17,7 @@ export async function PATCH(
     }
 
     const role = user.Role.toUpperCase();
-    
+
     // Only staff and admins can update status
     if (role !== "STAFF" && role !== "ADMINISTRATOR") {
       return NextResponse.json(
@@ -27,7 +27,9 @@ export async function PATCH(
     }
 
     const { status } = await request.json();
-    const conversationId = parseInt(params.id);
+
+    const { id } = await params;
+    const conversationId = parseInt(id);
 
     if (!["open", "resolved", "closed", "pending"].includes(status)) {
       return NextResponse.json(
@@ -51,7 +53,7 @@ export async function PATCH(
     // Update the status
     const updated = await prisma.chatConversation.update({
       where: { id: conversationId },
-      data: { 
+      data: {
         status,
         updatedAt: new Date(),
       },

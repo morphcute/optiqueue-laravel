@@ -1,12 +1,12 @@
 // ============================================
-// FILE: src/app/api/chat/conversations/route.ts (UPDATED)
+// FILE: src/app/api/chat/conversations/route.ts
 // Get conversations with better filtering
 // ============================================
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentQueueUser } from "@/lib/auth";
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   try {
     const user = await getCurrentQueueUser();
     if (!user) {
@@ -35,7 +35,6 @@ export async function GET(request: Request) {
 
       return NextResponse.json(conversations);
     } else if (role === "STAFF" || role === "ADMINISTRATOR") {
-      // Get all counters
       const allCounters = await prisma.counter.findMany({
         select: {
           CountersID: true,
@@ -47,7 +46,6 @@ export async function GET(request: Request) {
         },
       });
 
-      // Find user's counter
       const userCounter = allCounters.find(
         (c) => c.CountersID === user.AssignedCounterID
       );
@@ -56,7 +54,6 @@ export async function GET(request: Request) {
         return NextResponse.json([]);
       }
 
-      // Collect all service IDs
       const serviceIds = new Set<number>();
       [
         userCounter.AssignedService,
@@ -68,7 +65,6 @@ export async function GET(request: Request) {
         if (id && id > 0) serviceIds.add(id);
       });
 
-      // Get conversations for these services
       const conversations = await prisma.chatConversation.findMany({
         where: {
           serviceId: { in: Array.from(serviceIds) },

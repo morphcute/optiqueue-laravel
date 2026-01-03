@@ -1,13 +1,13 @@
 // ============================================
 // 4. src/app/api/chat/conversations/[id]/route.ts
 // ============================================
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentQueueUser } from "@/lib/auth";
 
 export async function GET(
-  request: Request,
-  { params }: { params: { id: string } }
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const user = await getCurrentQueueUser();
@@ -15,7 +15,8 @@ export async function GET(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const conversationId = parseInt(params.id);
+    const { id } = await params;
+    const conversationId = parseInt(id);
 
     if (isNaN(conversationId)) {
       return NextResponse.json(

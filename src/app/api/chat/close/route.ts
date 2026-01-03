@@ -2,11 +2,11 @@
 // FILE 4: Add Close/Resolve Conversation API (Staff Only)
 // src/app/api/chat/close/route.ts
 // ============================================
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -32,7 +32,7 @@ export async function POST(request: Request) {
 
     const conversation = await prisma.chatConversation.update({
       where: { id: conversationId },
-      data: { 
+      data: {
         status,
         updatedAt: new Date(),
       },

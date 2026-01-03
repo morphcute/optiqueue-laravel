@@ -1,11 +1,11 @@
 // ============================================
 // 1. src/app/api/chat/start/route.ts
 // ============================================
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentQueueUser } from "@/lib/auth";
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
     const user = await getCurrentQueueUser();
     if (!user) {
@@ -44,9 +44,9 @@ export async function POST(request: Request) {
 
     if (existing) {
       return NextResponse.json(
-        { 
+        {
           error: "You already have an open conversation for this service",
-          conversationId: existing.id 
+          conversationId: existing.id,
         },
         { status: 400 }
       );
@@ -63,12 +63,8 @@ export async function POST(request: Request) {
           lastMessageAt: new Date(),
         },
         include: {
-          service: {
-            select: { Name: true, Prefix: true },
-          },
-          student: {
-            select: { Name: true, Email: true },
-          },
+          service: { select: { Name: true, Prefix: true } },
+          student: { select: { Name: true, Email: true } },
         },
       });
 

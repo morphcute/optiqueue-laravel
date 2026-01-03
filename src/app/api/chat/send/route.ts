@@ -1,12 +1,12 @@
 // ============================================
-// FILE: src/app/api/chat/send/route.ts (UPDATED)
+// FILE: src/app/api/chat/send/route.ts
 // Prevent messaging in closed/resolved conversations
 // ============================================
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentQueueUser } from "@/lib/auth";
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
     const user = await getCurrentQueueUser();
     if (!user) {
@@ -36,19 +36,19 @@ export async function POST(request: Request) {
 
     const role = user.Role.toUpperCase();
 
-    // ✅ NEW: Prevent students from messaging resolved/closed conversations
+    // Prevent students from messaging resolved/closed conversations
     if (role === "STUDENT") {
       if (["closed", "resolved"].includes(conversation.status)) {
         return NextResponse.json(
-          { 
-            error: "This conversation has been closed. Please start a new conversation if you need further assistance.",
-            code: "CONVERSATION_CLOSED"
+          {
+            error:
+              "This conversation has been closed. Please start a new conversation if you need further assistance.",
+            code: "CONVERSATION_CLOSED",
           },
           { status: 403 }
         );
       }
 
-      // Verify student owns this conversation
       if (conversation.studentId !== user.UserID) {
         return NextResponse.json(
           { error: "You can only send messages in your own conversations" },
@@ -57,7 +57,6 @@ export async function POST(request: Request) {
       }
     }
 
-    // Create the message
     const newMessage = await prisma.chatMessage.create({
       data: {
         conversationId: conversation.id,
@@ -70,14 +69,15 @@ export async function POST(request: Request) {
       },
     });
 
-    // Update conversation
     const updateData: any = {
       lastMessageAt: new Date(),
     };
 
-    // ✅ Staff can reopen closed conversations by replying
-    if ((role === "STAFF" || role === "ADMINISTRATOR") && 
-        ["closed", "resolved"].includes(conversation.status)) {
+    // Staff can reopen closed conversations by replying
+    if (
+      (role === "STAFF" || role === "ADMINISTRATOR") &&
+      ["closed", "resolved"].includes(conversation.status)
+    ) {
       updateData.status = "open";
     }
 
@@ -86,7 +86,6 @@ export async function POST(request: Request) {
       data: updateData,
     });
 
-    // If staff is sending, add them as participant
     if (role === "STAFF" || role === "ADMINISTRATOR") {
       await prisma.chatParticipant.upsert({
         where: {
