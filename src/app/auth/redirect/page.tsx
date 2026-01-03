@@ -14,15 +14,20 @@ export default async function AuthRedirectPage() {
 
   const email = session.user.email;
 
+  // Always read from the legacy users table
   const user = await prisma.user.findFirst({
-    where: { Email: email, status: "Active" },
+    where: {
+      Email: email,
+      status: "Active",
+    },
   });
 
+  // If user row is missing, treat as Student by default
   const role = user?.Role ?? "Student";
 
-  // Case-insensitive check
   const normalizedRole = role.toUpperCase();
 
+  // Admin or staff roles → /dashboard
   if (
     normalizedRole === "ADMINISTRATOR" ||
     normalizedRole === "STAFF" ||
@@ -31,5 +36,6 @@ export default async function AuthRedirectPage() {
     redirect("/dashboard");
   }
 
+  // Everyone else → /student/dashboard
   redirect("/student/dashboard");
 }
