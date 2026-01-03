@@ -40,6 +40,11 @@ model User {
   sessions       Session[]
   studentTickets StudentTicket[] @relation("StudentTickets")
 
+  // Chat relations
+  studentChats     ChatConversation[] @relation("StudentChats")
+  sentMessages     ChatMessage[]      @relation("SentMessages")
+  chatParticipants ChatParticipant[]  @relation("ChatParticipants")
+
   @@map("users")
 }
 
@@ -78,6 +83,9 @@ model Service {
   transferredQueues Queue[]   @relation("TransferredServiceQueues")
   counters          Counter[] @relation("AssignedService")
 
+  // Chat relations
+  chats ChatConversation[] @relation("ServiceChats")
+
   @@index([departmentId])
   @@map("services")
 }
@@ -94,6 +102,9 @@ model Counter {
   status           String  @default("Active")
 
   calls Call[]
+
+  // Chat relations
+  counterChats ChatParticipant[] @relation("CounterChats")
 
   @@index([AssignedService])
   @@map("counters")
@@ -334,4 +345,67 @@ model PasswordResetToken {
 
   @@index([email])
   @@map("password_reset_tokens")
+}
+
+// ============================================
+// CHAT SYSTEM MODELS
+// ============================================
+
+model ChatConversation {
+  id          Int      @id @default(autoincrement())
+  studentId   Int
+  serviceId   Int
+  subject     String?
+  status      String   @default("open") // open, closed, resolved
+  priority    String   @default("normal") // low, normal, high, urgent
+  lastMessageAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  student  User            @relation("StudentChats", fields: [studentId], references: [UserID], onDelete: Cascade)
+  service  Service         @relation("ServiceChats", fields: [serviceId], references: [ServiceID], onDelete: Cascade)
+  messages ChatMessage[]
+  participants ChatParticipant[]
+
+  @@index([studentId])
+  @@index([serviceId])
+  @@index([status])
+  @@map("chat_conversations")
+}
+
+model ChatMessage {
+  id             Int      @id @default(autoincrement())
+  conversationId Int
+  senderId       Int
+  senderType     String   // "student" or "staff"
+  message        String   @db.Text
+  isRead         Boolean  @default(false)
+  readAt         DateTime?
+  createdAt      DateTime @default(now())
+
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User             @relation("SentMessages", fields: [senderId], references: [UserID], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@index([senderId])
+  @@index([isRead])
+  @@map("chat_messages")
+}
+
+model ChatParticipant {
+  id             Int      @id @default(autoincrement())
+  conversationId Int
+  userId         Int
+  counterId      Int
+  joinedAt       DateTime @default(now())
+  lastReadAt     DateTime @default(now())
+
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User             @relation("ChatParticipants", fields: [userId], references: [UserID], onDelete: Cascade)
+  counter      Counter          @relation("CounterChats", fields: [counterId], references: [CountersID], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([conversationId])
+  @@index([userId])
+  @@map("chat_participants")
 }

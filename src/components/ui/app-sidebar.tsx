@@ -15,8 +15,10 @@ import {
   Video,
   Circle,
   ChevronDown,
+  MessageCircle,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { Badge } from "@/components/ui/badge";
 
 import {
   Sidebar,
@@ -42,6 +44,13 @@ const nav: NavItem[] = [
     title: "Dashboard",
     href: "/dashboard",
     icon: Home,
+    roles: ["Administrator", "Staff"],
+  },
+  {
+    id: "chat",
+    title: "Support Chat",
+    href: "/chat",
+    icon: MessageCircle,
     roles: ["Administrator", "Staff"],
   },
   {
@@ -130,6 +139,7 @@ type AppSidebarProps = {
 export function AppSidebar({ user }: AppSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const filteredNav = useMemo(
     () => nav.filter((item) => item.roles.includes(user.Role)),
@@ -150,6 +160,7 @@ export function AppSidebar({ user }: AppSidebarProps) {
   }, [pathname, filteredNav]);
 
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  
   useEffect(() => {
     if (autoOpenIds.size) {
       setOpen((prev) => {
@@ -161,6 +172,33 @@ export function AppSidebar({ user }: AppSidebarProps) {
       });
     }
   }, [autoOpenIds]);
+
+  // Fetch unread message count
+  useEffect(() => {
+    const fetchUnreadCount = async () => {
+      try {
+        const res = await fetch("/api/chat/conversations");
+        if (res.ok) {
+          const conversations = await res.json();
+          const total = conversations.reduce(
+            (sum: number, conv: any) => sum + (conv._count?.messages || 0),
+            0
+          );
+          setUnreadCount(total);
+        }
+      } catch (error) {
+        console.error("Error fetching unread count:", error);
+      }
+    };
+
+    // Only fetch if user is Staff or Administrator
+    if (user.Role === "Staff" || user.Role === "Administrator") {
+      fetchUnreadCount();
+      // Refresh every 30 seconds
+      const interval = setInterval(fetchUnreadCount, 30000);
+      return () => clearInterval(interval);
+    }
+  }, [user.Role]);
 
   const toggleSection = (id: string) =>
     setOpen((s) => ({ ...s, [id]: !s[id] }));
@@ -180,7 +218,6 @@ export function AppSidebar({ user }: AppSidebarProps) {
               height={320}
               className="rounded-md"
             />
-            
           </Link>
         </div>
       </SidebarHeader>
@@ -196,10 +233,12 @@ export function AppSidebar({ user }: AppSidebarProps) {
               {filteredNav.map((item) => {
                 if ("href" in item) {
                   const active = isActive(item.href);
+                  const isChatItem = item.id === "chat";
+                  
                   return (
                     <SidebarMenuItem key={item.id}>
                       <SidebarMenuButton
-                        className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition
+                        className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition relative
                           ${
                             active
                               ? "bg-primary/10 text-primary ring-1 ring-sidebar-ring"
@@ -210,14 +249,27 @@ export function AppSidebar({ user }: AppSidebarProps) {
                           href={item.href}
                           className="flex items-center gap-3 w-full"
                         >
-                          <item.icon
-                            className={`h-4 w-4 shrink-0 ${
-                              active
-                                ? "text-primary"
-                                : "text-muted-foreground group-hover:text-primary"
-                            }`}
-                          />
-                          <span>{item.title}</span>
+                          <div className="relative">
+                            <item.icon
+                              className={`h-4 w-4 shrink-0 ${
+                                active
+                                  ? "text-primary"
+                                  : "text-muted-foreground group-hover:text-primary"
+                              }`}
+                            />
+                            {isChatItem && unreadCount > 0 && (
+                              <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-red-500 border-2 border-sidebar animate-pulse" />
+                            )}
+                          </div>
+                          <span className="flex-1">{item.title}</span>
+                          {isChatItem && unreadCount > 0 && (
+                            <Badge 
+                              variant="destructive" 
+                              className="h-5 min-w-5 px-1 text-xs font-bold animate-pulse"
+                            >
+                              {unreadCount > 99 ? "99+" : unreadCount}
+                            </Badge>
+                          )}
                         </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
@@ -305,7 +357,7 @@ export function AppSidebar({ user }: AppSidebarProps) {
                             <li key={child.href}>
                               <Link
                                 href={child.href}
-                                className={`group flex items-center gap-2 rounded-md px-2 py-1.5 text[13px] transition
+                                className={`group flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] transition
                                   ${
                                     active
                                       ? "bg-primary/10 text-primary ring-1 ring-sidebar-ring"

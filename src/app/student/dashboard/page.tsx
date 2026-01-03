@@ -16,6 +16,7 @@ import { logoutAction } from "@/app/actions/logout";
 import { VirtualQueue } from "@/components/student/virtual-queue";
 import { Toaster } from "react-hot-toast";
 import { RecentTicketsCard } from "@/components/student/recent-tickets-card";
+import { ChatSupport } from "@/components/student/chat-support";
 import { auth } from "@/auth";
 
 export const metadata: Metadata = {
@@ -134,6 +135,9 @@ export default async function StudentDashboard() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-background to-background text-foreground">
       <Toaster position="top-center" />
+      
+      {/* Chat Support - Floating Button */}
+      <ChatSupport />
 
       {/* Top bar */}
       <header className="sticky top-0 z-20 border-b border-border bg-background/90 backdrop-blur-xl">

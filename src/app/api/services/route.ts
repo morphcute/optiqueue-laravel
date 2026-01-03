@@ -1,5 +1,5 @@
 // ============================================
-// src/app/api/services/route.ts - COMPLETE
+// src/app/api/services/route.ts - COMBINED
 // ============================================
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -10,6 +10,24 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const departmentId = searchParams.get("departmentId");
+    const activeOnly = searchParams.get("activeOnly"); // ✅ NEW: For chat support
+
+    // ✅ NEW: Lightweight active services for chat support
+    if (activeOnly === "true") {
+      const services = await prisma.service.findMany({
+        where: { status: "Active" },
+        select: {
+          ServiceID: true,
+          Name: true,
+          Prefix: true,
+          status: true,
+        },
+        orderBy: { Name: "asc" },
+      });
+      
+      // Return plain array for chat support (no wrapper)
+      return NextResponse.json(services);
+    }
 
     let services;
 
