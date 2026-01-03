@@ -1,12 +1,13 @@
+// src/middleware.ts
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
-// ✅ Allow everything, no auth check
-export default function middleware(req: NextRequest) {
+// Node runtime is safer with Prisma in the project
+export const config = {
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
+  runtime: "nodejs",
+};
+
+export function middleware(req: NextRequest) {
   return NextResponse.next();
 }
-
-// ✅ Disable route matcher (or remove entirely)
-export const config = {
-  matcher: [],
-};

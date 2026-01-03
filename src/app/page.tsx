@@ -1,5 +1,4 @@
 // src/app/page.tsx
-
 import type { ReactElement } from "react";
 import { Metadata } from "next";
 import { Button } from "@/components/ui/button";
@@ -15,17 +14,13 @@ import { LoginForm } from "@/components/login-form";
 import { FcGoogle } from "react-icons/fc";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { signIn } from "@/auth";
 
 export const metadata: Metadata = {
   title: "Login | OptiQueue",
 };
 
 export const dynamic = "force-dynamic";
-
-async function googleLoginAction() {
-  "use server";
-  // TODO: integrate Google provider (NextAuth/Auth.js)
-}
 
 const defaultSettings = {
   title: "Welcome to OptiQueue",
@@ -48,7 +43,6 @@ const defaultSettings = {
   accentColor: "#10b981",
 };
 
-// Icon mapping
 const iconMap: Record<string, ReactElement> = {
   clock: (
     <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -139,7 +133,7 @@ export default async function Home() {
             {features.map((feature, idx) => (
               <div key={idx} className="flex items-start gap-4 p-5 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20">
                 <div 
-                  className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 mt-1 bg-${feature.color}-500`}
+                  className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 mt-1`}
                   style={{ backgroundColor: idx === 0 ? settings.primaryColor : idx === 1 ? settings.accentColor : '#a855f7' }}
                 >
                   {iconMap[feature.icon] || iconMap.clock}
@@ -167,7 +161,12 @@ export default async function Home() {
 
             <CardContent className="space-y-6">
               {/* Google Sign In */}
-              <form action={googleLoginAction}>
+              <form
+                action={async () => {
+                  "use server";
+                  await signIn("google", { redirectTo: "/dashboard" });
+                }}
+              >
                 <Button
                   type="submit"
                   variant="outline"
@@ -186,7 +185,7 @@ export default async function Home() {
               </div>
 
               {/* Login Form */}
-              <LoginForm />
+              <LoginForm primaryColor={settings.primaryColor} />
             </CardContent>
 
             <CardFooter className="flex flex-col gap-4 border-t pt-6">
