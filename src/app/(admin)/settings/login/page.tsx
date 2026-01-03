@@ -6,13 +6,15 @@ import { LoginSettingsForm } from "@/components/settings/login-settings-form";
 
 export default async function LoginSettingsPage() {
   const session = await getServerSession();
-  
+
   if (!session?.user) {
     redirect("/login");
   }
 
-  // Only admins can access this page
-  if (session.user.Role !== "Administrator") {
+  // Only admins can access this page (AuthUser.role)
+  const role = (session.user.role || "").toLowerCase();
+
+  if (role !== "administrator" && role !== "admin") {
     redirect("/dashboard");
   }
 
@@ -30,29 +32,33 @@ export default async function LoginSettingsPage() {
         </p>
       </div>
 
-      <LoginSettingsForm 
-        initialSettings={settings ? {
-          title: settings.title,
-          description: settings.description,
-          backgroundUrl: settings.backgroundUrl,
-          bannerText: settings.bannerText,
-          loginHeading: settings.loginHeading,
-          loginSubtext: settings.loginSubtext,
-          feature1Title: settings.feature1Title,
-          feature1Desc: settings.feature1Desc,
-          feature1Icon: settings.feature1Icon,
-          feature2Title: settings.feature2Title,
-          feature2Desc: settings.feature2Desc,
-          feature2Icon: settings.feature2Icon,
-          feature3Title: settings.feature3Title,
-          feature3Desc: settings.feature3Desc,
-          feature3Icon: settings.feature3Icon,
-          registerHeading: settings.registerHeading,
-          registerSubtext: settings.registerSubtext,
-          footerText: settings.footerText,
-          primaryColor: settings.primaryColor,
-          accentColor: settings.accentColor,
-        } : undefined}
+      <LoginSettingsForm
+        initialSettings={
+          settings
+            ? {
+                title: settings.title,
+                description: settings.description,
+                backgroundUrl: settings.backgroundUrl,
+                bannerText: settings.bannerText,
+                loginHeading: settings.loginHeading,
+                loginSubtext: settings.loginSubtext,
+                feature1Title: settings.feature1Title,
+                feature1Desc: settings.feature1Desc,
+                feature1Icon: settings.feature1Icon,
+                feature2Title: settings.feature2Title,
+                feature2Desc: settings.feature2Desc,
+                feature2Icon: settings.feature2Icon,
+                feature3Title: settings.feature3Title,
+                feature3Desc: settings.feature3Desc,
+                feature3Icon: settings.feature3Icon,
+                registerHeading: settings.registerHeading,
+                registerSubtext: settings.registerSubtext,
+                footerText: settings.footerText,
+                primaryColor: settings.primaryColor,
+                accentColor: settings.accentColor,
+              }
+            : undefined
+        }
       />
     </div>
   );
