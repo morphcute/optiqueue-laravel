@@ -1,69 +1,93 @@
-// src/app/api/reset-password/route.ts
+// src/app/api/forgot-password/route.ts
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import bcrypt from "bcryptjs";
 import crypto from "crypto";
+import { Resend } from "resend";
 
-export const runtime = "nodejs"; // ensure Node runtime for Prisma
+export const runtime = "nodejs";
+
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 export async function POST(request: Request) {
   try {
-    const { token, password } = await request.json();
+    const { email } = await request.json();
 
-    if (!token || !password) {
+    if (!email) {
       return NextResponse.json(
-        { error: "Token and password are required" },
-        { status: 400 }
+        { error: "Email is required" },
+        { status: 400 },
       );
     }
 
-    if (password.length < 8) {
-      return NextResponse.json(
-        { error: "Password must be at least 8 characters" },
-        { status: 400 }
-      );
+    // Check if there is any user for this email (in your legacy users table)
+    const user = await prisma.user.findFirst({
+      where: {
+        Email: email,
+        status: "Active",
+      },
+    });
+
+    // For security, respond the same even if user doesn't exist
+    if (!user) {
+      return NextResponse.json({
+        message:
+          "If an account exists for this email, a reset link has been sent.",
+      });
     }
 
-    // Hash the token to compare with database
+    // Generate raw token (sent to user)
+    const rawToken = crypto.randomBytes(32).toString("hex");
+
+    // Hash token to store in DB
     const hashedToken = crypto
       .createHash("sha256")
-      .update(token)
+      .update(rawToken)
       .digest("hex");
 
-    // Find valid token
-    const resetToken = await prisma.passwordResetToken.findUnique({
-      where: { token: hashedToken },
+    const expires = new Date();
+    expires.setHours(expires.getHours() + 1); // 1 hour validity
+
+    // Delete any existing tokens for this email
+    await prisma.passwordResetToken.deleteMany({
+      where: { email },
     });
 
-    if (!resetToken || resetToken.expires < new Date()) {
-      return NextResponse.json(
-        { error: "Invalid or expired reset token" },
-        { status: 400 }
-      );
-    }
-
-    // Hash new password
-    const hashedPassword = await bcrypt.hash(password, 12);
-
-    // Update AuthUser password
-    await prisma.authUser.update({
-      where: { email: resetToken.email },
-      data: { password: hashedPassword },
+    // Store new token (uses your PasswordResetToken model)
+    await prisma.passwordResetToken.create({
+      data: {
+        email,
+        token: hashedToken,
+        expires,
+      },
     });
 
-    // Delete the used token
-    await prisma.passwordResetToken.delete({
-      where: { token: hashedToken },
+    const baseUrl =
+      process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL;
+    const resetUrl = `${baseUrl}/reset-password?token=${rawToken}`;
+
+    // Send email via Resend
+    await resend.emails.send({
+      from: process.env.EMAIL_FROM || "noreply@optiqueue.netlify.app",
+      to: email,
+      subject: "Reset your OptiQueue password",
+      html: `
+        <p>Hello ${user.Name},</p>
+        <p>You requested to reset your password for your OptiQueue account.</p>
+        <p>Click the link below to set a new password (valid for 1 hour):</p>
+        <p><a href="${resetUrl}">${resetUrl}</a></p>
+        <p>If you did not request this, you can safely ignore this email.</p>
+      `,
     });
 
     return NextResponse.json({
-      message: "Password reset successfully",
+      message:
+        "If an account exists for this email, a reset link has been sent.",
     });
   } catch (error) {
-    console.error("Reset password error:", error);
+    console.error("Forgot password error:", error);
     return NextResponse.json(
       { error: "Something went wrong. Please try again." },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
