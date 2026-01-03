@@ -27,7 +27,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   },
   trustHost: true,
 
-  // 👇 Cast to any to avoid mixed @auth/core type versions
   providers: [
     Google({
       clientId: process.env.GOOGLE_CLIENT_ID!,
@@ -83,7 +82,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         };
       },
     }),
-  ] as any, // <- important
+  ] as any,
 
   callbacks: {
     async signIn({ user, account }) {

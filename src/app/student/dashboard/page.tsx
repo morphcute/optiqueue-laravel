@@ -16,7 +16,7 @@ import { logoutAction } from "@/app/actions/logout";
 import { VirtualQueue } from "@/components/student/virtual-queue";
 import { Toaster } from "react-hot-toast";
 import { RecentTicketsCard } from "@/components/student/recent-tickets-card";
-import { auth } from "@/auth"; // Your NextAuth config
+import { auth } from "@/auth";
 
 export const metadata: Metadata = {
   title: "Student Dashboard | OptiQueue",
@@ -33,9 +33,9 @@ async function getCurrentUser() {
   }
 
   const user = await prisma.user.findFirst({
-    where: { 
+    where: {
       Email: session.user.email,
-      status: "Active"
+      status: "Active",
     },
   });
 
@@ -43,7 +43,9 @@ async function getCurrentUser() {
     redirect("/");
   }
 
-  if (user.Role !== "Student") {
+  // Only allow students here (case‑insensitive)
+  const normalizedRole = user.Role.toUpperCase();
+  if (normalizedRole !== "STUDENT") {
     redirect("/dashboard");
   }
 
@@ -505,7 +507,10 @@ export default async function StudentDashboard() {
                     </svg>
                     <div className="absolute inset-0 flex items-center justify-center">
                       <span className="text-sm font-bold">
-                        {Math.round((currentUser.queue_credits / 10) * 100)}%
+                        {Math.round(
+                          (currentUser.queue_credits / 10) * 100,
+                        )}
+                        %
                       </span>
                     </div>
                   </div>
