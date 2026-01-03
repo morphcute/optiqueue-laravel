@@ -20,7 +20,14 @@ export default async function AuthRedirectPage() {
 
   const role = user?.Role ?? "Student";
 
-  if (role === "Administrator" || role === "Staff" || role === "Admin") {
+  // Case-insensitive check
+  const normalizedRole = role.toUpperCase();
+
+  if (
+    normalizedRole === "ADMINISTRATOR" ||
+    normalizedRole === "STAFF" ||
+    normalizedRole === "ADMIN"
+  ) {
     redirect("/dashboard");
   }
 
