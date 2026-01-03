@@ -23,18 +23,27 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   session: { strategy: "jwt" },
   pages: {
     signIn: "/",
-    error: "/",
+    error: "/?error=not_registered",
   },
-
-  // 👇 This is what fixes the UntrustedHost error
   trustHost: true,
 
+  // 👇 Cast to any to avoid mixed @auth/core type versions
   providers: [
     Google({
       clientId: process.env.GOOGLE_CLIENT_ID!,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
       allowDangerousEmailAccountLinking: true,
+      profile(profile) {
+        return {
+          id: profile.sub,
+          email: profile.email,
+          name: profile.name,
+          image: profile.picture,
+          role: "Student",
+        };
+      },
     }),
+
     Credentials({
       name: "credentials",
       credentials: {
@@ -47,7 +56,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         }
 
         const user = await prisma.user.findFirst({
-          where: { Email: credentials.email as string },
+          where: {
+            Email: credentials.email as string,
+            status: "Active",
+          },
         });
 
         if (!user || !user.Password) {
@@ -56,7 +68,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         const isCorrectPassword = await bcrypt.compare(
           credentials.password as string,
-          user.Password
+          user.Password,
         );
 
         if (!isCorrectPassword) {
@@ -71,15 +83,68 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         };
       },
     }),
-  ],
+  ] as any, // <- important
+
   callbacks: {
-    async jwt({ token, user }) {
-      if (user) {
-        token.id = (user as any).id;
-        token.role = (user as any).role;
+    async signIn({ user, account }) {
+      if (!user.email) return false;
+
+      if (account?.provider === "google") {
+        const existingUser = await prisma.user.findFirst({
+          where: {
+            Email: user.email,
+            status: "Active",
+          },
+        });
+
+        if (!existingUser) {
+          return false;
+        }
+
+        try {
+          await prisma.authUser.upsert({
+            where: { email: user.email },
+            update: {
+              name: existingUser.Name,
+              role: existingUser.Role,
+            },
+            create: {
+              id: user.id,
+              email: existingUser.Email,
+              name: existingUser.Name,
+              role: existingUser.Role,
+              emailVerified: new Date(),
+            },
+          });
+        } catch (error) {
+          console.error("Error syncing user data:", error);
+        }
       }
+
+      return true;
+    },
+
+    async jwt({ token, user, account }) {
+      if (user && account) {
+        const legacyUser = await prisma.user.findFirst({
+          where: {
+            Email: user.email!,
+            status: "Active",
+          },
+        });
+
+        if (legacyUser) {
+          token.id = String(legacyUser.UserID);
+          token.role = legacyUser.Role;
+        } else {
+          token.id = (user as any).id;
+          token.role = (user as any).role || "Student";
+        }
+      }
+
       return token;
     },
+
     async session({ session, token }) {
       if (session.user) {
         (session.user as any).id = token.id as string;
