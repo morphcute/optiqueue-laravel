@@ -2,43 +2,64 @@
 // FILE: src/lib/auth.ts
 // ============================================
 import { auth } from "@/auth";
-import type { AuthUser } from "@prisma/client";
+import type { AuthUser, User } from "@prisma/client";
 
 /**
- * Get the currently authenticated user
- * Works with NextAuth.js sessions
- * @returns AuthUser object or null if not authenticated
+ * Get the currently authenticated AuthUser (NextAuth users table)
  */
 export async function getCurrentUser(): Promise<AuthUser | null> {
   try {
     const session = await auth();
-    
+
     if (!session?.user?.email) {
       return null;
     }
 
     const { prisma } = await import("@/lib/prisma");
-    
-    // Use AuthUser model (not User)
+
     const user = await prisma.authUser.findUnique({
       where: { email: session.user.email },
     });
 
     return user;
   } catch (error) {
-    console.error("Error getting current user:", error);
+    console.error("Error getting current AuthUser:", error);
+    return null;
+  }
+}
+
+/**
+ * Get the corresponding queue User (legacy users table)
+ * Uses AuthUser.email -> User.Email (not unique, so use findFirst)
+ */
+export async function getCurrentQueueUser(): Promise<User | null> {
+  try {
+    const session = await auth();
+
+    if (!session?.user?.email) {
+      return null;
+    }
+
+    const { prisma } = await import("@/lib/prisma");
+
+    const user = await prisma.user.findFirst({
+      where: { Email: session.user.email }, // Email is NOT unique → use findFirst
+    });
+
+    return user;
+  } catch (error) {
+    console.error("Error getting current queue User:", error);
     return null;
   }
 }
 
 /**
  * Get the current NextAuth session with user data
- * @returns Session object with user or null
  */
 export async function getServerSession() {
   try {
     const session = await auth();
-    
+
     if (!session?.user) {
       return null;
     }
@@ -52,7 +73,6 @@ export async function getServerSession() {
 
 /**
  * Check if user is authenticated
- * @returns boolean
  */
 export async function isAuthenticated(): Promise<boolean> {
   try {
@@ -65,8 +85,7 @@ export async function isAuthenticated(): Promise<boolean> {
 }
 
 /**
- * Get user ID from session
- * @returns User ID or null
+ * Get user ID from session (AuthUser.id)
  */
 export async function getCurrentUserId(): Promise<string | null> {
   try {
@@ -79,14 +98,12 @@ export async function getCurrentUserId(): Promise<string | null> {
 }
 
 /**
- * Check if user has a specific role
- * @param allowedRoles - Array of allowed roles
- * @returns boolean
+ * Check if user has a specific role (from AuthUser.role)
  */
 export async function hasRole(allowedRoles: string[]): Promise<boolean> {
   try {
     const session = await auth();
-    
+
     if (!session?.user?.role) {
       return false;
     }
@@ -99,29 +116,27 @@ export async function hasRole(allowedRoles: string[]): Promise<boolean> {
 }
 
 /**
- * Require authentication - throws error if not authenticated
- * Useful for API routes and server actions
+ * Require authentication - throws if not authenticated
  */
 export async function requireAuth() {
   const session = await auth();
-  
+
   if (!session?.user) {
     throw new Error("Unauthorized - Authentication required");
   }
-  
+
   return session;
 }
 
 /**
- * Require specific role - throws error if user doesn't have role
- * @param allowedRoles - Array of allowed roles
+ * Require specific role - throws if user doesn't have allowed role
  */
 export async function requireRole(allowedRoles: string[]) {
   const session = await requireAuth();
-  
+
   if (!session.user.role || !allowedRoles.includes(session.user.role)) {
     throw new Error(`Unauthorized - Required role: ${allowedRoles.join(" or ")}`);
   }
-  
+
   return session;
 }
