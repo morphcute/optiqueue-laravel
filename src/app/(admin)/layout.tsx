@@ -34,4 +34,4 @@ export default async function AdminLayout({
   }
 
   return <AdminLayoutClient currentUser={currentUser}>{children}</AdminLayoutClient>;
-}
+} 
