@@ -42,6 +42,11 @@ export async function POST(req: NextRequest) {
         Role: "Student",
         AssignedCounterID: 0,
         status: "Active",
+        LoggedIn: "No", // Add this field
+        total_queues_created: 0, // Add this field
+        total_no_shows: 0, // Add this field
+        total_canceled: 0, // Add this field
+        is_suspended: false, // Add this field
         queue_credits: 10,
         last_credit_reset: new Date(),
       },

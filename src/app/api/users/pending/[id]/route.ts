@@ -6,7 +6,7 @@ import { sendRegistrationApprovedEmail, sendRegistrationRejectedEmail } from "@/
 
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const user = await getCurrentQueueUser();
@@ -16,7 +16,10 @@ export async function PATCH(
     }
 
     const { action, rejectionReason } = await request.json();
-    const pendingUserId = parseInt(params.id);
+    
+    // Await params since it's now a Promise in Next.js 15
+    const { id } = await params;
+    const pendingUserId = parseInt(id);
 
     const pendingUser = await prisma.pendingUser.findUnique({
       where: { id: pendingUserId },
