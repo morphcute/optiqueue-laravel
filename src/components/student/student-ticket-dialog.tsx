@@ -114,25 +114,25 @@ export function StudentTicketDialog({
         <div className="flex h-full max-h-[95vh] flex-col overflow-hidden">
           {/* Header */}
           <DialogHeader className="flex-shrink-0 border-b border-border p-4 sm:p-6">
-            <div className="mb-2 flex items-center justify-between">
-              <div className="flex flex-1 items-center justify-center">
-                <div
-                  className={`flex h-10 w-10 items-center justify-center rounded-full sm:h-12 sm:w-12 transition-all ${
-                    isYourTurn
-                      ? "bg-emerald-500/20 animate-pulse"
-                      : "bg-primary/15"
+            <div className="mb-2 flex items-center justify-center">
+              <div
+                className={`flex h-10 w-10 items-center justify-center rounded-full sm:h-12 sm:w-12 transition-all ${
+                  isYourTurn
+                    ? "bg-emerald-500/20 animate-pulse"
+                    : "bg-primary/15"
+                }`}
+              >
+                <Sparkles
+                  className={`h-5 w-5 sm:h-6 sm:w-6 ${
+                    isYourTurn ? "text-emerald-400" : "text-primary"
                   }`}
-                >
-                  <Sparkles
-                    className={`h-5 w-5 sm:h-6 sm:w-6 ${
-                      isYourTurn ? "text-emerald-400" : "text-primary"
-                    }`}
-                  />
-                </div>
+                />
               </div>
+            </div>
+            <div className="absolute right-4 top-4">
               <ThemeToggle />
             </div>
-            <DialogTitle className="text-center text-base font-bold sm:text-lg">
+            <DialogTitle className="text-center text-base font-bold sm:text-lg text-foreground">
               Your Ticket
             </DialogTitle>
             <DialogDescription className="text-center text-xs text-muted-foreground">
@@ -223,7 +223,7 @@ export function StudentTicketDialog({
                 <div className="relative overflow-hidden rounded-xl border border-primary/30 bg-gradient-to-br from-primary/20 via-primary/10 to-transparent p-4 text-center shadow-lg shadow-primary/10 sm:rounded-2xl sm:p-6">
                   <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_120%,rgba(59,130,246,0.1),transparent)]" />
                   <div className="relative">
-                    <p className="mb-1.5 text-[9px] font-bold uppercase tracking-[0.2em] text-primary/80 sm:mb-2 sm:text-[10px]">
+                    <p className="mb-1.5 text-[9px] font-bold uppercase tracking-[0.2em] text-primary sm:mb-2 sm:text-[10px]">
                       Ticket Number
                     </p>
                     <p className="font-mono text-3xl font-black tracking-[0.15em] text-primary sm:text-4xl lg:text-5xl">
@@ -240,7 +240,7 @@ export function StudentTicketDialog({
                       <p className="mb-1 text-[9px] font-medium uppercase tracking-wider text-muted-foreground sm:mb-1.5 sm:text-[10px]">
                         Your Position
                       </p>
-                      <p className="text-xl font-bold sm:text-2xl">
+                      <p className="text-xl font-bold text-foreground sm:text-2xl">
                         #{status.position || 0}
                       </p>
                     </div>
@@ -281,7 +281,7 @@ export function StudentTicketDialog({
                         ? "text-primary"
                         : isYourTurn
                         ? "text-emerald-300"
-                        : "text-muted-foreground"
+                        : "text-foreground"
                     }`}
                   >
                     {waitingText}
@@ -307,7 +307,7 @@ export function StudentTicketDialog({
                           />
                           <AlertCircle
                             className={`relative h-4 w-4 sm:h-5 sm:w-5 ${
-                              isYourTurn ? "text-emerald-400" : "text-amber-400"
+                              isYourTurn ? "text-emerald-500 dark:text-emerald-400" : "text-amber-500 dark:text-amber-400"
                             }`}
                           />
                         </div>
@@ -315,7 +315,7 @@ export function StudentTicketDialog({
                       <div className="flex-1">
                         <p
                           className={`mb-1 text-xs font-semibold sm:text-sm ${
-                            isYourTurn ? "text-emerald-200" : "text-amber-200"
+                            isYourTurn ? "text-emerald-700 dark:text-emerald-200" : "text-amber-700 dark:text-amber-200"
                           }`}
                         >
                           {isYourTurn
@@ -329,8 +329,8 @@ export function StudentTicketDialog({
                         <p
                           className={`text-[10px] leading-relaxed sm:text-[11px] ${
                             isYourTurn
-                              ? "text-emerald-100/90"
-                              : "text-amber-100/90"
+                              ? "text-emerald-800 dark:text-emerald-100/90"
+                              : "text-amber-800 dark:text-amber-100/90"
                           }`}
                         >
                           {isYourTurn
@@ -354,14 +354,14 @@ export function StudentTicketDialog({
                   <div className="space-y-2 text-[11px] sm:space-y-2.5 sm:text-xs">
                     <div className="flex items-center justify-between gap-2 sm:gap-3">
                       <span className="text-muted-foreground">Department</span>
-                      <span className="max-w-[60%] truncate text-right font-medium">
+                      <span className="max-w-[60%] truncate text-right font-medium text-foreground">
                         {status.departmentName}
                       </span>
                     </div>
                     <div className="h-px bg-border" />
                     <div className="flex items-center justify-between gap-2 sm:gap-3">
                       <span className="text-muted-foreground">Service</span>
-                      <span className="max-w-[60%] truncate text-right font-medium">
+                      <span className="max-w-[60%] truncate text-right font-medium text-foreground">
                         {status.serviceName}
                       </span>
                     </div>

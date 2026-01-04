@@ -101,12 +101,24 @@ export async function GET(req: Request) {
     const isFromPreviousDay = ticketDate < startOfDay;
 
     if (isFromPreviousDay) {
-      if (["completed", "canceled", "no_show"].includes(ticket.status)) {
-        ticketStatus = ticket.status;
+      // For old tickets, ALWAYS check the Called field from queue table
+      // Don't trust the existing status - it might be stale
+      
+      if (queue.canceled_by_user) {
+        // User explicitly canceled
+        ticketStatus = "canceled";
+      } else if (queue.Missed === 1 || queue.was_no_show) {
+        // Marked as no-show
+        ticketStatus = "no_show";
+      } else if (queue.Called === 0) {
+        // Called = 0 means never called → mark as canceled
+        ticketStatus = "canceled";
       } else {
+        // Called = 1 means it was called and served → mark as completed
         ticketStatus = "completed";
       }
     } else {
+      // For today's tickets, use existing logic
       if (queue.canceled_by_user) {
         ticketStatus = "canceled";
       } else if (queue.Missed === 1 || queue.was_no_show) {
@@ -121,7 +133,13 @@ export async function GET(req: Request) {
         latestCalled &&
         queue.CreatedDateTime < latestCalled.CreatedDateTime
       ) {
-        ticketStatus = "completed";
+        // Check if this ticket was actually called before marking as completed
+        if (queue.Called === 1) {
+          ticketStatus = "completed";
+        } else {
+          // Ticket exists but wasn't called yet, still waiting
+          ticketStatus = "waiting";
+        }
       } else {
         ticketStatus = "waiting";
       }

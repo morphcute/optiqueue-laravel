@@ -66,17 +66,18 @@ async function getStudentTickets(userId: number) {
       },
     },
     orderBy: { createdAt: "desc" },
-    take: 5,
+    take: 50,
   });
 
   return tickets;
 }
 
-// Get queue statistics for insights
+// Get queue statistics for insights (weekly)
 async function getQueueInsights(userId: number) {
   const now = new Date();
   const startOfWeek = new Date(now);
   startOfWeek.setDate(now.getDate() - now.getDay());
+  startOfWeek.setHours(0, 0, 0, 0);
 
   const weeklyTickets = await prisma.studentTicket.count({
     where: {
@@ -99,6 +100,26 @@ async function getQueueInsights(userId: number) {
   };
 }
 
+// Derive totals from student_tickets
+async function getStudentStats(userId: number) {
+  const [total, completed, noShows, canceled] = await Promise.all([
+    prisma.studentTicket.count({
+      where: { userId },
+    }),
+    prisma.studentTicket.count({
+      where: { userId, status: "completed" },
+    }),
+    prisma.studentTicket.count({
+      where: { userId, status: "no_show" },
+    }),
+    prisma.studentTicket.count({
+      where: { userId, status: "canceled" },
+    }),
+  ]);
+
+  return { total, completed, noShows, canceled };
+}
+
 export default async function StudentDashboard() {
   const user = await getCurrentUser();
 
@@ -113,8 +134,11 @@ export default async function StudentDashboard() {
     if (refreshedUser) currentUser = refreshedUser;
   }
 
-  const recentTickets = await getStudentTickets(currentUser.UserID);
-  const insights = await getQueueInsights(currentUser.UserID);
+  const [recentTickets, insights, stats] = await Promise.all([
+    getStudentTickets(currentUser.UserID),
+    getQueueInsights(currentUser.UserID),
+    getStudentStats(currentUser.UserID),
+  ]);
 
   const isSuspended =
     currentUser.is_suspended &&
@@ -135,7 +159,7 @@ export default async function StudentDashboard() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-background to-background text-foreground">
       <Toaster position="top-center" />
-      
+
       {/* Chat Support - Floating Button */}
       <ChatSupport />
 
@@ -522,35 +546,48 @@ export default async function StudentDashboard() {
               </CardContent>
             </Card>
 
-            {/* Stats row */}
-            <div className="grid grid-cols-3 gap-3">
+            {/* Stats row with centered cards */}
+            <div className="grid grid-cols-4 gap-3">
               <Card className="border-emerald-500/20 bg-card">
-                <CardContent className="flex flex-col gap-1.5 py-4">
+                <CardContent className="flex h-20 flex-col items-center justify-center gap-1.5">
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-500">
                     Total
                   </span>
                   <span className="text-2xl font-bold">
-                    {currentUser.total_queues_created}
+                    {stats.total}
                   </span>
                 </CardContent>
               </Card>
-              <Card className="border-amber-500/20 bg-card">
-                <CardContent className="flex flex-col gap-1.5 py-4">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-500">
-                    No-Shows
+
+              <Card className="border-sky-500/20 bg-card">
+                <CardContent className="flex h-20 flex-col items-center justify-center gap-1.5">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-sky-500">
+                    Completed
                   </span>
                   <span className="text-2xl font-bold">
-                    {currentUser.total_no_shows}
+                    {stats.completed}
                   </span>
                 </CardContent>
               </Card>
+
+              <Card className="border-amber-500/20 bg-card">
+                <CardContent className="flex h-20 flex-col items-center justify-center gap-1.5">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-500">
+                    No‑Shows
+                  </span>
+                  <span className="text-2xl font-bold">
+                    {stats.noShows}
+                  </span>
+                </CardContent>
+              </Card>
+
               <Card className="border-destructive/20 bg-card">
-                <CardContent className="flex flex-col gap-1.5 py-4">
+                <CardContent className="flex h-20 flex-col items-center justify-center gap-1.5">
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-destructive">
                     Canceled
                   </span>
                   <span className="text-2xl font-bold">
-                    {currentUser.total_canceled}
+                    {stats.canceled}
                   </span>
                 </CardContent>
               </Card>
