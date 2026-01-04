@@ -25,7 +25,7 @@ import {
 import Link from "next/link";
 
 interface RegistrationFormProps {
-  registerAction: (formData: FormData) => Promise<{ success?: boolean; error?: string } | void>;
+  registerAction: (formData: FormData) => Promise<{ success?: boolean; pending?: boolean; error?: string } | void>;
 }
 
 export function RegistrationForm({ registerAction }: RegistrationFormProps) {
@@ -167,7 +167,7 @@ export function RegistrationForm({ registerAction }: RegistrationFormProps) {
             {/* Submit Button */}
             <Button
               type="submit"
-              className="w-full h-11 text-base font-semibold bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700"
+              className="w-full h-11 text-base font-semibold bg-blue-600 hover:bg-blue-700"
               disabled={isPending}
             >
               {isPending ? (
@@ -176,10 +176,10 @@ export function RegistrationForm({ registerAction }: RegistrationFormProps) {
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                   </svg>
-                  Creating Account...
+                  Submitting...
                 </span>
               ) : (
-                'Create Account'
+                'Submit Registration'
               )}
             </Button>
           </form>
@@ -202,26 +202,31 @@ export function RegistrationForm({ registerAction }: RegistrationFormProps) {
         </CardFooter>
       </Card>
 
-      {/* Success Modal */}
+      {/* Success Modal - Updated */}
       <Dialog open={showSuccessModal} onOpenChange={setShowSuccessModal}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <div className="flex items-center justify-center w-12 h-12 mx-auto bg-green-100 dark:bg-green-900/20 rounded-full mb-4">
-              <svg className="w-6 h-6 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+            <div className="flex items-center justify-center w-12 h-12 mx-auto bg-blue-100 dark:bg-blue-900/20 rounded-full mb-4">
+              <svg className="w-6 h-6 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             </div>
-            <DialogTitle className="text-center text-2xl">Account Created Successfully!</DialogTitle>
+            <DialogTitle className="text-center text-2xl">Registration Submitted!</DialogTitle>
             <DialogDescription className="text-center text-base pt-2">
-              Your student account has been created. You can now sign in and start using OptiQueue's virtual queuing system.
+              Your registration has been submitted successfully. You will receive an email notification once an administrator reviews and approves your account.
             </DialogDescription>
           </DialogHeader>
+          <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg border border-blue-200 dark:border-blue-800">
+            <p className="text-sm text-blue-900 dark:text-blue-200 text-center">
+              <strong>Next Steps:</strong> Check your email for confirmation. Approval typically takes 1-2 business days.
+            </p>
+          </div>
           <DialogFooter className="sm:justify-center">
             <Button
               onClick={handleSuccessClose}
               className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700"
             >
-              Continue to Sign In
+              Back to Sign In
             </Button>
           </DialogFooter>
         </DialogContent>

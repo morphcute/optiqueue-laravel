@@ -1,12 +1,21 @@
-// src/app/users/page.tsx
 import UserTable from "@/components/users/user-table";
+import PendingUserTable from "@/components/users/pending-user-table";
 import { fetchUsers } from "@/lib/api";
+import { prisma } from "@/lib/prisma";
 
 export const revalidate = 0;
 
 export default async function UserListPage() {
   try {
+    // Fetch approved users
     const users = await fetchUsers();
+    
+    // Fetch pending users
+    const pendingUsers = await prisma.pendingUser.findMany({
+      where: { status: "pending" },
+      orderBy: { createdAt: "desc" },
+    });
+
     const lastUpdated = new Date().toLocaleString();
 
     const staff = users.filter(
@@ -31,6 +40,31 @@ export default async function UserListPage() {
             </p>
           </div>
 
+          {/* Pending Approval Section */}
+          {pendingUsers.length > 0 && (
+            <section className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-muted-foreground">
+                  Pending Approval
+                </h2>
+                <span className="rounded-full bg-yellow-100 px-2.5 py-0.5 text-xs font-medium text-yellow-800">
+                  {pendingUsers.length}{" "}
+                  {pendingUsers.length === 1 ? "pending" : "pending"}
+                </span>
+              </div>
+              <div className="overflow-hidden rounded-xl border border-yellow-200 bg-card shadow-sm">
+                <div className="border-b border-yellow-200 bg-yellow-50/50 px-4 py-2.5 text-xs text-yellow-800 sm:px-6">
+                  <span className="font-medium">
+                    Students awaiting approval
+                  </span>
+                </div>
+                <div className="overflow-x-auto p-3 sm:p-4">
+                  <PendingUserTable users={pendingUsers} />
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* Staff list */}
           <section className="space-y-2">
             <div className="flex items-center justify-between">
@@ -38,8 +72,7 @@ export default async function UserListPage() {
                 Staff list (Administrators & Staff)
               </h2>
               <span className="text-xs text-muted-foreground">
-                {staff.length}{" "}
-                {staff.length === 1 ? "user" : "users"}
+                {staff.length} {staff.length === 1 ? "user" : "users"}
               </span>
             </div>
             <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">

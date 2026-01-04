@@ -409,3 +409,19 @@ model ChatParticipant {
   @@index([userId])
   @@map("chat_participants")
 }
+
+
+model PendingUser {
+  id             Int      @id @default(autoincrement())
+  name           String
+  email          String   @unique
+  username       String   @unique
+  password       String   // hashed password
+  status         String   @default("pending") // pending, approved, rejected
+  rejectionReason String?
+  createdAt      DateTime @default(now())
+  reviewedAt     DateTime?
+  reviewedBy     Int?     // UserID of admin who reviewed
+  
+  @@map("pending_users")
+}
