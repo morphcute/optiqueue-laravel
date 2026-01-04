@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import {
-  Clock,
   Users,
   CheckCircle2,
   TrendingUp,
@@ -12,6 +11,7 @@ import {
   Home,
   Volume2,
   VolumeX,
+  Sparkles,
 } from "lucide-react";
 
 interface ServiceQueue {
@@ -43,16 +43,20 @@ declare global {
   }
 }
 
+type Theme = "light" | "dark";
+
 export default function PublicQueuePage() {
   const [departments, setDepartments] = useState<Department[]>([]);
-  const [selectedDepartmentId, setSelectedDepartmentId] = useState<number | null>(null);
+  const [selectedDepartmentId, setSelectedDepartmentId] =
+    useState<number | null>(null);
   const [loading, setLoading] = useState(true);
-  const [currentTime, setCurrentTime] = useState<string>("");
   const [menuOpen, setMenuOpen] = useState(false);
 
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [responsiveVoiceLoaded, setResponsiveVoiceLoaded] = useState(false);
   const [showWelcomeScreen, setShowWelcomeScreen] = useState(true);
+
+  const [theme, setTheme] = useState<Theme>("light");
 
   const lastAnnouncedCallIds = useRef<Map<number, number>>(new Map());
   const isInitialAnnouncement = useRef<boolean>(false);
@@ -63,6 +67,50 @@ export default function PublicQueuePage() {
   const selectedDepartment =
     departments.find((d) => d.departmentId === selectedDepartmentId) || null;
 
+  // THEME SETUP
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const stored = window.localStorage.getItem("optiqueue-theme") as
+      | Theme
+      | null;
+
+    if (stored === "light" || stored === "dark") {
+      setTheme(stored);
+      if (stored === "dark") {
+        document.documentElement.classList.add("dark");
+      } else {
+        document.documentElement.classList.remove("dark");
+      }
+      return;
+    }
+
+    const prefersDark =
+      window.matchMedia &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches;
+
+    const initial: Theme = prefersDark ? "dark" : "light";
+    setTheme(initial);
+    if (initial === "dark") {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
+  }, []);
+
+  const toggleTheme = () => {
+    const next: Theme = theme === "light" ? "dark" : "light";
+    setTheme(next);
+    if (next === "dark") {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("optiqueue-theme", next);
+    }
+  };
+
   // Load ResponsiveVoice script once
   useEffect(() => {
     if (window.responsiveVoice) {
@@ -71,7 +119,8 @@ export default function PublicQueuePage() {
     }
 
     const script = document.createElement("script");
-    script.src = "https://code.responsivevoice.org/responsivevoice.js?key=z39BXOJ0";
+    script.src =
+      "https://code.responsivevoice.org/responsivevoice.js?key=z39BXOJ0";
     script.async = true;
 
     script.onload = () => setResponsiveVoiceLoaded(true);
@@ -84,8 +133,8 @@ export default function PublicQueuePage() {
     };
   }, []);
 
-  const playVoiceMessage = useCallback(async (messageVoice: string): Promise<void> => {
-    return new Promise((resolve) => {
+  const playVoiceMessage = useCallback(async (messageVoice: string) => {
+    return new Promise<void>((resolve) => {
       const rv = window.responsiveVoice;
       if (!rv) return resolve();
 
@@ -113,7 +162,6 @@ export default function PublicQueuePage() {
     }
   }, [playVoiceMessage]);
 
-  // MUST be called from a user click/tap
   const initializeAudioFromUserGesture = useCallback(() => {
     if (!responsiveVoiceLoaded) {
       alert("Audio library is still loading. Please try again in a moment.");
@@ -126,12 +174,9 @@ export default function PublicQueuePage() {
       return false;
     }
 
-    // Mark that a real user interaction happened (ResponsiveVoice internal gate)
-    // clickEvent/enableWindowClickHook exist in the library. [attached_file:1]
     rv.enableWindowClickHook?.();
     rv.clickEvent?.();
 
-    // If already initialized, just enable
     if (audioInitializedRef.current) {
       setAudioEnabled(true);
       return true;
@@ -141,7 +186,6 @@ export default function PublicQueuePage() {
       audioInitializedRef.current = true;
       setAudioEnabled(true);
 
-      // Prime speak during user gesture (important on mobile)
       rv.speak("Audio enabled", "US English Female", {
         volume: 1,
         rate: 1,
@@ -152,7 +196,7 @@ export default function PublicQueuePage() {
       });
 
       return true;
-    } catch (e) {
+    } catch {
       audioInitializedRef.current = false;
       setAudioEnabled(false);
       return false;
@@ -161,12 +205,13 @@ export default function PublicQueuePage() {
 
   // Announcements when department is selected + audio enabled
   useEffect(() => {
-    if (!selectedDepartment || !audioEnabled || !audioInitializedRef.current) return;
+    if (!selectedDepartment || !audioEnabled || !audioInitializedRef.current)
+      return;
     const rv = window.responsiveVoice;
     if (!rv) return;
 
     const servicesWithTickets = selectedDepartment.services.filter(
-      (s) => s.nowServing !== null && s.nowServingCallId !== null
+      (s) => s.nowServing !== null && s.nowServingCallId !== null,
     );
     if (servicesWithTickets.length === 0) return;
 
@@ -176,7 +221,10 @@ export default function PublicQueuePage() {
       servicesWithTickets.forEach((service) => {
         if (service.nowServing && service.nowServingCallId) {
           const announcement = `Now serving ticket ${service.nowServing} at ${service.serviceName}`;
-          lastAnnouncedCallIds.current.set(service.serviceId, service.nowServingCallId);
+          lastAnnouncedCallIds.current.set(
+            service.serviceId,
+            service.nowServingCallId,
+          );
           voiceQueueRef.current.push(announcement);
         }
       });
@@ -191,7 +239,10 @@ export default function PublicQueuePage() {
       const lastCallId = lastAnnouncedCallIds.current.get(service.serviceId);
       if (lastCallId !== service.nowServingCallId) {
         const announcement = `Now serving ticket ${service.nowServing} at ${service.serviceName}`;
-        lastAnnouncedCallIds.current.set(service.serviceId, service.nowServingCallId);
+        lastAnnouncedCallIds.current.set(
+          service.serviceId,
+          service.nowServingCallId,
+        );
         voiceQueueRef.current.push(announcement);
       }
     });
@@ -211,31 +262,11 @@ export default function PublicQueuePage() {
     }
   }, []);
 
-  // Poll every 3s
   useEffect(() => {
     fetchQueueData();
     const interval = setInterval(fetchQueueData, 3000);
     return () => clearInterval(interval);
   }, [fetchQueueData]);
-
-  // Clock
-  useEffect(() => {
-    const updateClock = () => {
-      const now = new Date();
-      setCurrentTime(
-        now.toLocaleTimeString("en-US", {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-          hour12: true,
-        })
-      );
-    };
-
-    updateClock();
-    const interval = setInterval(updateClock, 1000);
-    return () => clearInterval(interval);
-  }, []);
 
   const resetAnnouncements = () => {
     lastAnnouncedCallIds.current.clear();
@@ -255,17 +286,11 @@ export default function PublicQueuePage() {
     resetAnnouncements();
   };
 
-  const handleHomeClick = () => {
-    setSelectedDepartmentId(null);
-    setMenuOpen(false);
-    resetAnnouncements();
-  };
-
   const handleAudioToggle = () => {
     if (!responsiveVoiceLoaded) return;
 
     if (!audioEnabled) {
-      initializeAudioFromUserGesture(); // header click is a user gesture
+      initializeAudioFromUserGesture();
     } else {
       setAudioEnabled(false);
       try {
@@ -276,58 +301,66 @@ export default function PublicQueuePage() {
 
   const handleEnterSite = useCallback(
     (enableAudio: boolean) => {
-      // IMPORTANT: if enabling audio, do it BEFORE hiding overlay (still inside the click)
       if (enableAudio) initializeAudioFromUserGesture();
       setShowWelcomeScreen(false);
     },
-    [initializeAudioFromUserGesture]
+    [initializeAudioFromUserGesture],
   );
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-950 via-blue-950 to-slate-950 flex items-center justify-center p-4">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 dark:bg-gradient-to-br dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 rounded-full border-4 border-slate-700 border-t-cyan-400 animate-spin" />
-          <p className="text-slate-400 text-base">Loading queue status...</p>
+          <div className="h-12 w-12 animate-spin rounded-full border-4 border-slate-200 border-t-indigo-600 dark:border-slate-800 dark:border-t-indigo-400" />
+          <p className="text-base text-slate-600 dark:text-slate-400">
+            Loading queue status...
+          </p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-blue-950 to-slate-950 text-slate-50 flex flex-col">
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 dark:bg-gradient-to-br dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950 dark:text-slate-50">
+      {/* Welcome overlay */}
       {showWelcomeScreen && (
-        <div className="fixed inset-0 bg-slate-950/95 backdrop-blur-md z-[100] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-slate-900/90 border border-slate-700/50 rounded-2xl p-8 shadow-2xl">
-            <div className="text-center mb-8">
-              <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center">
-                <span className="font-bold text-white text-4xl">M</span>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/95 p-6 backdrop-blur-md dark:bg-slate-950/95">
+          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-8 text-center">
+              <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-purple-600">
+                <Sparkles className="h-10 w-10 text-white" />
               </div>
-              <h1 className="text-2xl font-bold text-slate-100 mb-2">OptiQueue</h1>
-              <p className="text-sm text-slate-400">Manuel S. Enverga University</p>
+              <h1 className="mb-2 text-2xl font-bold text-slate-900 dark:text-slate-100">
+                OptiQueue Display
+              </h1>
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                Manuel S. Enverga University Foundation
+              </p>
             </div>
 
-            <div className="space-y-4 mb-8">
-              <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
+            <div className="mb-8 space-y-4">
+              <div className="rounded-2xl border border-indigo-100 bg-indigo-50 p-4 dark:border-indigo-900/40 dark:bg-indigo-950/40">
                 <div className="flex items-start gap-3">
-                  <Volume2 className="w-6 h-6 text-cyan-400 flex-shrink-0 mt-0.5" />
+                  <Volume2 className="mt-0.5 h-6 w-6 flex-shrink-0 text-indigo-600 dark:text-indigo-400" />
                   <div>
-                    <h3 className="text-base font-semibold text-slate-100 mb-1">
+                    <h3 className="mb-1 text-base font-semibold text-slate-900 dark:text-slate-100">
                       Audio Announcements
                     </h3>
-                    <p className="text-sm text-slate-400">
-                      Enable audio to hear real-time ticket updates and announcements
+                    <p className="text-sm text-slate-600 dark:text-slate-400">
+                      Enable audio to hear real-time ticket updates
                     </p>
                   </div>
                 </div>
               </div>
 
-              <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
+              <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 dark:border-emerald-900/40 dark:bg-emerald-950/40">
                 <div className="flex items-start gap-3">
-                  <TrendingUp className="w-6 h-6 text-emerald-400 flex-shrink-0 mt-0.5" />
+                  <TrendingUp className="mt-0.5 h-6 w-6 flex-shrink-0 text-emerald-600 dark:text-emerald-400" />
                   <div>
-                    <h3 className="text-base font-semibold text-slate-100 mb-1">Live Updates</h3>
-                    <p className="text-sm text-slate-400">
+                    <h3 className="mb-1 text-base font-semibold text-slate-900 dark:text-slate-100">
+                      Live Updates
+                    </h3>
+                    <p className="text-sm text-slate-600 dark:text-slate-400">
                       Queue status updates automatically every 3 seconds
                     </p>
                   </div>
@@ -336,17 +369,16 @@ export default function PublicQueuePage() {
             </div>
 
             <div className="space-y-3">
-              {/* IMPORTANT FIX: onClick only; no onTouchEnd; no preventDefault */}
               <button
                 onClick={() => handleEnterSite(true)}
                 disabled={!responsiveVoiceLoaded}
                 type="button"
-                className="w-full py-4 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 active:from-cyan-700 active:to-blue-800 disabled:from-slate-700 disabled:to-slate-700 text-white font-bold text-lg rounded-xl transition-all shadow-lg disabled:cursor-not-allowed touch-manipulation"
+                className="w-full touch-manipulation rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 py-4 text-lg font-bold text-white shadow-lg transition-all hover:from-indigo-600 hover:to-purple-700 active:from-indigo-700 active:to-purple-800 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 dark:disabled:from-slate-700 dark:disabled:to-slate-700"
                 style={{ WebkitTapHighlightColor: "transparent" }}
               >
                 {responsiveVoiceLoaded ? (
                   <>
-                    <Volume2 className="w-5 h-5 inline-block mr-2 -mt-1" />
+                    <Volume2 className="-mt-1 mr-2 inline-block h-5 w-5" />
                     Enable Audio & Continue
                   </>
                 ) : (
@@ -357,164 +389,182 @@ export default function PublicQueuePage() {
               <button
                 onClick={() => handleEnterSite(false)}
                 type="button"
-                className="w-full py-3 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-300 font-semibold rounded-xl transition-all touch-manipulation"
+                className="w-full touch-manipulation rounded-xl bg-slate-100 py-3 font-semibold text-slate-700 transition-all hover:bg-slate-200 active:bg-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:active:bg-slate-600"
                 style={{ WebkitTapHighlightColor: "transparent" }}
               >
                 Continue Without Audio
               </button>
             </div>
 
-            <p className="text-xs text-slate-500 text-center mt-6">
+            <p className="mt-6 text-center text-xs text-slate-500 dark:text-slate-500">
               Audio requires permission on mobile devices
             </p>
           </div>
         </div>
       )}
 
-      <header className="bg-slate-900/90 border-b border-slate-700/50 backdrop-blur-sm relative">
-        <div className="max-w-md mx-auto px-4 py-3">
+      {/* HEADER */}
+      <header className="relative border-b border-slate-200/80 bg-white/90 backdrop-blur-sm dark:border-slate-800/80 dark:bg-slate-950/95">
+        <div className="mx-auto max-w-md px-4 py-2 lg:max-w-7xl">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
               {selectedDepartment ? (
                 <button
                   onClick={handleBack}
-                  className="flex-shrink-0 w-8 h-8 flex items-center justify-center bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors"
+                  className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
                 >
-                  <ArrowLeft className="w-4 h-4" />
+                  <ArrowLeft className="h-4 w-4" />
                 </button>
               ) : (
                 <button
                   onClick={() => setMenuOpen((v) => !v)}
-                  className="flex-shrink-0 w-8 h-8 flex items-center justify-center bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors"
+                  className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
                 >
-                  <Menu className="w-4 h-4" />
+                  <Menu className="h-4 w-4" />
                 </button>
               )}
 
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center flex-shrink-0">
-                <span className="font-bold text-white text-lg">M</span>
+              <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-purple-600">
+                <Sparkles className="h-4 w-4 text-white" />
               </div>
 
               <div className="min-w-0 flex-1">
-                <h1 className="text-sm font-bold text-slate-100 truncate">
-                  {selectedDepartment ? selectedDepartment.departmentName : "Queue Status"}
+                <h1 className="truncate text-sm font-semibold text-slate-900 dark:text-slate-50">
+                  {selectedDepartment
+                    ? selectedDepartment.departmentName
+                    : "Queue Display"}
                 </h1>
-                <p className="text-[10px] text-slate-400 truncate">Manuel S. Enverga University</p>
+                <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">
+                  Manuel S. Enverga University Foundation
+                </p>
               </div>
             </div>
 
             <div className="flex items-center gap-2">
+              {/* Theme toggle */}
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700 transition hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                <span className="h-3.5 w-3.5 rounded-full bg-gradient-to-br from-yellow-300 to-amber-400 dark:from-slate-400 dark:to-slate-200" />
+                <span className="hidden sm:inline">
+                  {theme === "light" ? "Light" : "Dark"}
+                </span>
+              </button>
+
+              {/* Audio toggle */}
               <button
                 onClick={handleAudioToggle}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-all ${
-                  audioEnabled
-                    ? "bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40"
-                    : "bg-slate-700/40 hover:bg-slate-700/60 border border-slate-600/40"
-                }`}
                 type="button"
+                className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[10px] font-semibold transition ${
+                  audioEnabled
+                    ? "border-emerald-300 bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:border-emerald-500 dark:bg-emerald-700/40 dark:text-emerald-100 dark:hover:bg-emerald-600/60"
+                    : "border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                }`}
               >
                 {audioEnabled ? (
                   <>
-                    <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
-                    <span className="text-[10px] font-semibold text-emerald-400 hidden sm:inline">
-                      ON
-                    </span>
+                    <Volume2 className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Audio ON</span>
                   </>
                 ) : (
                   <>
-                    <VolumeX className="w-3.5 h-3.5 text-slate-400" />
-                    <span className="text-[10px] font-semibold text-slate-400 hidden sm:inline">
-                      OFF
-                    </span>
+                    <VolumeX className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Audio OFF</span>
                   </>
                 )}
               </button>
-
-              <div className="flex items-center gap-1.5 bg-slate-800/70 px-2.5 py-1.5 rounded-lg flex-shrink-0">
-                <Clock className="w-3.5 h-3.5 text-cyan-400" />
-                <span className="font-mono text-[11px] font-semibold text-slate-200">
-                  {currentTime}
-                </span>
-              </div>
             </div>
           </div>
         </div>
 
         {menuOpen && !selectedDepartment && (
-          <div className="absolute top-full left-0 right-0 bg-slate-900/95 border-b border-slate-700/50 backdrop-blur-sm shadow-lg z-50">
-            <div className="max-w-md mx-auto px-4 py-2">
-              <button
-                onClick={handleHomeClick}
-                className="w-full flex items-center gap-3 px-4 py-3 hover:bg-slate-800/70 rounded-lg transition-colors text-left"
-                type="button"
-              >
-                <Home className="w-4 h-4 text-cyan-400" />
-                <div>
-                  <p className="text-sm font-semibold text-slate-100">Home</p>
-                  <p className="text-[10px] text-slate-400">Return to department list</p>
-                </div>
-              </button>
-            </div>
-          </div>
-        )}
+  <div className="absolute left-0 right-0 top-full z-50 border-b border-slate-200 bg-white/90 backdrop-blur-sm shadow-lg dark:border-slate-800 dark:bg-slate-950/95">
+    <div className="mx-auto max-w-md px-4 py-2 lg:max-w-7xl">
+      <a
+        href="/student/dashboard"
+        className="flex w-full items-center gap-3 rounded-xl bg-white px-4 py-3 text-left text-sm text-slate-800 shadow-sm transition hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+      >
+        <Home className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+        <div>
+          <p className="font-semibold">Student Dashboard</p>
+          <p className="text-[10px] text-slate-500 dark:text-slate-400">
+            Return to student dashboard
+          </p>
+        </div>
+      </a>
+    </div>
+  </div>
+)}
+
       </header>
 
+      {/* MAIN */}
       <main className="flex-1 overflow-y-auto">
-        <div className="max-w-md lg:max-w-7xl mx-auto px-4 lg:px-8 py-4 lg:py-8">
+        <div className="mx-auto max-w-md px-4 py-4 lg:max-w-7xl lg:px-8 lg:py-8">
           {departments.length === 0 ? (
-            <div className="text-center py-16">
-              <Users className="w-12 h-12 lg:w-16 lg:h-16 text-slate-600 mx-auto mb-3" />
-              <p className="text-base lg:text-xl text-slate-400">No departments available</p>
+            <div className="py-16 text-center">
+              <Users className="mx-auto mb-3 h-12 w-12 text-slate-400 lg:h-16 lg:w-16 dark:text-slate-600" />
+              <p className="text-base text-slate-500 lg:text-xl dark:text-slate-400">
+                No departments available
+              </p>
             </div>
           ) : !selectedDepartment ? (
             <div>
-              <div className="text-center mb-5 lg:mb-8">
-                <h2 className="text-xl lg:text-4xl font-bold text-slate-100 mb-1 lg:mb-2">
+              <div className="mb-5 text-center lg:mb-8">
+                <h2 className="mb-1 text-xl font-bold text-slate-900 lg:mb-2 lg:text-4xl dark:text-slate-100">
                   Select a Department
                 </h2>
-                <p className="text-xs lg:text-base text-slate-400">
+                <p className="text-xs text-slate-600 lg:text-base dark:text-slate-400">
                   Choose a department to view its queue status
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3 lg:gap-6">
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-6 xl:grid-cols-3">
                 {departments.map((dept) => {
-                  const totalWaiting = dept.services.reduce((sum, s) => sum + s.totalWaiting, 0);
-                  const totalServed = dept.services.reduce((sum, s) => sum + s.totalServed, 0);
+                  const totalWaiting = dept.services.reduce(
+                    (sum, s) => sum + s.totalWaiting,
+                    0,
+                  );
+                  const totalServed = dept.services.reduce(
+                    (sum, s) => sum + s.totalServed,
+                    0,
+                  );
 
                   return (
                     <button
                       key={dept.departmentId}
                       onClick={() => handleDepartmentSelect(dept.departmentId)}
-                      className="w-full bg-slate-900/70 border border-slate-700/50 rounded-xl lg:rounded-2xl p-4 lg:p-6 hover:border-cyan-500/50 hover:bg-slate-800/70 transition-all text-left"
+                      className="w-full rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-all hover:border-indigo-300 hover:shadow-md lg:rounded-3xl lg:p-6 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-700"
                       type="button"
                     >
-                      <div className="flex items-start gap-3 lg:gap-4 mb-3 lg:mb-4">
-                        <div className="w-10 h-10 lg:w-14 lg:h-14 rounded-lg lg:rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-600/20 border border-cyan-500/30 flex items-center justify-center flex-shrink-0">
-                          <Building2 className="w-5 h-5 lg:w-7 lg:h-7 text-cyan-400" />
+                      <div className="mb-3 flex items-start gap-3 lg:mb-4 lg:gap-4">
+                        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 lg:h-14 lg:w-14 dark:border-indigo-900/40 dark:bg-indigo-950/40">
+                          <Building2 className="h-5 w-5 text-indigo-600 lg:h-7 lg:w-7 dark:text-indigo-400" />
                         </div>
 
-                        <div className="flex-1 min-w-0">
-                          <h3 className="text-base lg:text-2xl font-bold text-slate-100 mb-0.5 lg:mb-1">
+                        <div className="min-w-0 flex-1">
+                          <h3 className="mb-0.5 text-base font-bold text-slate-900 lg:mb-1 lg:text-2xl dark:text-slate-100">
                             {dept.departmentName}
                           </h3>
-                          <p className="text-[10px] lg:text-sm text-slate-400">
+                          <p className="text-[10px] text-slate-500 lg:text-sm dark:text-slate-400">
                             {dept.services.length}{" "}
                             {dept.services.length === 1 ? "Service" : "Services"}
                           </p>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between pt-3 lg:pt-4 border-t border-slate-700/50">
-                        <div className="flex items-center gap-1.5 lg:gap-2 text-emerald-400">
-                          <CheckCircle2 className="w-3.5 h-3.5 lg:w-5 lg:h-5" />
-                          <span className="text-xs lg:text-base font-semibold">
+                      <div className="flex items-center justify-between border-t border-slate-200 pt-3 lg:pt-4 dark:border-slate-800">
+                        <div className="flex items-center gap-1.5 text-emerald-600 lg:gap-2 dark:text-emerald-400">
+                          <CheckCircle2 className="h-3.5 w-3.5 lg:h-5 lg:w-5" />
+                          <span className="text-xs font-semibold lg:text-base">
                             {totalServed} Served
                           </span>
                         </div>
-                        <div className="flex items-center gap-1.5 lg:gap-2 text-amber-400">
-                          <Users className="w-3.5 h-3.5 lg:w-5 lg:h-5" />
-                          <span className="text-xs lg:text-base font-semibold">
+                        <div className="flex items-center gap-1.5 text-amber-600 lg:gap-2 dark:text-amber-400">
+                          <Users className="h-3.5 w-3.5 lg:h-5 lg:w-5" />
+                          <span className="text-xs font-semibold lg:text-base">
                             {totalWaiting} Waiting
                           </span>
                         </div>
@@ -526,66 +576,74 @@ export default function PublicQueuePage() {
             </div>
           ) : (
             <div>
-              <div className="mb-4 lg:mb-6 bg-slate-900/70 border border-slate-700/50 rounded-xl lg:rounded-2xl px-4 lg:px-6 py-3 lg:py-5">
-                <p className="text-[10px] lg:text-xs text-slate-400 mb-0.5 lg:mb-1">
+              <div className="mb-4 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm lg:mb-6 lg:rounded-3xl lg:px-6 lg:py-5 dark:border-slate-800 dark:bg-slate-900">
+                <p className="mb-0.5 text-[10px] text-slate-500 lg:mb-1 lg:text-xs dark:text-slate-400">
                   Viewing Department
                 </p>
-                <h2 className="text-lg lg:text-3xl font-bold text-slate-100 mb-2 lg:mb-3">
+                <h2 className="mb-2 text-lg font-bold text-slate-900 lg:mb-3 lg:text-3xl dark:text-slate-100">
                   {selectedDepartment.departmentName}
                 </h2>
 
-                <div className="flex items-center gap-3 lg:gap-5 text-xs lg:text-base">
-                  <div className="flex items-center gap-1.5 lg:gap-2 text-emerald-400">
-                    <CheckCircle2 className="w-3.5 h-3.5 lg:w-5 lg:h-5" />
+                <div className="flex items-center gap-3 text-xs lg:gap-5 lg:text-base">
+                  <div className="flex items-center gap-1.5 text-emerald-600 lg:gap-2 dark:text-emerald-400">
+                    <CheckCircle2 className="h-3.5 w-3.5 lg:h-5 lg:w-5" />
                     <span className="font-semibold">
-                      {selectedDepartment.services.reduce((sum, s) => sum + s.totalServed, 0)} Served
+                      {selectedDepartment.services.reduce(
+                        (sum, s) => sum + s.totalServed,
+                        0,
+                      )}{" "}
+                      Served
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 lg:gap-2 text-amber-400">
-                    <Users className="w-3.5 h-3.5 lg:w-5 lg:h-5" />
+                  <div className="flex items-center gap-1.5 text-amber-600 lg:gap-2 dark:text-amber-400">
+                    <Users className="h-3.5 w-3.5 lg:h-5 lg:w-5" />
                     <span className="font-semibold">
-                      {selectedDepartment.services.reduce((sum, s) => sum + s.totalWaiting, 0)} Waiting
+                      {selectedDepartment.services.reduce(
+                        (sum, s) => sum + s.totalWaiting,
+                        0,
+                      )}{" "}
+                      Waiting
                     </span>
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4 lg:gap-6">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6 xl:grid-cols-3">
                 {selectedDepartment.services.map((service) => (
                   <div
                     key={service.serviceId}
-                    className="bg-slate-900/70 border border-slate-700/50 rounded-xl lg:rounded-2xl p-4 lg:p-6"
+                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:rounded-3xl lg:p-6 dark:border-slate-800 dark:bg-slate-900"
                   >
-                    <div className="mb-3 lg:mb-4 pb-3 lg:pb-4 border-b border-slate-700/50">
-                      <h3 className="text-base lg:text-xl font-bold text-slate-100 mb-2">
+                    <div className="mb-3 border-b border-slate-200 pb-3 lg:mb-4 lg:pb-4 dark:border-slate-800">
+                      <h3 className="mb-2 text-base font-bold text-slate-900 lg:text-xl dark:text-slate-100">
                         {service.serviceName}
                       </h3>
 
-                      <div className="flex items-center gap-3 lg:gap-4 text-[10px] lg:text-sm">
-                        <span className="flex items-center gap-1 lg:gap-1.5 text-emerald-400">
-                          <CheckCircle2 className="w-3 h-3 lg:w-4 lg:h-4" />
+                      <div className="flex items-center gap-3 text-[10px] lg:gap-4 lg:text-sm">
+                        <span className="flex items-center gap-1 text-emerald-600 lg:gap-1.5 dark:text-emerald-400">
+                          <CheckCircle2 className="h-3 w-3 lg:h-4 lg:w-4" />
                           Served: {service.totalServed}
                         </span>
-                        <span className="flex items-center gap-1 lg:gap-1.5 text-amber-400">
-                          <Users className="w-3 h-3 lg:w-4 lg:h-4" />
+                        <span className="flex items-center gap-1 text-amber-600 lg:gap-1.5 dark:text-amber-400">
+                          <Users className="h-3 w-3 lg:h-4 lg:w-4" />
                           Waiting: {service.totalWaiting}
                         </span>
                       </div>
                     </div>
 
                     <div className="mb-3 lg:mb-4">
-                      <p className="text-[10px] lg:text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5 lg:mb-2">
+                      <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 lg:mb-2 lg:text-xs dark:text-slate-500">
                         Now Serving
                       </p>
                       {service.nowServing ? (
-                        <div className="bg-gradient-to-r from-teal-500/20 to-cyan-500/20 border border-teal-500/40 rounded-lg lg:rounded-xl px-3 lg:px-4 py-2.5 lg:py-4 text-center">
-                          <p className="text-2xl lg:text-4xl font-black text-teal-300 tracking-wider">
+                        <div className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2.5 text-center lg:rounded-2xl lg:px-4 lg:py-4 dark:border-teal-900/40 dark:bg-teal-950/40">
+                          <p className="text-2xl font-black tracking-wider text-teal-600 lg:text-4xl dark:text-teal-300">
                             {service.nowServing}
                           </p>
                         </div>
                       ) : (
-                        <div className="bg-slate-800/50 border border-slate-700 rounded-lg lg:rounded-xl px-3 lg:px-4 py-2 lg:py-3 text-center">
-                          <p className="text-xs lg:text-sm text-slate-500 font-medium">
+                        <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-center lg:rounded-2xl lg:px-4 lg:py-3 dark:border-slate-800 dark:bg-slate-900">
+                          <p className="text-xs font-medium text-slate-500 lg:text-sm dark:text-slate-500">
                             No one being served
                           </p>
                         </div>
@@ -593,7 +651,7 @@ export default function PublicQueuePage() {
                     </div>
 
                     <div>
-                      <p className="text-[10px] lg:text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5 lg:mb-2">
+                      <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 lg:mb-2 lg:text-xs dark:text-slate-500">
                         Next in Queue
                       </p>
                       {service.waitingTickets.length > 0 ? (
@@ -601,23 +659,23 @@ export default function PublicQueuePage() {
                           {service.waitingTickets.slice(0, 6).map((ticket, idx) => (
                             <span
                               key={`${service.serviceId}-${ticket}-${idx}`}
-                              className={`px-2.5 lg:px-3 py-1 lg:py-1.5 rounded-md lg:rounded-lg text-xs lg:text-sm font-bold ${
+                              className={`rounded-lg px-2.5 py-1 text-xs font-bold lg:rounded-xl lg:px-3 lg:py-1.5 lg:text-sm ${
                                 idx === 0
-                                  ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
-                                  : "bg-slate-700/60 text-slate-300 border border-slate-600/50"
+                                  ? "border border-amber-200 bg-amber-100 text-amber-700 dark:border-amber-900/40 dark:bg-amber-950/40 dark:text-amber-300"
+                                  : "border border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
                               }`}
                             >
                               {ticket}
                             </span>
                           ))}
                           {service.waitingTickets.length > 6 && (
-                            <span className="px-2.5 lg:px-3 py-1 lg:py-1.5 rounded-md lg:rounded-lg text-xs lg:text-sm font-bold bg-slate-700/60 text-slate-400 border border-slate-600/50">
+                            <span className="rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-500 lg:rounded-xl lg:px-3 lg:py-1.5 lg:text-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
                               +{service.waitingTickets.length - 6}
                             </span>
                           )}
                         </div>
                       ) : (
-                        <p className="text-xs lg:text-sm text-slate-500 py-1.5 lg:py-2">
+                        <p className="py-1.5 text-xs text-slate-500 lg:py-2 lg:text-sm dark:text-slate-500">
                           No tickets waiting
                         </p>
                       )}
@@ -628,31 +686,32 @@ export default function PublicQueuePage() {
             </div>
           )}
 
-          <div className="mt-5 lg:mt-8 text-center">
-            <div className="inline-flex items-center gap-2 bg-slate-900/60 border border-slate-700/50 rounded-full px-4 lg:px-6 py-2 lg:py-3">
-              <TrendingUp className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-cyan-400" />
-              <p className="text-[11px] lg:text-sm text-slate-400">Updates every 3 seconds</p>
+          <div className="mt-5 text-center lg:mt-8">
+            <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-[11px] text-slate-600 shadow-sm lg:px-6 lg:py-3 lg:text-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+              <TrendingUp className="h-3.5 w-3.5 text-indigo-600 lg:h-4 lg:w-4 dark:text-indigo-400" />
+              <span>Updates every 3 seconds</span>
             </div>
           </div>
         </div>
       </main>
 
-      <footer className="bg-slate-900/90 border-t border-slate-700/50 backdrop-blur-sm mt-auto">
-        <div className="max-w-md lg:max-w-7xl mx-auto px-4 lg:px-8 py-4 lg:py-6 text-center">
+      {/* FOOTER */}
+      <footer className="mt-auto border-t border-slate-200/80 bg-white/80 backdrop-blur-sm dark:border-slate-800/80 dark:bg-slate-900/80">
+        <div className="mx-auto max-w-md px-4 py-4 text-center lg:max-w-7xl lg:px-8 lg:py-6">
           <div className="mb-2 lg:mb-3">
-            <h3 className="text-sm lg:text-lg font-bold text-cyan-400 mb-0.5 lg:mb-1">
+            <h3 className="mb-0.5 text-sm font-bold text-indigo-600 lg:mb-1 lg:text-lg dark:text-indigo-400">
               OptiQueue
             </h3>
-            <p className="text-[10px] lg:text-sm text-slate-400">
-              Intelligent Queue Management System
+            <p className="text-[10px] text-slate-600 lg:text-sm dark:text-slate-400">
+              Optimize Your Flow
             </p>
           </div>
-          <div className="pt-2 lg:pt-3 border-t border-slate-700/50">
-            <p className="text-[9px] lg:text-xs text-slate-500">
-              Created by <span className="text-slate-400 font-semibold">Kim Lester Evangelista</span>
-            </p>
-            <p className="text-[9px] lg:text-xs text-slate-500 mt-0.5 lg:mt-1">
-              © 2025 Manuel S. Enverga University Foundation
+          <div className="border-t border-slate-200 pt-2 lg:pt-3 dark:border-slate-800">
+            <p className="text-[9px] text-slate-500 lg:text-xs dark:text-slate-500">
+              Created by{" "}
+              <span className="font-semibold text-slate-700 dark:text-slate-400">
+                Kim Lester Evangelista
+              </span>
             </p>
           </div>
         </div>
