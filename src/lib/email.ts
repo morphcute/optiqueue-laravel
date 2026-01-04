@@ -22,13 +22,14 @@ function getResendClient() {
 function getEmailFrom() {
   const emailFrom = process.env.EMAIL_FROM;
   
-  if (emailFrom && emailFrom !== "noreply@yourdomain.com") {
+  if (emailFrom) {
     console.log("📧 Using EMAIL_FROM:", emailFrom);
     return emailFrom;
   }
   
-  console.log("📧 Using default: onboarding@resend.dev");
-  return "onboarding@resend.dev";
+  // Fallback - but this should never happen with verified domain
+  console.warn("⚠️ EMAIL_FROM not set, using fallback");
+  return "onboarding@optiqueue.online";
 }
 
 interface SendPasswordResetEmailParams {
@@ -277,7 +278,7 @@ export async function sendRegistrationApprovedEmail(email: string, name: string)
       return { success: false, error: "Email service not configured" };
     }
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://optiqueue.online";
     const emailFrom = getEmailFrom();
 
     const { data, error } = await client.emails.send({
@@ -510,9 +511,14 @@ export async function notifyAdminNewRegistration(name: string, email: string) {
       return { success: false, error: "Email service not configured" };
     }
 
-    const adminEmail = process.env.ADMIN_EMAIL || "admin@school.edu";
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+    const adminEmail = process.env.ADMIN_EMAIL;
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://optiqueue.online";
     const emailFrom = getEmailFrom();
+
+    if (!adminEmail) {
+      console.error("❌ ADMIN_EMAIL not configured");
+      return { success: false, error: "Admin email not configured" };
+    }
 
     const { data, error } = await client.emails.send({
       from: emailFrom,
