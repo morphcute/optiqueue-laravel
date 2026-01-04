@@ -44,10 +44,19 @@ export async function GET(
       });
     }
 
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
+    // today window
+    const now = new Date();
+    const startOfDay = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+    );
+    const endOfDay = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() + 1,
+    );
 
-    // Group by service fields to respect transferred tickets
     const [queueGroups, servedGroups] = await Promise.all([
       prisma.queue.groupBy({
         by: ["ServiceID", "TransferredServiceID", "TransferredTicket"],
@@ -56,6 +65,20 @@ export async function GET(
           Called: 0,
           Missed: 0,
           canceled_by_user: false,
+          CreatedDateTime: {
+            gte: startOfDay,
+            lt: endOfDay,
+          },
+          OR: [
+            {
+              TransferredTicket: 0,
+              ServiceID: { in: serviceIds },
+            },
+            {
+              TransferredTicket: 1,
+              TransferredServiceID: { in: serviceIds },
+            },
+          ],
         },
       }),
       prisma.queue.groupBy({
@@ -64,35 +87,25 @@ export async function GET(
         where: {
           Called: 1,
           CreatedDateTime: {
-            gte: startOfToday,
+            gte: startOfDay,
+            lt: endOfDay,
           },
+          OR: [
+            {
+              TransferredTicket: 0,
+              ServiceID: { in: serviceIds },
+            },
+            {
+              TransferredTicket: 1,
+              TransferredServiceID: { in: serviceIds },
+            },
+          ],
         },
       }),
     ]);
 
-    const totalQueue = queueGroups.reduce((acc, row) => {
-      const effectiveServiceId =
-        row.TransferredTicket === 1 && row.TransferredServiceID !== null
-          ? row.TransferredServiceID
-          : row.ServiceID;
-
-      if (serviceIds.includes(effectiveServiceId)) {
-        return acc + row._count;
-      }
-      return acc;
-    }, 0);
-
-    const served = servedGroups.reduce((acc, row) => {
-      const effectiveServiceId =
-        row.TransferredTicket === 1 && row.TransferredServiceID !== null
-          ? row.TransferredServiceID
-          : row.ServiceID;
-
-      if (serviceIds.includes(effectiveServiceId)) {
-        return acc + row._count;
-      }
-      return acc;
-    }, 0);
+    const totalQueue = queueGroups.reduce((acc, row) => acc + row._count, 0);
+    const served = servedGroups.reduce((acc, row) => acc + row._count, 0);
 
     return NextResponse.json({
       status: "success",

@@ -1,6 +1,5 @@
-// FILE 2: /api/queue/call-again/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma"; // ✅ Import shared instance
+import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +23,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // 🔹 today window
+    const now = new Date();
+    const startOfDay = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+    );
+    const endOfDay = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() + 1,
+    );
+
     // Fetch needed queue fields including prefix and transfer info
     const currentQueue = await prisma.queue.findUnique({
       where: { QueueID: queueIdNumber },
@@ -36,6 +48,7 @@ export async function POST(req: NextRequest) {
         ServiceID: true,
         TransferredTicket: true,
         TransferredServiceID: true,
+        CreatedDateTime: true,
       },
     });
 
@@ -43,6 +56,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { status: "error", message: "Queue ticket not found" },
         { status: 404 },
+      );
+    }
+
+    // 🔹 block recalling tickets from previous days
+    if (
+      currentQueue.CreatedDateTime < startOfDay ||
+      currentQueue.CreatedDateTime >= endOfDay
+    ) {
+      return NextResponse.json(
+        { status: "error", message: "Ticket is not from today" },
+        { status: 400 },
       );
     }
 
@@ -83,7 +107,13 @@ export async function POST(req: NextRequest) {
         select: { CallID: true },
       }),
       prisma.call.count({
-        where: { QueueID: queueIdNumber },
+        where: {
+          QueueID: queueIdNumber,
+          CalledDateTime: {
+            gte: startOfDay,
+            lt: endOfDay,
+          },
+        },
       }),
     ]);
 
@@ -94,7 +124,7 @@ export async function POST(req: NextRequest) {
       Prefix: currentQueue.PreferredPrefix,       // prefix alone
       FullTicketNumber: fullTicketNumber,         // e.g. "ENR1001"
       EffectiveServiceID: effectiveServiceId,     // current owner service
-      callCount: callCount,
+      callCount,
     });
   } catch (error) {
     console.error("Error in call-again:", error);

@@ -63,9 +63,20 @@ export async function GET(_req: NextRequest, context: Ctx) {
       orderBy: { ServiceID: "asc" },
     });
 
-    // Count queue items by effective service:
-    // - non-transferred: ServiceID
-    // - transferred: TransferredServiceID
+    // ----- NEW: restrict to today's queues only -----
+    const now = new Date();
+    const startOfDay = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+    );
+    const endOfDay = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() + 1,
+    );
+
+    // Count queue items by effective service, only today's waiting tickets
     const grouped = await prisma.queue.groupBy({
       by: ["ServiceID", "TransferredServiceID", "TransferredTicket"],
       _count: true,
@@ -73,6 +84,14 @@ export async function GET(_req: NextRequest, context: Ctx) {
         Called: 0,
         Missed: 0,
         canceled_by_user: false,
+        CreatedDateTime: {
+          gte: startOfDay,
+          lt: endOfDay,
+        },
+        // Optional: only active services
+        service: {
+          status: "Active",
+        },
       },
     });
 

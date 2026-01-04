@@ -17,6 +17,19 @@ async function callNextFromParams(params: {
     );
   }
 
+  // 🔹 compute today's time window
+  const now = new Date();
+  const startOfDay = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+  );
+  const endOfDay = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() + 1,
+  );
+
   // 1) Load counter and all assigned services
   const counter = await prisma.counter.findUnique({
     where: { CountersID: counterid },
@@ -58,7 +71,7 @@ async function callNextFromParams(params: {
   if (serviceid) {
     const selectedServiceId = parseInt(serviceid, 10);
     if (!assignedServiceIds.includes(selectedServiceId)) {
-      // ✅ cannot call a service this counter is not assigned to
+      // cannot call a service this counter is not assigned to
       return NextResponse.json(
         { status: "error", message: "Counter not assigned to this service" },
         { status: 403 },
@@ -73,9 +86,14 @@ async function callNextFromParams(params: {
       const nextQueue = await tx.queue.findFirst({
         where: {
           AND: [
+            // 🔹 restrict to tickets created today only
+            {
+              CreatedDateTime: {
+                gte: startOfDay,
+                lt: endOfDay,
+              },
+            },
             // service routing:
-            // - If a specific service was chosen: use it as the "current service"
-            // - Otherwise: only consider tickets whose current service is in assignedServiceIds
             targetServiceId
               ? {
                   OR: [
