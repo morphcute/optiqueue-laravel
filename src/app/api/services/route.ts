@@ -1,5 +1,5 @@
 // ============================================
-// src/app/api/services/route.ts - COMBINED
+// src/app/api/services/route.ts - FIXED
 // ============================================
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -10,12 +10,20 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const departmentId = searchParams.get("departmentId");
-    const activeOnly = searchParams.get("activeOnly"); // ✅ NEW: For chat support
+    const activeOnly = searchParams.get("activeOnly");
 
-    // ✅ NEW: Lightweight active services for chat support
+    // ✅ FIXED: Handle both departmentId AND activeOnly together
     if (activeOnly === "true") {
+      // Build where clause dynamically
+      const whereClause: any = { status: "Active" };
+      
+      // Add department filter if provided
+      if (departmentId) {
+        whereClause.departmentId = Number(departmentId);
+      }
+
       const services = await prisma.service.findMany({
-        where: { status: "Active" },
+        where: whereClause,
         select: {
           ServiceID: true,
           Name: true,
@@ -98,9 +106,9 @@ export async function POST(request: Request) {
     const body = await request.json();
     const departmentId = Number(body.departmentId);
     const serviceName = String(body.serviceName || "").trim();
-    const prefix = String(body.prefix || "A").trim();           // ✅ Added
-    const instructions = body.instructions || null;              // ✅ Added
-    const defaultNumber = Number(body.defaultNumber) || 1000;    // ✅ Added
+    const prefix = String(body.prefix || "A").trim();
+    const instructions = body.instructions || null;
+    const defaultNumber = Number(body.defaultNumber) || 1000;
 
     if (!departmentId || !serviceName) {
       return NextResponse.json(
@@ -143,9 +151,9 @@ export async function POST(request: Request) {
       data: {
         departmentId,
         Name: serviceName,
-        DefaultNumber: defaultNumber,     // ✅ Added
-        Prefix: prefix,                   // ✅ Added
-        Instructions: instructions,       // ✅ Added
+        DefaultNumber: defaultNumber,
+        Prefix: prefix,
+        Instructions: instructions,
         status: "Active",
       },
     });

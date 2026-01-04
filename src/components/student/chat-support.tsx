@@ -1,12 +1,14 @@
-// src/components/student/chat-support.tsx
 "use client";
 
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { MessageCircle, Send, X, Plus, Loader2, Minimize2, Maximize2, CheckCheck, ArrowLeft } from "lucide-react";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { 
+  MessageCircle, Send, X, Plus, Loader2, Minimize2, Maximize2, 
+  CheckCheck, ArrowLeft, Search, Paperclip,
+  Clock, User, Archive
+} from "lucide-react";
 import { toast } from "react-hot-toast";
 
 type Message = {
@@ -15,7 +17,7 @@ type Message = {
   senderType: "student" | "staff";
   createdAt: string;
   sender: { Name: string; Role: string };
-  isRead: boolean; // ✅ ADDED
+  isRead: boolean;
 };
 
 type Conversation = {
@@ -36,16 +38,26 @@ type Service = {
   status: string;
 };
 
+type Department = {
+  departmentId: number;
+  name: string;
+  description: string | null;
+};
+
 export function ChatSupport() {
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [filteredConversations, setFilteredConversations] = useState<Conversation[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
   const [activeConversation, setActiveConversation] = useState<number | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [showNewChat, setShowNewChat] = useState(false);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [selectedDepartment, setSelectedDepartment] = useState<number | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [selectedService, setSelectedService] = useState<number | null>(null);
   const [subject, setSubject] = useState("");
@@ -56,7 +68,7 @@ export function ChatSupport() {
   useEffect(() => {
     if (isOpen) {
       fetchConversations();
-      fetchServices();
+      fetchDepartments();
       const interval = setInterval(fetchConversations, 30000);
       return () => clearInterval(interval);
     }
@@ -65,7 +77,10 @@ export function ChatSupport() {
   useEffect(() => {
     if (activeConversation) {
       fetchMessages(activeConversation);
-      const interval = setInterval(() => fetchMessages(activeConversation), 5000);
+      markAsRead(activeConversation);
+      const interval = setInterval(() => {
+        fetchMessages(activeConversation);
+      }, 5000);
       return () => clearInterval(interval);
     }
   }, [activeConversation]);
@@ -75,10 +90,24 @@ export function ChatSupport() {
   }, [messages]);
 
   useEffect(() => {
+    const activeConv = conversations.find((c) => c.id === activeConversation);
     if (isOpen && !isMinimized && inputRef.current && activeConv?.status === "open") {
       inputRef.current.focus();
     }
-  }, [isOpen, isMinimized, activeConversation]);
+  }, [isOpen, isMinimized, activeConversation, conversations]);
+
+  useEffect(() => {
+    if (searchQuery.trim() === "") {
+      setFilteredConversations(conversations);
+    } else {
+      const filtered = conversations.filter(conv => 
+        conv.service.Name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        conv.subject?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        conv.messages[0]?.message.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+      setFilteredConversations(filtered);
+    }
+  }, [searchQuery, conversations]);
 
   const fetchConversations = async () => {
     try {
@@ -92,17 +121,32 @@ export function ChatSupport() {
     }
   };
 
-  const fetchServices = async () => {
+  const fetchDepartments = async () => {
     try {
-      const res = await fetch("/api/services");
+      const res = await fetch("/api/departments");
       if (res.ok) {
         const data = await res.json();
-        if (Array.isArray(data)) {
-          setServices(data.filter((s: Service) => s.status === "Active"));
+        if (data.departments && Array.isArray(data.departments)) {
+          setDepartments(data.departments);
         }
       }
     } catch (error) {
+      console.error("Error fetching departments:", error);
+    }
+  };
+
+  const fetchServices = async (departmentId: number) => {
+    try {
+      const res = await fetch(`/api/services?departmentId=${departmentId}&activeOnly=true`);
+      if (res.ok) {
+        const data = await res.json();
+        const servicesData = Array.isArray(data) ? data : data.services || [];
+        const activeServices = servicesData.filter((s: Service) => s.status === "Active");
+        setServices(activeServices);
+      }
+    } catch (error) {
       console.error("Error fetching services:", error);
+      setServices([]);
     }
   };
 
@@ -118,9 +162,20 @@ export function ChatSupport() {
     }
   };
 
+  const markAsRead = async (conversationId: number) => {
+    try {
+      await fetch(`/api/chat/conversations/${conversationId}/read`, {
+        method: "POST",
+      });
+    } catch (error) {
+      console.error("Error marking as read:", error);
+    }
+  };
+
   const sendMessage = async () => {
     if (!newMessage.trim() || !activeConversation || isSending) return;
 
+    const activeConv = conversations.find((c) => c.id === activeConversation);
     if (activeConv?.status === "resolved" || activeConv?.status === "closed") {
       toast.error("This conversation has been closed. Please start a new one.");
       return;
@@ -170,15 +225,18 @@ export function ChatSupport() {
     }
 
     setIsLoading(true);
+    
+    const payload = {
+      serviceId: selectedService,
+      subject: subject.trim() || undefined,
+      message: firstMessage.trim(),
+    };
+
     try {
       const res = await fetch("/api/chat/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          serviceId: selectedService,
-          subject: subject.trim() || undefined,
-          message: firstMessage.trim(),
-        }),
+        body: JSON.stringify(payload),
       });
 
       if (res.ok) {
@@ -186,7 +244,9 @@ export function ChatSupport() {
         setShowNewChat(false);
         setFirstMessage("");
         setSubject("");
+        setSelectedDepartment(null);
         setSelectedService(null);
+        setServices([]);
         await fetchConversations();
         setActiveConversation(data.conversation.id);
         toast.success("Chat started! A staff member will respond soon.");
@@ -201,20 +261,36 @@ export function ChatSupport() {
     }
   };
 
+  const formatTime = (date: string) => {
+    const now = new Date();
+    const msgDate = new Date(date);
+    const diffMs = now.getTime() - msgDate.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+
+    if (diffMins < 1) return "Just now";
+    if (diffMins < 60) return `${diffMins}m ago`;
+    if (diffHours < 24) return `${diffHours}h ago`;
+    if (diffDays < 7) return `${diffDays}d ago`;
+    return msgDate.toLocaleDateString();
+  };
+
   const totalUnread = conversations.reduce((sum, conv) => sum + conv._count.messages, 0);
   const activeConv = conversations.find((c) => c.id === activeConversation);
   const isConversationClosed = activeConv?.status === "resolved" || activeConv?.status === "closed";
 
+  // Floating Action Button
   if (!isOpen) {
     return (
       <button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 h-14 w-14 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 text-white shadow-2xl hover:shadow-blue-500/50 transition-all hover:scale-110 flex items-center justify-center z-[9999] group"
+        className="fixed bottom-6 right-6 h-14 w-14 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-50"
         aria-label="Open support chat"
       >
-        <MessageCircle className="h-6 w-6 group-hover:scale-110 transition-transform" />
+        <MessageCircle className="h-6 w-6" />
         {totalUnread > 0 && (
-          <span className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-red-500 text-white text-xs flex items-center justify-center font-bold animate-pulse ring-4 ring-white dark:ring-gray-950">
+          <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-red-500 text-white text-xs flex items-center justify-center font-semibold">
             {totalUnread > 9 ? "9+" : totalUnread}
           </span>
         )}
@@ -224,33 +300,33 @@ export function ChatSupport() {
 
   return (
     <div
-      className={`fixed right-6 z-[9999] flex flex-col bg-white dark:bg-gray-950 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-800 overflow-hidden transition-all ${
+      className={`fixed z-50 flex flex-col bg-white dark:bg-gray-900 shadow-xl border border-gray-200 dark:border-gray-700 overflow-hidden transition-all duration-300 ${
         isMinimized
-          ? "bottom-6 w-80 h-16"
-          : "bottom-6 w-[90vw] sm:w-96 h-[600px] sm:h-[700px]"
+          ? "bottom-6 right-6 w-96 h-14 rounded-lg"
+          : "bottom-0 sm:bottom-6 left-0 right-0 sm:left-auto sm:right-6 w-full sm:w-[440px] h-screen sm:h-[600px] rounded-t-lg sm:rounded-lg"
       }`}
-      style={{ maxHeight: isMinimized ? "4rem" : "min(700px, 90vh)" }}
     >
-      <div className="h-16 px-4 flex items-center justify-between bg-gradient-to-r from-blue-500 to-purple-600 text-white flex-shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="h-8 w-8 rounded-full bg-white/20 backdrop-blur flex items-center justify-center">
-            <MessageCircle className="h-5 w-5" />
+      {/* Header */}
+      <div className="h-14 px-4 flex items-center justify-between bg-blue-600 text-white flex-shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="h-8 w-8 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0">
+            <MessageCircle className="h-4 w-4" />
           </div>
-          <div>
-            <h3 className="font-semibold text-sm">
+          <div className="min-w-0 flex-1">
+            <h3 className="font-semibold text-sm truncate">
               {activeConv ? activeConv.service.Name : "Support Chat"}
             </h3>
-            <p className="text-xs text-white/80">
+            <p className="text-xs text-white/80 truncate">
               {isConversationClosed ? "Conversation closed" : "We're here to help"}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 flex-shrink-0">
           <Button
             variant="ghost"
             size="icon"
             onClick={() => setIsMinimized(!isMinimized)}
-            className="h-8 w-8 text-white hover:bg-white/20 rounded-full"
+            className="h-8 w-8 text-white hover:bg-white/10"
           >
             {isMinimized ? <Maximize2 className="h-4 w-4" /> : <Minimize2 className="h-4 w-4" />}
           </Button>
@@ -262,8 +338,9 @@ export function ChatSupport() {
               setActiveConversation(null);
               setShowNewChat(false);
               setIsMinimized(false);
+              setSearchQuery("");
             }}
-            className="h-8 w-8 text-white hover:bg-white/20 rounded-full"
+            className="h-8 w-8 text-white hover:bg-white/10"
           >
             <X className="h-4 w-4" />
           </Button>
@@ -271,10 +348,50 @@ export function ChatSupport() {
       </div>
 
       {!isMinimized && (
-        <div className="flex-1 flex flex-col overflow-hidden">
+        <div className="flex-1 flex flex-col overflow-hidden min-h-0 bg-gray-50 dark:bg-gray-800">
           {showNewChat ? (
-            <div className="flex-1 p-4 overflow-y-auto">
-              <div className="space-y-4">
+            // New Chat Form
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg border border-blue-100 dark:border-blue-800">
+                <h3 className="font-semibold text-sm mb-1">Start a Conversation</h3>
+                <p className="text-xs text-gray-600 dark:text-gray-400">Get help from our support team</p>
+              </div>
+
+              {/* Department Selection */}
+              <div>
+                <label className="text-sm font-medium mb-2 block">
+                  Select Department <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={selectedDepartment || ""}
+                  onChange={(e) => {
+                    const deptId = Number(e.target.value);
+                    setSelectedDepartment(deptId);
+                    setSelectedService(null);
+                    setServices([]);
+                    if (deptId) {
+                      fetchServices(deptId);
+                    }
+                  }}
+                  className="w-full p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                  disabled={isLoading}
+                >
+                  <option value="">Choose a department...</option>
+                  {departments.map((dept) => (
+                    <option key={dept.departmentId} value={dept.departmentId}>
+                      {dept.name}
+                    </option>
+                  ))}
+                </select>
+                {selectedDepartment && departments.find(d => d.departmentId === selectedDepartment)?.description && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    {departments.find(d => d.departmentId === selectedDepartment)?.description}
+                  </p>
+                )}
+              </div>
+
+              {/* Service Selection */}
+              {selectedDepartment && (
                 <div>
                   <label className="text-sm font-medium mb-2 block">
                     Select Service <span className="text-red-500">*</span>
@@ -282,10 +399,12 @@ export function ChatSupport() {
                   <select
                     value={selectedService || ""}
                     onChange={(e) => setSelectedService(Number(e.target.value))}
-                    className="w-full p-3 border border-gray-200 dark:border-gray-800 rounded-xl bg-gray-50 dark:bg-gray-900 focus:ring-2 focus:ring-blue-500 outline-none"
-                    disabled={isLoading}
+                    className="w-full p-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    disabled={isLoading || services.length === 0}
                   >
-                    <option value="">Choose a service...</option>
+                    <option value="">
+                      {services.length === 0 ? "No services available" : "Choose a service..."}
+                    </option>
                     {services.map((service) => (
                       <option key={service.ServiceID} value={service.ServiceID}>
                         {service.Name}
@@ -293,19 +412,25 @@ export function ChatSupport() {
                     ))}
                   </select>
                 </div>
+              )}
 
+              {/* Subject */}
+              {selectedService && (
                 <div>
                   <label className="text-sm font-medium mb-2 block">Subject (Optional)</label>
                   <Input
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
-                    placeholder="Brief description"
+                    placeholder="Brief description of your issue"
                     disabled={isLoading}
                     maxLength={100}
-                    className="rounded-xl"
+                    className="h-10"
                   />
                 </div>
+              )}
 
+              {/* Message */}
+              {selectedService && (
                 <div>
                   <label className="text-sm font-medium mb-2 block">
                     Your Message <span className="text-red-500">*</span>
@@ -313,185 +438,256 @@ export function ChatSupport() {
                   <textarea
                     value={firstMessage}
                     onChange={(e) => setFirstMessage(e.target.value)}
-                    placeholder="How can we help you?"
-                    className="w-full p-3 border border-gray-200 dark:border-gray-800 rounded-xl bg-gray-50 dark:bg-gray-900 focus:ring-2 focus:ring-blue-500 outline-none resize-none min-h-[120px]"
+                    placeholder="Describe your issue in detail..."
+                    className="w-full p-3 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none resize-none min-h-[100px]"
                     disabled={isLoading}
                     maxLength={500}
                   />
-                  <p className="text-xs text-gray-500 mt-1">
-                    {firstMessage.length}/500 characters
-                  </p>
+                  <div className="flex justify-between items-center mt-1">
+                    <p className="text-xs text-gray-500">{firstMessage.length}/500 characters</p>
+                  </div>
                 </div>
+              )}
 
-                <div className="flex gap-2 pt-2">
-                  <Button
-                    onClick={startNewConversation}
-                    disabled={isLoading || !selectedService || !firstMessage.trim()}
-                    className="flex-1 rounded-xl bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700"
-                  >
-                    {isLoading ? (
-                      <>
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                        Starting...
-                      </>
-                    ) : (
-                      "Start Chat"
-                    )}
-                  </Button>
-                  <Button
-                    onClick={() => setShowNewChat(false)}
-                    variant="outline"
-                    disabled={isLoading}
-                    className="rounded-xl"
-                  >
-                    Cancel
-                  </Button>
-                </div>
+              <div className="flex gap-2 pt-2">
+                <Button
+                  onClick={startNewConversation}
+                  disabled={isLoading || !selectedDepartment || !selectedService || !firstMessage.trim()}
+                  className="flex-1 h-10 bg-blue-600 hover:bg-blue-700"
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Starting...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="h-4 w-4 mr-2" />
+                      Start Chat
+                    </>
+                  )}
+                </Button>
+                <Button
+                  onClick={() => {
+                    setShowNewChat(false);
+                    setSelectedDepartment(null);
+                    setSelectedService(null);
+                    setServices([]);
+                    setSubject("");
+                    setFirstMessage("");
+                  }}
+                  variant="outline"
+                  disabled={isLoading}
+                  className="h-10"
+                >
+                  Cancel
+                </Button>
               </div>
             </div>
           ) : !activeConversation ? (
-            <div className="flex-1 flex flex-col">
-              <div className="p-4 border-b border-gray-200 dark:border-gray-800">
+            // Conversations List
+            <div className="flex-1 flex flex-col min-h-0">
+              {/* Actions */}
+              <div className="p-4 space-y-3 border-b border-gray-200 dark:border-gray-700 flex-shrink-0 bg-white dark:bg-gray-900">
                 <Button
                   onClick={() => setShowNewChat(true)}
-                  className="w-full rounded-xl bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700"
+                  className="w-full h-10 bg-blue-600 hover:bg-blue-700"
                 >
                   <Plus className="h-4 w-4 mr-2" />
                   New Conversation
                 </Button>
+                
+                {conversations.length > 0 && (
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                    <Input
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search conversations..."
+                      className="pl-9 h-9"
+                    />
+                  </div>
+                )}
               </div>
-              <ScrollArea className="flex-1">
-                <div className="p-4">
-                  {conversations.length === 0 ? (
-                    <div className="text-center py-12">
-                      <div className="h-16 w-16 rounded-full bg-gradient-to-br from-blue-100 to-purple-100 dark:from-blue-950 dark:to-purple-950 mx-auto mb-3 flex items-center justify-center">
-                        <MessageCircle className="h-8 w-8 text-blue-500" />
-                      </div>
-                      <p className="font-medium mb-1">No conversations yet</p>
-                      <p className="text-sm text-gray-500">Start a new chat to get help!</p>
+
+              {/* Conversations */}
+              <div className="flex-1 overflow-y-auto p-4">
+                {filteredConversations.length === 0 ? (
+                  <div className="text-center py-12">
+                    <div className="h-16 w-16 rounded-full bg-blue-100 dark:bg-blue-900/30 mx-auto mb-3 flex items-center justify-center">
+                      <MessageCircle className="h-8 w-8 text-blue-600" />
                     </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {conversations.map((conv) => (
-                        <button
-                          key={conv.id}
-                          onClick={() => setActiveConversation(conv.id)}
-                          className="w-full p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors border border-gray-200 dark:border-gray-800 text-left"
-                        >
-                          <div className="flex items-start justify-between mb-1">
-                            <span className="font-semibold text-sm">{conv.service.Name}</span>
-                            <Badge 
-                              variant={conv.status === "open" ? "default" : "secondary"} 
-                              className="text-xs"
-                            >
-                              {conv.status}
-                            </Badge>
+                    <p className="font-semibold mb-1">
+                      {searchQuery ? "No results found" : "No conversations yet"}
+                    </p>
+                    <p className="text-sm text-gray-500 mb-4">
+                      {searchQuery ? "Try a different search term" : "Start a new chat to get help"}
+                    </p>
+                    {!searchQuery && (
+                      <Button
+                        onClick={() => setShowNewChat(true)}
+                        size="sm"
+                        className="bg-blue-600 hover:bg-blue-700"
+                      >
+                        <Plus className="h-4 w-4 mr-2" />
+                        Start Chatting
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {filteredConversations.map((conv) => (
+                      <button
+                        key={conv.id}
+                        onClick={() => setActiveConversation(conv.id)}
+                        className="w-full p-3 rounded-lg hover:bg-white dark:hover:bg-gray-800 transition-colors border border-gray-200 dark:border-gray-700 text-left"
+                      >
+                        <div className="flex items-start justify-between mb-2">
+                          <div className="flex items-center gap-2 min-w-0 flex-1">
+                            <div className="h-8 w-8 rounded-full bg-blue-600 flex items-center justify-center text-white font-semibold text-xs flex-shrink-0">
+                              {conv.service.Prefix}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <span className="font-semibold text-sm block truncate">{conv.service.Name}</span>
+                              {conv.subject && (
+                                <p className="text-xs text-gray-500 truncate">{conv.subject}</p>
+                              )}
+                            </div>
                           </div>
-                          {conv.subject && (
-                            <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">{conv.subject}</p>
-                          )}
-                          <p className="text-xs text-gray-500 truncate">{conv.messages[0]?.message}</p>
+                          <Badge 
+                            variant={conv.status === "open" ? "default" : "secondary"} 
+                            className={`text-xs ml-2 flex-shrink-0 ${
+                              conv.status === "open" 
+                                ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" 
+                                : "bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300"
+                            }`}
+                          >
+                            {conv.status}
+                          </Badge>
+                        </div>
+                        
+                        <p className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2 mb-2">
+                          {conv.messages[0]?.message}
+                        </p>
+                        
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-1 text-xs text-gray-400">
+                            <Clock className="h-3 w-3" />
+                            {formatTime(conv.lastMessageAt)}
+                          </div>
                           {conv._count.messages > 0 && (
-                            <Badge variant="destructive" className="text-xs mt-2">
+                            <Badge variant="destructive" className="text-xs">
                               {conv._count.messages} new
                             </Badge>
                           )}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </ScrollArea>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           ) : (
+            // Active Conversation
             <>
-              <div className="p-3 border-b border-gray-200 dark:border-gray-800 flex items-center gap-2">
+              <div className="p-3 border-b border-gray-200 dark:border-gray-700 flex items-center gap-3 flex-shrink-0 bg-white dark:bg-gray-900">
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => setActiveConversation(null)}
-                  className="h-8 w-8 rounded-full"
+                  onClick={() => {
+                    setActiveConversation(null);
+                    setSearchQuery("");
+                  }}
+                  className="h-8 w-8 flex-shrink-0"
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </Button>
-                <div className="flex-1">
-                  <p className="font-semibold text-sm">{activeConv?.service.Name}</p>
+                <div className="h-8 w-8 rounded-full bg-blue-600 flex items-center justify-center text-white font-semibold text-xs flex-shrink-0">
+                  {activeConv?.service.Prefix}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold text-sm truncate">{activeConv?.service.Name}</p>
                   {activeConv?.subject && (
-                    <p className="text-xs text-gray-500">{activeConv.subject}</p>
+                    <p className="text-xs text-gray-500 truncate">{activeConv.subject}</p>
                   )}
                 </div>
                 <Badge 
                   variant={activeConv?.status === "open" ? "default" : "secondary"}
-                  className={isConversationClosed ? "bg-gray-500" : ""}
+                  className={`text-xs flex-shrink-0 ${
+                    isConversationClosed 
+                      ? "bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300" 
+                      : "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+                  }`}
                 >
                   {activeConv?.status}
                 </Badge>
               </div>
 
-              <ScrollArea className="flex-1 p-4">
-                <div className="space-y-3">
-                  {messages.map((msg, idx) => {
-                    const isStudent = msg.senderType === "student";
-                    const showTime = idx === messages.length - 1 || 
-                      messages[idx + 1].senderType !== msg.senderType;
+              {/* Messages */}
+              <div className="flex-1 overflow-y-auto p-4 min-h-0 space-y-3">
+                {messages.map((msg, idx) => {
+                  const isStudent = msg.senderType === "student";
+                  const showTime = idx === messages.length - 1 || 
+                    messages[idx + 1].senderType !== msg.senderType;
+                  const isFirstInGroup = idx === 0 || 
+                    messages[idx - 1].senderType !== msg.senderType;
 
-                    return (
-                      <div key={msg.id} className={`flex ${isStudent ? "justify-end" : "justify-start"}`}>
-                        <div className={`max-w-[80%]`}>
-                          <div
-                            className={`rounded-2xl px-4 py-2 ${
-                              isStudent
-                                ? "bg-gradient-to-r from-blue-500 to-purple-600 text-white"
-                                : "bg-gray-100 dark:bg-gray-900"
-                            }`}
-                          >
-                            {!isStudent && (
-                              <p className="text-xs font-semibold mb-1 opacity-70">
-                                {msg.sender.Name}
-                              </p>
-                            )}
-                            <p className="text-sm whitespace-pre-wrap">{msg.message}</p>
-                          </div>
-                          {showTime && (
-                            <div className={`flex items-center gap-1 mt-1 px-2 ${isStudent ? "justify-end" : "justify-start"}`}>
-                              <span className="text-xs text-gray-400">
-                                {new Date(msg.createdAt).toLocaleTimeString('en-US', { 
-                                  hour: 'numeric', 
-                                  minute: '2-digit',
-                                  hour12: true 
-                                })}
-                              </span>
-                              {isStudent && (
-                                <>
-                                  {msg.isRead ? (
-                                    <div className="flex items-center gap-0.5" title="Seen by staff">
-                                      <CheckCheck className="h-3.5 w-3.5 text-blue-400" />
-                                      <span className="text-xs text-blue-400 font-medium">Seen</span>
-                                    </div>
-                                  ) : (
-                                    <div title="Sent">
-                                      <CheckCheck className="h-3.5 w-3.5 text-gray-400" />
-                                    </div>
-                                  )}
-                                </>
-                              )}
+                  return (
+                    <div key={msg.id} className={`flex ${isStudent ? "justify-end" : "justify-start"}`}>
+                      <div className="max-w-[80%]">
+                        {!isStudent && isFirstInGroup && (
+                          <div className="flex items-center gap-2 mb-1 px-2">
+                            <div className="h-6 w-6 rounded-full bg-gray-400 flex items-center justify-center text-white text-xs font-semibold">
+                              {msg.sender.Name.charAt(0)}
                             </div>
-                          )}
+                            <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
+                              {msg.sender.Name}
+                            </span>
+                          </div>
+                        )}
+                        <div
+                          className={`rounded-lg px-3 py-2 ${
+                            isStudent
+                              ? "bg-blue-600 text-white"
+                              : "bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
+                          }`}
+                        >
+                          <p className="text-sm whitespace-pre-wrap break-words">{msg.message}</p>
                         </div>
+                        {showTime && (
+                          <div className={`flex items-center gap-1 mt-1 px-2 ${isStudent ? "justify-end" : "justify-start"}`}>
+                            <span className="text-xs text-gray-400">
+                              {new Date(msg.createdAt).toLocaleTimeString('en-US', { 
+                                hour: 'numeric', 
+                                minute: '2-digit',
+                                hour12: true 
+                              })}
+                            </span>
+                            {isStudent && (
+                              <div title={msg.isRead ? "Seen by staff" : "Sent"}>
+                                <CheckCheck className={`h-3 w-3 ${msg.isRead ? "text-blue-400" : "text-gray-400"}`} />
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
-                    );
-                  })}
-                  <div ref={messagesEndRef} />
-                </div>
-              </ScrollArea>
+                    </div>
+                  );
+                })}
+                <div ref={messagesEndRef} />
+              </div>
 
+              {/* Input Area */}
               {isConversationClosed ? (
-                <div className="p-4 border-t border-gray-200 dark:border-gray-800">
-                  <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-xl p-4 text-center">
-                    <p className="text-sm font-medium text-amber-800 dark:text-amber-200 mb-2">
+                <div className="p-4 border-t border-gray-200 dark:border-gray-700 flex-shrink-0 bg-white dark:bg-gray-900">
+                  <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4 text-center">
+                    <div className="h-10 w-10 rounded-full bg-amber-100 dark:bg-amber-900/30 mx-auto mb-2 flex items-center justify-center">
+                      <Archive className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+                    </div>
+                    <p className="text-sm font-semibold text-amber-900 dark:text-amber-200 mb-1">
                       This conversation has been {activeConv?.status}
                     </p>
-                    <p className="text-xs text-amber-600 dark:text-amber-400 mb-3">
+                    <p className="text-xs text-amber-700 dark:text-amber-400 mb-3">
                       If you need further assistance, please start a new conversation.
                     </p>
                     <Button
@@ -500,7 +696,7 @@ export function ChatSupport() {
                         setShowNewChat(true);
                       }}
                       size="sm"
-                      className="rounded-full bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700"
+                      className="bg-blue-600 hover:bg-blue-700"
                     >
                       <Plus className="h-4 w-4 mr-2" />
                       New Conversation
@@ -508,7 +704,7 @@ export function ChatSupport() {
                   </div>
                 </div>
               ) : (
-                <div className="p-4 border-t border-gray-200 dark:border-gray-800">
+                <div className="p-4 border-t border-gray-200 dark:border-gray-700 flex-shrink-0 bg-white dark:bg-gray-900">
                   <div className="flex gap-2">
                     <Input
                       ref={inputRef}
@@ -520,20 +716,27 @@ export function ChatSupport() {
                           sendMessage();
                         }
                       }}
-                      placeholder="Type a message..."
+                      placeholder="Type your message..."
                       disabled={isSending}
                       maxLength={500}
-                      className="rounded-full"
+                      className="h-10"
                     />
                     <Button
                       onClick={sendMessage}
                       disabled={isSending || !newMessage.trim()}
                       size="icon"
-                      className="h-10 w-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700"
+                      className="h-10 w-10 flex-shrink-0 bg-blue-600 hover:bg-blue-700"
                     >
-                      {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                      {isSending ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Send className="h-4 w-4" />
+                      )}
                     </Button>
                   </div>
+                  <p className="text-xs text-gray-400 mt-2 text-center">
+                    Press Enter to send • Shift + Enter for new line
+                  </p>
                 </div>
               )}
             </>

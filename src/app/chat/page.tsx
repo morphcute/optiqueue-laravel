@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCurrentQueueUser } from "@/lib/auth";
-import StaffChatPage from "@/components/chat/staff-chat-page";
+import { StaffChatPage } from "@/components/chat/staff-chat-page";
 
 export const metadata = {
   title: "Support Chat | OptiQueue",
