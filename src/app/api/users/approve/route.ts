@@ -38,15 +38,15 @@ export async function POST(req: NextRequest) {
         Name: pendingUser.name,
         Username: pendingUser.username,
         Email: pendingUser.email,
-        Password: pendingUser.password, // Already hashed
+        Password: pendingUser.password,
         Role: "Student",
         AssignedCounterID: 0,
         status: "Active",
-        LoggedIn: "No", // Add this field
-        total_queues_created: 0, // Add this field
-        total_no_shows: 0, // Add this field
-        total_canceled: 0, // Add this field
-        is_suspended: false, // Add this field
+        LoggedIn: "No",
+        total_queues_created: 0,
+        total_no_shows: 0,
+        total_canceled: 0,
+        is_suspended: false,
         queue_credits: 10,
         last_credit_reset: new Date(),
       },
@@ -61,13 +61,26 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // Send approval email
-    await sendRegistrationApprovedEmail(pendingUser.email, pendingUser.name);
+    // Send approval email with detailed logging
+    console.log("🔄 Sending approval email to:", pendingUser.email);
+    const emailResult = await sendRegistrationApprovedEmail(
+      pendingUser.email,
+      pendingUser.name
+    );
+
+    if (!emailResult.success) {
+      console.error("❌ Email sending failed:", emailResult.error);
+      // Don't fail the whole operation, just log it
+      console.warn("⚠️ User was approved but email failed to send");
+    } else {
+      console.log("✅ Approval email sent successfully!");
+    }
 
     return NextResponse.json({
       success: true,
       message: "User approved successfully",
       user: newUser,
+      emailSent: emailResult.success,
     });
   } catch (error) {
     console.error("Error approving user:", error);

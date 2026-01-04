@@ -42,16 +42,25 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // Send rejection email
-    await sendRegistrationRejectedEmail(
+    // Send rejection email with detailed logging
+    console.log("🔄 Sending rejection email to:", pendingUser.email);
+    const emailResult = await sendRegistrationRejectedEmail(
       pendingUser.email,
       pendingUser.name,
       reason
     );
 
+    if (!emailResult.success) {
+      console.error("❌ Email sending failed:", emailResult.error);
+      console.warn("⚠️ User was rejected but email failed to send");
+    } else {
+      console.log("✅ Rejection email sent successfully!");
+    }
+
     return NextResponse.json({
       success: true,
       message: "User rejected successfully",
+      emailSent: emailResult.success,
     });
   } catch (error) {
     console.error("Error rejecting user:", error);
