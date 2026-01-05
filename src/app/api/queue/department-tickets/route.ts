@@ -7,7 +7,7 @@ export async function GET(req: NextRequest) {
   try {
     const startTime = performance.now();
 
-    // 🔥 OPTIMIZATION 1: Get all departments
+    // 1) Fetch all departments (for consistent ordering / keys)
     const departments = await prisma.department.findMany({
       select: {
         departmentId: true,
@@ -18,17 +18,34 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    // 🔥 OPTIMIZATION 2: Get all waiting queues grouped by service
+    // 2) Limit queues to TODAY only
+    const now = new Date();
+    const startOfDay = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+    );
+    const endOfDay = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() + 1,
+    );
+
+    // 3) Fetch all waiting queues for today
     const queues = await prisma.queue.findMany({
       where: {
         Called: 0,
         Missed: 0,
         canceled_by_user: false,
+        CreatedDateTime: {
+          gte: startOfDay,
+          lt: endOfDay,
+        },
       },
       select: {
         QueueID: true,
         PreferredPrefix: true,
-        DefaultNumber: true,
+        TicketNumber: true, // 👈 use TicketNumber, not DefaultNumber
         ServiceID: true,
         service: {
           select: {
@@ -43,19 +60,19 @@ export async function GET(req: NextRequest) {
 
     const endTime = performance.now();
     console.log(
-      `Fetched department tickets in ${(endTime - startTime).toFixed(2)}ms`
+      `Fetched department tickets in ${(endTime - startTime).toFixed(2)}ms`,
     );
 
-    // 🔥 OPTIMIZATION 3: Group tickets by department in memory
+    // 4) Prepare result structure
     const departmentTickets: { [key: string]: string[] } = {};
 
-    // Initialize all departments
-    departments.forEach((dept: { departmentId: number; name: string }) => {
+    // Initialize keys for all departments
+    departments.forEach((dept) => {
       departmentTickets[dept.name] = [];
     });
 
-    // Group queues by department and limit to 3 per department
-    const queuesByDept = new Map<number, Array<typeof queues[0]>>();
+    // 5) Group queues by department and cap at 3 tickets per department
+    const queuesByDept = new Map<number, Array<(typeof queues)[0]>>();
 
     for (const queue of queues) {
       const deptId = queue.service.departmentId;
@@ -69,16 +86,16 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // Build ticket numbers
-    departments.forEach((dept: { departmentId: number; name: string }) => {
+    // 6) Build PreferredPrefix + TicketNumber strings
+    departments.forEach((dept) => {
       const deptQueues = queuesByDept.get(dept.departmentId) || [];
 
       const tickets = deptQueues.map((q) => {
-        const ticketNum = String(q.DefaultNumber).padStart(4, "0");
-        return `${q.PreferredPrefix}${ticketNum}`;
+        // TicketNumber already stores the numeric part, e.g. "1000"
+        return `${q.PreferredPrefix}${q.TicketNumber}`;
       });
 
-      // Fill empty slots with "-"
+      // Pad to 3 slots with "-"
       while (tickets.length < 3) {
         tickets.push("-");
       }
@@ -94,7 +111,7 @@ export async function GET(req: NextRequest) {
     console.error("Error fetching department tickets:", error);
     return NextResponse.json(
       { status: "error", message: "Failed to fetch department tickets" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
