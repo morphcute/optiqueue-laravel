@@ -153,10 +153,12 @@ function TicketContent() {
             </div>
             <div>
               <p className="text-xs uppercase tracking-[0.2em] text-slate-400">
-                Manuel S. Enverga University
+                MANUEL S. ENVERGA UNIVERSITY FOUNDATION
+              </p>
+              <p className="text-sm text-slate-300"> 
               </p>
               <p className="text-xs text-slate-500">
-                Foundation–Candelaria, Inc. · Queue Ticket
+                Candelaria, Inc. · Queue Ticket
               </p>
             </div>
           </div>

@@ -74,7 +74,7 @@ export async function sendPasswordResetEmail({
             <tr>
               <td style="background: linear-gradient(135deg, #3b82f6 0%, #1e40af 100%); padding: 40px 30px; text-align: center;">
                 <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: bold;">OptiQueue</h1>
-                <p style="color: #e0e7ff; margin: 10px 0 0 0; font-size: 14px;">Queue Management System</p>
+                <p style="color: #e0e7ff; margin: 10px 0 0 0; font-size: 14px;">OptiQueue - Manage Your Flow</p>
               </td>
             </tr>
             <tr>
@@ -189,7 +189,7 @@ export async function sendRegistrationPendingEmail(email: string, name: string) 
             <tr>
               <td style="background: linear-gradient(135deg, #3b82f6 0%, #1e40af 100%); padding: 40px 30px; text-align: center;">
                 <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: bold;">OptiQueue</h1>
-                <p style="color: #e0e7ff; margin: 10px 0 0 0; font-size: 14px;">Queue Management System</p>
+                <p style="color: #e0e7ff; margin: 10px 0 0 0; font-size: 14px;">OptiQueue - Manage Your Flow</p>
               </td>
             </tr>
             <tr>
@@ -300,7 +300,7 @@ export async function sendRegistrationApprovedEmail(email: string, name: string)
             <tr>
               <td style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); padding: 40px 30px; text-align: center;">
                 <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: bold;">OptiQueue</h1>
-                <p style="color: #d1fae5; margin: 10px 0 0 0; font-size: 14px;">Queue Management System</p>
+                <p style="color: #d1fae5; margin: 10px 0 0 0; font-size: 14px;">OptiQueue - Manage Your Flow</p>
               </td>
             </tr>
             <tr>
@@ -430,7 +430,7 @@ export async function sendRegistrationRejectedEmail(
             <tr>
               <td style="background: linear-gradient(135deg, #3b82f6 0%, #1e40af 100%); padding: 40px 30px; text-align: center;">
                 <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: bold;">OptiQueue</h1>
-                <p style="color: #e0e7ff; margin: 10px 0 0 0; font-size: 14px;">Queue Management System</p>
+                <p style="color: #e0e7ff; margin: 10px 0 0 0; font-size: 14px;">OptiQueue - Manage Your Flow</p>
               </td>
             </tr>
             <tr>

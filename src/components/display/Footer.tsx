@@ -22,7 +22,7 @@ export default function Footer({ variant = "red" }: FooterProps) {
       className={`flex-shrink-0 border-t-2 ${borders[variant]} bg-gradient-to-r ${gradients[variant]} py-1 text-center text-white`}
     >
       <div className="text-xs font-semibold">
-        ©2025 Manuel S. Enverga University Foundation - Candelaria Inc. All
+        ©2026 Manuel S. Enverga University Foundation - Candelaria Inc. All
         Rights Reserved.
       </div>
       <div className="text-xs opacity-85">

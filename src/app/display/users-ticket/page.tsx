@@ -340,10 +340,10 @@ if (step === 4 && ticketData) {
             </div>
             <div className="text-left">
               <h2 className="text-base sm:text-xl font-bold text-white">
-                MANUEL S. ENVERGA UNIVERSITY
+                MANUEL S. ENVERGA UNIVERSITY FOUNDATION
               </h2>
               <p className="text-xs sm:text-sm text-slate-300">
-                FOUNDATION-CANDELARIA, INC.
+                CANDELARIA, INC.
               </p>
             </div>
           </div>
@@ -537,10 +537,10 @@ if (step === 4 && ticketData) {
               </div>
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-white">
-                  MANUEL S. ENVERGA UNIVERSITY
+                  MANUEL S. ENVERGA UNIVERSITY FOUNDATION
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-300">
-                  FOUNDATION-CANDELARIA, INC.
+                  CANDELARIA, INC.
                 </p>
               </div>
             </div>
@@ -711,10 +711,10 @@ if (step === 4 && ticketData) {
               </div>
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-white">
-                  MANUEL S. ENVERGA UNIVERSITY
+                  MANUEL S. ENVERGA UNIVERSITY FOUNDATION
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-300">
-                  FOUNDATION-CANDELARIA, INC.
+                  CANDELARIA, INC.
                 </p>
               </div>
             </div>
@@ -828,10 +828,10 @@ if (step === 4 && ticketData) {
               </div>
               <div>
                 <h2 className="text-base sm:text-xl font-bold text-white">
-                  MANUEL S. ENVERGA UNIVERSITY
+                  MANUEL S. ENVERGA UNIVERSITY FOUNDATION
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-300">
-                  FOUNDATION-CANDELARIA, INC.
+                  CANDELARIA, INC.
                 </p>
               </div>
             </div>
@@ -889,7 +889,7 @@ if (step === 4 && ticketData) {
         {/* header */}
         <div className="bg-gradient-to-r from-cyan-600 to-cyan-700 text-white px-4 sm:px-8 py-4 sm:py-6 rounded-t-2xl shadow-xl">
           <h1 className="text-2xl sm:text-3xl font-bold">
-            Queue Management System
+            OptiQueue - Optimize Your Flow
           </h1>
           <p className="text-cyan-100 text-xs sm:text-sm mt-1">
             Select a department to get started
@@ -906,10 +906,10 @@ if (step === 4 && ticketData) {
             </div>
             <div>
               <h2 className="text-2xl sm:text-3xl font-bold text-white">
-                MANUEL S. ENVERGA UNIVERSITY
+                MANUEL S. ENVERGA UNIVERSITY FOUNDATION
               </h2>
               <p className="text-base sm:text-lg text-slate-300 mt-1 sm:mt-2">
-                FOUNDATION-CANDELARIA, INC.
+                CANDELARIA, INC.
               </p>
               <p className="text-xs sm:text-sm text-slate-400 mt-1">
                 Quezon, Philippines
@@ -955,7 +955,7 @@ if (step === 4 && ticketData) {
             </p>
             <p>We are committed to providing efficient and courteous service.</p>
             <p className="text-xs text-slate-500 mt-3 sm:mt-4">
-              © 2025 Manuel S. Enverga University Foundation - Candelaria Inc.
+              © 2026 Manuel S. Enverga University Foundation - Candelaria Inc.
               All Rights Reserved.
             </p>
           </div>

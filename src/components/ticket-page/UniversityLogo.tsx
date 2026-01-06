@@ -31,12 +31,12 @@ export default function UniversityLogo({
       </div>
       <div>
         <h2 className={`${textSizes[size]} font-bold text-white`}>
-          MANUEL S. ENVERGA UNIVERSITY
+          MANUEL S. ENVERGA UNIVERSITY FOUNDATION
         </h2>
         <p
           className={`${size === "sm" ? "text-xs sm:text-sm" : "text-base sm:text-lg"} text-slate-300 mt-1 sm:mt-2`}
         >
-          FOUNDATION-CANDELARIA, INC.
+          CANDELARIA, INC.
         </p>
         {size === "md" && (
           <p className="text-xs sm:text-sm text-slate-400 mt-1">

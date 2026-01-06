@@ -49,10 +49,10 @@ export default function Step4PrintTicket({
             </div>
             <div className="text-left">
               <h2 className="text-base sm:text-xl font-bold text-white">
-                MANUEL S. ENVERGA UNIVERSITY
+                MANUEL S. ENVERGA UNIVERSITY FOUNDATION
               </h2>
               <p className="text-xs sm:text-sm text-slate-300">
-                FOUNDATION-CANDELARIA, INC.
+                CANDELARIA, INC.
               </p>
             </div>
           </div>

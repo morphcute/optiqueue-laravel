@@ -19,7 +19,7 @@ export default function Step1DepartmentSelection({
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-3 sm:p-6">
       <div className="max-w-6xl mx-auto">
         <Header
-          title="Queue Management System"
+          title="OptiQueue - Optimize Your Flow"
           subtitle="Select a department to get started"
           gradientFrom="cyan"
           gradientTo="cyan"
@@ -65,8 +65,16 @@ export default function Step1DepartmentSelection({
             <p>
               We are committed to providing efficient and courteous service.
             </p>
+            <div className="mt-4 pt-4 border-t border-slate-700/50">
+              <p className="text-slate-500 text-xs mb-2">Developed by:</p>
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
+                <p className="text-cyan-400 font-medium">Kim Lester L. Evangelista</p>
+                <span className="hidden sm:inline text-slate-600">•</span>
+                <p className="text-cyan-400 font-medium">Ronnel Maala</p>
+              </div>
+            </div>
             <p className="text-xs text-slate-500 mt-3 sm:mt-4">
-              © 2025 Manuel S. Enverga University Foundation - Candelaria Inc.
+              © 2026 Manuel S. Enverga University Foundation - Candelaria Inc.
               All Rights Reserved.
             </p>
           </div>
