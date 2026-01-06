@@ -19,22 +19,20 @@ export default function Step1DepartmentSelection({
       <div className="w-full max-w-4xl lg:max-w-5xl xl:max-w-6xl mx-auto py-2">
         {/* Header */}
         <div className="bg-gradient-to-r from-red-800 to-red-900 text-white px-4 md:px-5 lg:px-8 py-2.5 md:py-3 lg:py-5 rounded-t-xl lg:rounded-t-2xl shadow-2xl relative">
-          {/* Theme Toggle - Top Right - Fixed Position */}
-          <div className="absolute top-3 right-3 md:top-4 md:right-4 z-10">
+          {/* Theme Toggle - Top Right */}
+          <div className="absolute top-2 right-2 md:top-3 md:right-3">
             <ThemeToggle />
           </div>
           
-          <div className="pr-14">
-            <h1 className="text-base md:text-lg lg:text-2xl xl:text-3xl font-bold">
-              OptiQueue - Optimize Your Flow
-            </h1>
-            <p className="text-red-100 text-[10px] md:text-xs lg:text-sm mt-0.5">
-              Select a department to get started
-            </p>
-          </div>
+          <h1 className="text-base md:text-lg lg:text-2xl xl:text-3xl font-bold pr-12">
+            OptiQueue - Optimize Your Flow
+          </h1>
+          <p className="text-red-100 text-[10px] md:text-xs lg:text-sm mt-0.5">
+            Select a department to get started
+          </p>
         </div>
 
-        {/* Main Content */}
+        {/* Main Content - White in light mode */}
         <div className="bg-white dark:bg-slate-800 rounded-b-xl lg:rounded-b-2xl shadow-2xl p-3 md:p-4 lg:p-8 border border-slate-200 dark:border-slate-700">
           {/* University Banner */}
           <div className="flex items-center justify-center mb-3 md:mb-4 lg:mb-8 pb-3 md:pb-4 lg:pb-8 border-b border-slate-300 dark:border-slate-700">
