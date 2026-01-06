@@ -1,8 +1,6 @@
 // ============================================
 // FILE: src/app/display/users-ticket/GenerateTicketClient.tsx
-// Client Component - Contains all the ticket generation logic
 // ============================================
-
 "use client";
 
 import { useState, useEffect, useMemo } from "react";

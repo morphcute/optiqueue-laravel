@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,6 @@ interface LoginFormProps {
 }
 
 export function LoginForm({ primaryColor = "#3b82f6" }: LoginFormProps) {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") || "/auth/redirect";
   
@@ -28,6 +27,8 @@ export function LoginForm({ primaryColor = "#3b82f6" }: LoginFormProps) {
     setIsLoading(true);
     setError("");
 
+    console.log("🔵 Attempting login with callback:", callbackUrl);
+
     try {
       const result = await signIn("credentials", {
         email,
@@ -35,17 +36,29 @@ export function LoginForm({ primaryColor = "#3b82f6" }: LoginFormProps) {
         redirect: false,
       });
 
+      console.log("🔵 SignIn result:", result);
+
       if (result?.error) {
+        console.log("❌ Login failed:", result.error);
         setError("Invalid email or password");
+        setIsLoading(false);
         return;
       }
 
-      // Success - redirect to callback URL or default redirect
-      router.push(callbackUrl);
-      router.refresh();
+      if (result?.ok) {
+        console.log("✅ Login successful! Waiting for session...");
+        
+        // Wait for session to be fully set
+        await new Promise(resolve => setTimeout(resolve, 800));
+        
+        console.log("🔄 Redirecting to:", callbackUrl);
+        
+        // Force full page reload
+        window.location.href = callbackUrl;
+      }
     } catch (err) {
+      console.error("❌ Login error:", err);
       setError("Something went wrong. Please try again.");
-    } finally {
       setIsLoading(false);
     }
   };

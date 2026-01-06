@@ -1,4 +1,6 @@
-// src/auth.ts
+// ============================================
+// FILE: src/auth.ts (UPDATED - FIX JWT CALLBACK)
+// ============================================
 export const runtime = "nodejs";
 
 import NextAuth from "next-auth";
@@ -74,11 +76,12 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           throw new Error("Invalid credentials");
         }
 
+        // IMPORTANT: Return the role from database here
         return {
           id: String(user.UserID),
           email: user.Email,
           name: user.Name,
-          role: user.Role,
+          role: user.Role, // This is critical - role from DB
         };
       },
     }),
@@ -123,24 +126,33 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       return true;
     },
 
-    async jwt({ token, user, account }) {
-      if (user && account) {
-        const legacyUser = await prisma.user.findFirst({
-          where: {
-            Email: user.email!,
-            status: "Active",
-          },
-        });
-
-        if (legacyUser) {
-          token.id = String(legacyUser.UserID);
-          token.role = legacyUser.Role;
+    async jwt({ token, user, account, trigger }) {
+      // On sign-in, user object is available
+      if (user) {
+        // For Credentials provider, role comes from authorize()
+        if (account?.provider === "credentials") {
+          token.id = user.id || "";
+          token.role = (user as any).role;
         } else {
-          token.id = (user as any).id;
-          token.role = (user as any).role || "Student";
+          // For other providers (Google), fetch from DB
+          const legacyUser = await prisma.user.findFirst({
+            where: {
+              Email: user.email!,
+              status: "Active",
+            },
+          });
+
+          if (legacyUser) {
+            token.id = String(legacyUser.UserID);
+            token.role = legacyUser.Role;
+          } else {
+            token.id = user.id || "";
+            token.role = (user as any).role || "Student";
+          }
         }
       }
 
+      // Token now has role - it persists between requests
       return token;
     },
 

@@ -8,7 +8,7 @@ export default async function LoginSettingsPage() {
   const session = await getServerSession();
 
   if (!session?.user) {
-    redirect("/login");
+    redirect("/");
   }
 
   // Only admins can access this page (AuthUser.role)

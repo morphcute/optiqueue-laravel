@@ -1,8 +1,6 @@
 // ============================================
 // FILE: src/app/display/users-ticket/page.tsx
-// Server Component - Handles Authentication
 // ============================================
-
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import GenerateTicketClient from "./GenerateTicketClient";
@@ -19,6 +17,3 @@ export default async function GenerateTicketPage() {
   // If authenticated and authorized, render the client component
   return <GenerateTicketClient />;
 }
-
-
-
