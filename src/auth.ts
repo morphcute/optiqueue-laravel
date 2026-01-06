@@ -1,6 +1,4 @@
-// ============================================
-// FILE: src/auth.ts (UPDATED - FIX JWT CALLBACK)
-// ============================================
+// src/auth.ts
 export const runtime = "nodejs";
 
 import NextAuth from "next-auth";
@@ -22,12 +20,28 @@ const adapter = PrismaAdapter(authPrisma) as any;
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   adapter,
-  session: { strategy: "jwt" },
+  session: { 
+    strategy: "jwt",
+    maxAge: 30 * 24 * 60 * 60, // 30 days
+  },
   pages: {
     signIn: "/",
     error: "/?error=not_registered",
   },
   trustHost: true,
+  
+  // IMPORTANT: Cookie settings for production
+  cookies: {
+    sessionToken: {
+      name: `next-auth.session-token`,
+      options: {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        secure: process.env.NODE_ENV === 'production', // Use secure cookies in production
+      }
+    }
+  },
 
   providers: [
     Google({
@@ -76,12 +90,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           throw new Error("Invalid credentials");
         }
 
-        // IMPORTANT: Return the role from database here
+        console.log("✅ User authenticated:", user.Email, "Role:", user.Role);
+
         return {
           id: String(user.UserID),
           email: user.Email,
           name: user.Name,
-          role: user.Role, // This is critical - role from DB
+          role: user.Role,
         };
       },
     }),
@@ -89,6 +104,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
   callbacks: {
     async signIn({ user, account }) {
+      console.log("🔵 SignIn callback - Provider:", account?.provider);
+      
       if (!user.email) return false;
 
       if (account?.provider === "google") {
@@ -100,6 +117,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         });
 
         if (!existingUser) {
+          console.log("❌ Google user not found in database");
           return false;
         }
 
@@ -118,6 +136,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
               emailVerified: new Date(),
             },
           });
+          console.log("✅ Google user synced");
         } catch (error) {
           console.error("Error syncing user data:", error);
         }
@@ -126,15 +145,15 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       return true;
     },
 
-    async jwt({ token, user, account, trigger }) {
-      // On sign-in, user object is available
+    async jwt({ token, user, account }) {
+      console.log("🔵 JWT callback - Has user:", !!user);
+      
       if (user) {
-        // For Credentials provider, role comes from authorize()
         if (account?.provider === "credentials") {
           token.id = user.id || "";
           token.role = (user as any).role;
+          console.log("✅ JWT set from credentials:", token.role);
         } else {
-          // For other providers (Google), fetch from DB
           const legacyUser = await prisma.user.findFirst({
             where: {
               Email: user.email!,
@@ -145,14 +164,15 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           if (legacyUser) {
             token.id = String(legacyUser.UserID);
             token.role = legacyUser.Role;
+            console.log("✅ JWT set from database:", token.role);
           } else {
             token.id = user.id || "";
             token.role = (user as any).role || "Student";
+            console.log("⚠️ JWT set default role:", token.role);
           }
         }
       }
 
-      // Token now has role - it persists between requests
       return token;
     },
 
@@ -160,6 +180,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (session.user) {
         (session.user as any).id = token.id as string;
         (session.user as any).role = token.role as string;
+        console.log("✅ Session created with role:", token.role);
       }
       return session;
     },

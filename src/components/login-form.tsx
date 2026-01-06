@@ -27,37 +27,33 @@ export function LoginForm({ primaryColor = "#3b82f6" }: LoginFormProps) {
     setIsLoading(true);
     setError("");
 
-    console.log("🔵 Attempting login with callback:", callbackUrl);
+    console.log("🔵 Login attempt:", { email, callbackUrl });
 
     try {
+      // Use redirect: true to let NextAuth handle everything
       const result = await signIn("credentials", {
         email,
         password,
-        redirect: false,
+        callbackUrl,
+        redirect: true, // Let NextAuth redirect
       });
 
-      console.log("🔵 SignIn result:", result);
-
+      // This won't execute if redirect succeeds
+      console.log("🔵 Result:", result);
+      
       if (result?.error) {
-        console.log("❌ Login failed:", result.error);
         setError("Invalid email or password");
         setIsLoading(false);
+      }
+    } catch (err: any) {
+      console.error("❌ Login error:", err);
+      
+      // Check if it's actually a redirect (success)
+      if (err.message?.includes("NEXT_REDIRECT")) {
+        console.log("✅ Redirecting...");
         return;
       }
-
-      if (result?.ok) {
-        console.log("✅ Login successful! Waiting for session...");
-        
-        // Wait for session to be fully set
-        await new Promise(resolve => setTimeout(resolve, 800));
-        
-        console.log("🔄 Redirecting to:", callbackUrl);
-        
-        // Force full page reload
-        window.location.href = callbackUrl;
-      }
-    } catch (err) {
-      console.error("❌ Login error:", err);
+      
       setError("Something went wrong. Please try again.");
       setIsLoading(false);
     }
