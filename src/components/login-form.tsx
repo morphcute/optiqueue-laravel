@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,9 @@ interface LoginFormProps {
 
 export function LoginForm({ primaryColor = "#3b82f6" }: LoginFormProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const callbackUrl = searchParams.get("callbackUrl") || "/auth/redirect";
+  
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -29,7 +32,7 @@ export function LoginForm({ primaryColor = "#3b82f6" }: LoginFormProps) {
       const result = await signIn("credentials", {
         email,
         password,
-        redirect: false,          // we decide what to do next
+        redirect: false,
       });
 
       if (result?.error) {
@@ -37,8 +40,8 @@ export function LoginForm({ primaryColor = "#3b82f6" }: LoginFormProps) {
         return;
       }
 
-      // Credentials success → let server-side router decide by role
-      router.push("/auth/redirect");
+      // Success - redirect to callback URL or default redirect
+      router.push(callbackUrl);
       router.refresh();
     } catch (err) {
       setError("Something went wrong. Please try again.");

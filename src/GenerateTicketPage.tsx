@@ -1,3 +1,8 @@
+// ============================================
+// FILE: src/app/display/users-ticket/GenerateTicketClient.tsx
+// Client Component - Contains all the ticket generation logic
+// ============================================
+
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
@@ -10,7 +15,7 @@ import Step3MethodSelection from "@/components/steps/Step3MethodSelection";
 import Step4PrintTicket from "@/components/steps/Step4PrintTicket";
 import Step5MobileTicket from "@/components/steps/Step5MobileTicket";
 
-export default function GenerateTicketPage() {
+export default function GenerateTicketClient() {
   const [step, setStep] = useState(1);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [services, setServices] = useState<Service[]>([]);
