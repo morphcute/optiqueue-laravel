@@ -1,19 +1,32 @@
-// ============================================
-// FILE: src/app/display/users-ticket/page.tsx
-// ============================================
+// src/app/display/users-ticket/page.tsx
 import { redirect } from "next/navigation";
-import { requireRole } from "@/lib/auth";
+import { auth } from "@/auth";
 import GenerateTicketClient from "./GenerateTicketClient";
 
 export default async function GenerateTicketPage() {
-  // Check authentication and require Administrator or Staff role
-  try {
-    await requireRole(["Administrator", "Staff"]);
-  } catch (error) {
-    // Redirect to login if not authenticated or unauthorized
-    redirect("/");
+  // Server-side auth check
+  const session = await auth();
+  
+  console.log("🔍 Page - Session check:", {
+    hasSession: !!session,
+    role: session?.user?.role,
+  });
+
+  if (!session?.user) {
+    console.log("❌ Page - No session, redirecting to login");
+    redirect("/?callbackUrl=/display/users-ticket");
   }
 
-  // If authenticated and authorized, render the client component
+  // Check role
+  const allowedRoles = ["Administrator", "Staff", "ADMINISTRATOR", "STAFF", "Admin", "ADMIN"];
+  const userRole = (session.user as any).role as string;
+
+  if (!userRole || !allowedRoles.includes(userRole)) {
+    console.log("❌ Page - Unauthorized role:", userRole);
+    redirect("/unauthorized");
+  }
+
+  console.log("✅ Page - Access granted to:", session.user.email);
+
   return <GenerateTicketClient />;
 }
