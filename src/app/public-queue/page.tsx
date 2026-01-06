@@ -710,7 +710,7 @@ export default function PublicQueuePage() {
             <p className="text-[9px] text-slate-500 lg:text-xs dark:text-slate-500">
               Created by{" "}
               <span className="font-semibold text-slate-700 dark:text-slate-400">
-                Kim Lester Evangelista
+                Kim Lester Lubi Evangelista
               </span>
             </p>
           </div>

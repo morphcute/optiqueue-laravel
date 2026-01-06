@@ -26,7 +26,7 @@ export default function Footer({ variant = "red" }: FooterProps) {
         Rights Reserved.
       </div>
       <div className="text-xs opacity-85">
-        Developers: Kim Lester L. Evangelista &amp; Ronnel F. Maala
+        Developers: Kim Lester Lubi Evangelista &amp; Ronnel F. Maala
       </div>
     </div>
   );
