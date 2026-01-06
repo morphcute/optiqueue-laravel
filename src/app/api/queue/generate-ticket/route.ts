@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
     // Parallel work:
     // 1) max numeric TicketNumber today for this service
     // 2) create WALK-IN customer
-    // 3) current waiting count
+    // 3) current waiting count TODAY ONLY
     const [maxTicketToday, customer, waitingResult] = await Promise.all([
       prisma.queue.aggregate({
         where: {
@@ -106,12 +106,17 @@ export async function POST(req: NextRequest) {
           CustomerID: true,
         },
       }),
+      // FIX: Only count TODAY's uncalled tickets
       prisma.queue.count({
         where: {
           ServiceID: serviceIdNum,
           Called: 0,
           Missed: 0,
           canceled_by_user: false,
+          CreatedDateTime: {
+            gte: start,  // ✅ Added: Only count from start of today
+            lte: end,    // ✅ Added: Only count until end of today
+          },
         },
       }),
     ]);
@@ -178,7 +183,7 @@ export async function POST(req: NextRequest) {
             serviceName: service.Name,
             departmentName: service.department?.name ?? "Unknown",
             status: "waiting",
-            position: waitingResult + 1,
+            position: waitingResult + 1,  // ✅ Now accurate: current waiting + 1
             createdAt: philippineNow,
           },
           select: {
@@ -207,7 +212,7 @@ export async function POST(req: NextRequest) {
     const response: any = {
       status: "success",
       ticketNumber: ticketNumberStr,
-      waiting: waitingResult,
+      waiting: waitingResult,  // ✅ Now returns TODAY's count only
       token,
       queueId: result.queueEntry.QueueID,
       serviceName: service.Name,

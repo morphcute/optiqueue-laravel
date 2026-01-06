@@ -1,5 +1,7 @@
+// src/app/api/ticket/route.ts (or wherever this is)
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getTodayPhilippineRange } from "@/lib/day-range";
 
 export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get("token");
@@ -42,10 +44,18 @@ export async function GET(request: NextRequest) {
       ? queue.TransferredServiceID
       : queue.ServiceID;
 
+  // ✅ FIX: Get today's date range
+  const { start, end } = getTodayPhilippineRange();
+
   // waitingAhead = count of active tickets created earlier in the same *effective* service
+  // ✅ FIX: Only count TODAY's tickets
   const waitingAhead = await prisma.queue.count({
     where: {
-      CreatedDateTime: { lt: queue.CreatedDateTime },
+      CreatedDateTime: {
+        gte: start,  // ✅ Added: Only from start of today
+        lte: end,    // ✅ Added: Only until end of today
+        lt: queue.CreatedDateTime, // Still only tickets before this one
+      },
       Called: 0,
       Missed: 0,
       canceled_by_user: false,
@@ -75,8 +85,8 @@ export async function GET(request: NextRequest) {
       Missed: queue.Missed,
       canceled_by_user: queue.canceled_by_user,
       CreatedDateTime: queue.CreatedDateTime.toISOString(),
-      waitingAhead,
-      // NEW: QR scan info
+      waitingAhead, // ✅ Now accurately shows TODAY's count only
+      // QR scan info
       qrScanned: qrScan?.scanned ?? false,
       qrScannedAt: qrScan?.scanned_at ?? null,
     },
