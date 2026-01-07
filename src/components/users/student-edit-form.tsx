@@ -1,4 +1,3 @@
-// src/components/users/student-edit-form.tsx
 "use client";
 
 import { useState, useTransition } from "react";
@@ -34,29 +33,54 @@ interface StudentUser {
 
 interface StudentEditFormProps {
   user: StudentUser;
-  updateAction: (formData: FormData) => Promise<{ error?: string } | void>;
 }
 
-export default function StudentEditForm({
-  user,
-  updateAction,
-}: StudentEditFormProps) {
+export default function StudentEditForm({ user }: StudentEditFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [status, setStatus] = useState(user.status);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
+    setSuccess(null);
 
     const formData = new FormData(e.currentTarget);
-    formData.set("status", status);
+
+    const payload = {
+      name: formData.get("name") as string,
+      username: formData.get("username") as string,
+      email: formData.get("email") as string,
+      student_id: formData.get("student_id") as string,
+      status: status,
+      password: formData.get("password") as string,
+    };
 
     startTransition(async () => {
-      const result = await updateAction(formData);
-      if (result && "error" in result) {
-        setError(result.error || "Failed to update student");
+      try {
+        const res = await fetch(`/api/users/student/${user.UserID}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          setError(data.error || "Failed to update student");
+          return;
+        }
+
+        setSuccess("Student updated successfully!");
+        setTimeout(() => {
+          router.push("/users/user");
+          router.refresh();
+        }, 1000);
+      } catch (err) {
+        console.error("Update error:", err);
+        setError("An error occurred while updating the student");
       }
     });
   };
@@ -76,6 +100,14 @@ export default function StudentEditForm({
               <div className="p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
                 <p className="text-sm text-red-600 dark:text-red-400">
                   {error}
+                </p>
+              </div>
+            )}
+
+            {success && (
+              <div className="p-3 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800">
+                <p className="text-sm text-green-600 dark:text-green-400">
+                  {success}
                 </p>
               </div>
             )}

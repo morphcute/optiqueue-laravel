@@ -73,7 +73,6 @@ export default async function Home({
 }: {
   searchParams: { callbackUrl?: string };
 }) {
-  // Check if user is already logged in
   const session = await auth();
   
   if (session?.user) {
@@ -83,43 +82,42 @@ export default async function Home({
     console.log("✅ User already logged in:", session.user.email, "Role:", role);
     console.log("📍 CallbackUrl:", callbackUrl);
     
-    // IMPORTANT: Check callbackUrl FIRST before any other redirects
-    if (callbackUrl) {
+    // Only redirect based on callbackUrl if it exists AND is not the home page itself
+    if (callbackUrl && callbackUrl !== "/") {
       const protectedStaffRoutes = ["/display/users-ticket"];
-      const isStaffRoute = protectedStaffRoutes.some(route => callbackUrl.startsWith(route));
+      const isStaffRoute = protectedStaffRoutes.some(route => 
+        callbackUrl.startsWith(route)
+      );
       
       if (isStaffRoute) {
-        // This is a staff-only route - check authorization
         const allowedRoles = ["Administrator", "Staff", "ADMINISTRATOR", "STAFF", "Admin", "ADMIN"];
         
         if (allowedRoles.includes(role)) {
-          // Authorized - redirect to the callback URL
           console.log("✅ Authorized for staff route, redirecting to:", callbackUrl);
           redirect(callbackUrl);
         } else {
-          // NOT authorized - Student trying to access staff page
           console.log("❌ Student attempting to access staff route, redirecting to unauthorized");
           redirect("/unauthorized");
         }
       } else {
-        // Non-staff route - just redirect to callback
-        console.log("✅ Redirecting to non-staff callback:", callbackUrl);
+        console.log("✅ Redirecting to callback:", callbackUrl);
         redirect(callbackUrl);
       }
     }
     
-    // No callbackUrl - redirect based on role to default pages
-    if (role === "Administrator" || role === "Staff" || role === "ADMINISTRATOR" || role === "STAFF") {
+    // No valid callbackUrl - redirect to default page based on role
+    const isAdminOrStaff = ["Administrator", "Staff", "ADMINISTRATOR", "STAFF", "Admin", "ADMIN"].includes(role);
+    
+    if (isAdminOrStaff) {
       console.log("✅ Admin/Staff - redirecting to /display/users-ticket");
       redirect("/display/users-ticket");
     } else {
-      // Redirect students to their default page
       console.log("✅ Student - redirecting to /auth/redirect");
       redirect("/auth/redirect");
     }
   }
 
-  // If not logged in, show login page
+  // Not logged in - show login page
   const settings = await fetchSettings();
   return <HomeClient settings={settings} />;
 }

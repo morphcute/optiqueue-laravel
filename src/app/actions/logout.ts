@@ -1,7 +1,6 @@
 // src/app/actions/logout.ts
 "use server";
 
-import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { signOut } from "@/auth";
@@ -27,12 +26,13 @@ export async function logoutAction(userId: number): Promise<void> {
     const cookieStore = await cookies();
     cookieStore.delete("session_token");
 
-    // 4. Sign out of NextAuth (clears JWT/session cookies)
-    await signOut({ redirectTo: "/" });
+    console.log("✅ User logged out:", userId);
   } catch (error) {
-    console.error("Logout error:", error);
+    console.error("❌ Logout error:", error);
     throw error;
   }
 
-  redirect("/");
+  // 4. Sign out of NextAuth (this handles the redirect automatically)
+  // No need for redirect() after this - signOut() already does it
+  await signOut({ redirectTo: "/" });
 }
