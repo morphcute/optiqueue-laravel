@@ -41,13 +41,13 @@ interface Student {
 }
 
 interface ImportStudentListClientProps {
-  students: Student[];
+  students?: Student[]; // make optional
 }
 
 const PAGE_SIZE = 10;
 
 export default function ImportStudentListClient({
-  students,
+  students = [], // safe default
 }: ImportStudentListClientProps) {
   const router = useRouter();
   const [uploading, setUploading] = useState(false);
@@ -55,11 +55,8 @@ export default function ImportStudentListClient({
   const [success, setSuccess] = useState<string | null>(null);
   const [page, setPage] = useState(1);
 
-  // import confirmation state
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [showImportConfirm, setShowImportConfirm] = useState(false);
-
-  // clear-all confirmation state
   const [showClearConfirm, setShowClearConfirm] = useState(false);
 
   const totalPages = Math.max(1, Math.ceil(students.length / PAGE_SIZE));
@@ -88,7 +85,7 @@ export default function ImportStudentListClient({
     setShowImportConfirm(false);
     setPendingFile(null);
     const input = document.getElementById(
-      "file-upload"
+      "file-upload",
     ) as HTMLInputElement | null;
     if (input) input.value = "";
   };
@@ -107,13 +104,30 @@ export default function ImportStudentListClient({
       const formattedData = jsonData.map((row: any, index) => {
         if (!row.fullName || !row.birthday || !row.aid) {
           throw new Error(
-            `Row ${index + 2} is missing required fields (fullName, birthday, aid)`
+            `Row ${index + 2} is missing required fields (fullName, birthday, aid)`,
           );
         }
 
+        let birthdayDate: Date;
+
+        if (typeof row.birthday === "number") {
+          // Excel serial -> JS Date
+          birthdayDate = new Date((row.birthday - 25569) * 86400000); // [web:189]
+        } else {
+          birthdayDate = new Date(String(row.birthday));
+        }
+
+        if (isNaN(birthdayDate.getTime())) {
+          throw new Error(
+            `Row ${index + 2} has invalid birthday value: ${row.birthday}`,
+          );
+        }
+
+        const birthday = birthdayDate.toISOString().split("T")[0];
+
         return {
           fullName: String(row.fullName).trim(),
-          birthday: new Date(row.birthday),
+          birthday, // "YYYY-MM-DD"
           aid: String(row.aid).trim(),
           status: row.status || "active",
         };
@@ -140,7 +154,7 @@ export default function ImportStudentListClient({
     } finally {
       setUploading(false);
       const input = document.getElementById(
-        "file-upload"
+        "file-upload",
       ) as HTMLInputElement | null;
       if (input) input.value = "";
     }
@@ -217,7 +231,7 @@ export default function ImportStudentListClient({
     XLSX.utils.book_append_sheet(workbook, worksheet, "Students");
     XLSX.writeFile(
       workbook,
-      `student_list_${new Date().toISOString().split("T")[0]}.xlsx`
+      `student_list_${new Date().toISOString().split("T")[0]}.xlsx`,
     );
   };
 
@@ -382,7 +396,7 @@ export default function ImportStudentListClient({
                           </td>
                           <td className="px-4 py-2 text-xs">
                             {new Date(
-                              student.birthday
+                              student.birthday,
                             ).toLocaleDateString()}
                           </td>
                           <td className="px-4 py-2">
@@ -407,7 +421,6 @@ export default function ImportStudentListClient({
                   </table>
                 </div>
 
-                {/* Pagination footer */}
                 <div className="flex flex-col gap-2 items-start justify-between bg-muted px-4 py-2 text-xs text-muted-foreground sm:flex-row sm:items-center">
                   <span>
                     Page {page} of {totalPages} • Showing{" "}
@@ -443,13 +456,18 @@ export default function ImportStudentListClient({
       </div>
 
       {/* Import confirm dialog */}
-      <AlertDialog open={showImportConfirm} onOpenChange={setShowImportConfirm}>
+      <AlertDialog
+        open={showImportConfirm}
+        onOpenChange={setShowImportConfirm}
+      >
         <AlertDialogContent className="max-w-sm w-[90vw]">
           <AlertDialogHeader>
             <AlertDialogTitle>Confirm Student List Import</AlertDialogTitle>
             <AlertDialogDescription>
               Are you sure you want to import{" "}
-              <span className="font-medium break-all">{pendingFile?.name}</span>
+              <span className="font-medium break-all">
+                {pendingFile?.name}
+              </span>
               ? This will create or update multiple student records.
             </AlertDialogDescription>
           </AlertDialogHeader>

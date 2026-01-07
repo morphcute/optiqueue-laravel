@@ -9,37 +9,50 @@ export async function POST(req: NextRequest) {
     if (!Array.isArray(students) || students.length === 0) {
       return NextResponse.json(
         { error: "Invalid data format" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    // Validate all entries
+    // Basic validation
     for (const student of students) {
       if (!student.fullName || !student.birthday || !student.aid) {
         return NextResponse.json(
           { error: "Missing required fields: fullName, birthday, aid" },
-          { status: 400 }
+          { status: 400 },
         );
       }
     }
 
-    // Use upsert to handle duplicates
     let imported = 0;
+
     for (const student of students) {
+      // student.birthday is "YYYY-MM-DD" from client
+      const birthday = new Date(student.birthday);
+
+      if (isNaN(birthday.getTime())) {
+        return NextResponse.json(
+          {
+            error: `Invalid birthday for AID ${student.aid}: ${student.birthday}`,
+          },
+          { status: 400 },
+        );
+      }
+
       await prisma.studentList.upsert({
         where: { aid: student.aid },
         update: {
           fullName: student.fullName,
-          birthday: new Date(student.birthday),
+          birthday,
           status: student.status || "active",
         },
         create: {
           fullName: student.fullName,
-          birthday: new Date(student.birthday),
+          birthday,
           aid: student.aid,
           status: student.status || "active",
         },
       });
+
       imported++;
     }
 
@@ -48,7 +61,7 @@ export async function POST(req: NextRequest) {
     console.error("Import error:", error);
     return NextResponse.json(
       { error: "Failed to import students" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

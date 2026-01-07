@@ -7,7 +7,6 @@ export const metadata = {
 };
 
 export default async function ImportStudentListPage() {
-  // Fetch existing students for display
   const students = await prisma.studentList.findMany({
     orderBy: { createdAt: "desc" },
   });
@@ -19,7 +18,8 @@ export default async function ImportStudentListPage() {
           <div>
             <h1 className="text-2xl font-bold">Student List Management</h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Import and manage the master student list for registration validation
+              Import and manage the master student list for registration
+              validation
             </p>
           </div>
           <div className="text-sm text-muted-foreground">
@@ -27,7 +27,7 @@ export default async function ImportStudentListPage() {
           </div>
         </div>
 
-        <ImportStudentListClient students={students} />
+        <ImportStudentListClient students={students ?? []} />
       </div>
     </div>
   );
