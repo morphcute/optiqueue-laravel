@@ -1,8 +1,7 @@
-// src/app/page.client.tsx
 "use client";
 
 import { useEffect, useState, type ReactElement } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -68,6 +67,7 @@ const iconMap: Record<string, ReactElement> = {
 
 export default function HomeClient({ settings }: { settings: LoginSettings }) {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const [showNotRegistered, setShowNotRegistered] = useState(false);
 
   useEffect(() => {
@@ -75,6 +75,17 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
       setShowNotRegistered(true);
     }
   }, [searchParams]);
+
+  const handleCloseNotRegistered = () => {
+    setShowNotRegistered(false);
+
+    // Remove ?error=... from URL so dialog does not reopen
+    const params = new URLSearchParams(window.location.search);
+    params.delete("error");
+    const query = params.toString();
+    const newUrl = query ? `/?${query}` : "/";
+    router.replace(newUrl);
+  };
 
   const features = [
     {
@@ -108,9 +119,7 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
               your administrator before signing in with Google.
             </p>
             <div className="mt-4 flex justify-end">
-              <Button onClick={() => setShowNotRegistered(false)}>
-                Close
-              </Button>
+              <Button onClick={handleCloseNotRegistered}>Close</Button>
             </div>
           </div>
         </div>
