@@ -40,7 +40,6 @@ export default function StudentTable({ users }: { users: StudentRow[] }) {
     return filtered.slice(start, start + PAGE_SIZE);
   }, [filtered, page]);
 
-  // reset to first page when search changes and current page becomes invalid
   if (page > totalPages) {
     setPage(1);
   }
@@ -56,7 +55,7 @@ export default function StudentTable({ users }: { users: StudentRow[] }) {
   return (
     <div className="space-y-2">
       {/* Search bar */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <Input
           value={query}
           onChange={(e) => {
@@ -64,15 +63,15 @@ export default function StudentTable({ users }: { users: StudentRow[] }) {
             setPage(1);
           }}
           placeholder="Search by name, email, or student ID..."
-          className="h-8 max-w-xs text-sm"
+          className="h-9 max-w-full sm:max-w-xs text-sm"
         />
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground text-right">
           Showing {filtered.length} of {users.length}
         </p>
       </div>
 
       <div className="w-full overflow-x-auto border rounded-lg">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm min-w-[640px]">
           <thead>
             <tr className="border-b border-border bg-muted/60">
               <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
@@ -98,10 +97,10 @@ export default function StudentTable({ users }: { users: StudentRow[] }) {
                 key={user.UserID}
                 className="border-b border-border bg-card transition-colors hover:bg-muted/60"
               >
-                <td className="px-4 py-2.5 font-medium text-foreground sm:px-6">
+                <td className="px-4 py-2.5 font-medium text-foreground sm:px-6 break-words max-w-[160px]">
                   {user.Name}
                 </td>
-                <td className="px-4 py-2.5 text-xs text-muted-foreground sm:px-6 sm:text-sm">
+                <td className="px-4 py-2.5 text-xs text-muted-foreground sm:px-6 sm:text-sm break-all max-w-[220px]">
                   {user.Email}
                 </td>
                 <td className="px-4 py-2.5 sm:px-6">
@@ -144,7 +143,7 @@ export default function StudentTable({ users }: { users: StudentRow[] }) {
                   colSpan={5}
                   className="px-4 py-6 text-center text-xs text-muted-foreground sm:px-6"
                 >
-                  No students match "{query}".
+                  No students match &quot;{query}&quot;.
                 </td>
               </tr>
             )}
@@ -153,12 +152,12 @@ export default function StudentTable({ users }: { users: StudentRow[] }) {
 
         {/* Pagination footer */}
         {filtered.length > 0 && (
-          <div className="flex items-center justify-between bg-muted px-4 py-2 text-xs text-muted-foreground">
+          <div className="flex flex-col gap-2 items-start justify-between bg-muted px-4 py-2 text-xs text-muted-foreground sm:flex-row sm:items-center">
             <span>
-              Page {page} of {totalPages} • Showing{" "}
-              {paged.length} of {filtered.length} filtered students
+              Page {page} of {totalPages} • Showing {paged.length} of{" "}
+              {filtered.length} filtered students
             </span>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 self-end sm:self-auto">
               <Button
                 variant="outline"
                 size="icon"

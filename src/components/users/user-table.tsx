@@ -22,9 +22,7 @@ export default function UserTable({ users }: { users: UserRow[] }) {
     const q = query.trim().toLowerCase();
     if (!q) return users;
     return users.filter((u) =>
-      [u.Name, u.Email].some((field) =>
-        field?.toLowerCase().includes(q),
-      ),
+      [u.Name, u.Email].some((field) => field?.toLowerCase().includes(q)),
     );
   }, [users, query]);
 
@@ -39,20 +37,20 @@ export default function UserTable({ users }: { users: UserRow[] }) {
   return (
     <div className="space-y-2">
       {/* Search bar */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search by name or email..."
-          className="h-8 max-w-xs text-sm"
+          className="h-9 max-w-full sm:max-w-xs text-sm"
         />
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground text-right">
           Showing {filtered.length} of {users.length}
         </p>
       </div>
 
-      <div className="w-full overflow-x-auto">
-        <table className="w-full text-sm">
+      <div className="w-full overflow-x-auto border rounded-lg">
+        <table className="w-full text-sm min-w-[720px]">
           <thead>
             <tr className="border-b border-border bg-muted/60">
               <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
@@ -81,10 +79,10 @@ export default function UserTable({ users }: { users: UserRow[] }) {
                 key={user.UserID}
                 className="border-b border-border bg-card transition-colors hover:bg-muted/60"
               >
-                <td className="px-4 py-2.5 font-medium text-foreground sm:px-6">
+                <td className="px-4 py-2.5 font-medium text-foreground sm:px-6 break-words max-w-[180px]">
                   {user.Name}
                 </td>
-                <td className="px-4 py-2.5 text-xs text-muted-foreground sm:px-6 sm:text-sm">
+                <td className="px-4 py-2.5 text-xs text-muted-foreground sm:px-6 sm:text-sm break-all max-w-[220px]">
                   {user.Email}
                 </td>
                 <td className="px-4 py-2.5 sm:px-6">
@@ -116,7 +114,7 @@ export default function UserTable({ users }: { users: UserRow[] }) {
                   <button
                     type="button"
                     onClick={() => router.push(`/users/edit/${user.UserID}`)}
-                    className="inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                    className="inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
                   >
                     Edit
                   </button>
@@ -130,7 +128,7 @@ export default function UserTable({ users }: { users: UserRow[] }) {
                   colSpan={6}
                   className="px-4 py-6 text-center text-xs text-muted-foreground sm:px-6"
                 >
-                  No users match “{query}”.
+                  No users match &quot;{query}&quot;.
                 </td>
               </tr>
             )}

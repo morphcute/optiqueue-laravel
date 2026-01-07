@@ -243,7 +243,7 @@ export default function ImportStudentListClient({
         )}
 
         {/* Import Card */}
-        <Card>
+        <Card className="w-full">
           <CardHeader>
             <CardTitle>Import Student List</CardTitle>
             <CardDescription>
@@ -251,7 +251,7 @@ export default function ImportStudentListClient({
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <h3 className="text-sm font-semibold">Required Columns:</h3>
                 <ul className="text-sm text-muted-foreground space-y-1">
@@ -286,37 +286,39 @@ export default function ImportStudentListClient({
 
               <div className="space-y-2">
                 <h3 className="text-sm font-semibold">Actions:</h3>
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <Button
                     variant="outline"
                     onClick={handleDownloadTemplate}
-                    className="justify-start"
+                    className="justify-start w-full sm:w-auto"
                   >
                     <Download className="w-4 h-4 mr-2" />
                     Download Template
                   </Button>
 
-                  <label htmlFor="file-upload">
-                    <Button
-                      variant="default"
+                  <div className="w-full sm:w-auto">
+                    <label htmlFor="file-upload" className="w-full">
+                      <Button
+                        variant="default"
+                        disabled={uploading}
+                        className="w-full justify-start"
+                        asChild
+                      >
+                        <span>
+                          <Upload className="w-4 h-4 mr-2" />
+                          {uploading ? "Uploading..." : "Upload Excel File"}
+                        </span>
+                      </Button>
+                    </label>
+                    <input
+                      id="file-upload"
+                      type="file"
+                      accept=".xlsx,.xls"
+                      onChange={handleFileSelect}
+                      className="hidden"
                       disabled={uploading}
-                      className="w-full justify-start"
-                      asChild
-                    >
-                      <span>
-                        <Upload className="w-4 h-4 mr-2" />
-                        {uploading ? "Uploading..." : "Upload Excel File"}
-                      </span>
-                    </Button>
-                  </label>
-                  <input
-                    id="file-upload"
-                    type="file"
-                    accept=".xlsx,.xls"
-                    onChange={handleFileSelect}
-                    className="hidden"
-                    disabled={uploading}
-                  />
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -324,7 +326,7 @@ export default function ImportStudentListClient({
         </Card>
 
         {/* Current List Card */}
-        <Card>
+        <Card className="w-full">
           <CardHeader>
             <CardTitle>Current Student List</CardTitle>
             <CardDescription>
@@ -332,11 +334,12 @@ export default function ImportStudentListClient({
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <Button
                 variant="outline"
                 onClick={handleDownloadCurrent}
                 disabled={students.length === 0}
+                className="w-full sm:w-auto"
               >
                 <Download className="w-4 h-4 mr-2" />
                 Export Current List
@@ -346,6 +349,7 @@ export default function ImportStudentListClient({
                 variant="destructive"
                 onClick={handleOpenClearDialog}
                 disabled={students.length === 0 || uploading}
+                className="w-full sm:w-auto"
               >
                 <Trash2 className="w-4 h-4 mr-2" />
                 Clear All Students
@@ -354,8 +358,8 @@ export default function ImportStudentListClient({
 
             {students.length > 0 && (
               <div className="border rounded-lg overflow-hidden">
-                <div className="overflow-x-auto max-h-96">
-                  <table className="w-full text-sm">
+                <div className="overflow-x-auto max-h-[60vh]">
+                  <table className="w-full text-sm min-w-[480px]">
                     <thead className="bg-muted">
                       <tr>
                         <th className="px-4 py-2 text-left font-medium">
@@ -373,7 +377,9 @@ export default function ImportStudentListClient({
                     <tbody>
                       {pagedStudents.map((student) => (
                         <tr key={student.id} className="border-t">
-                          <td className="px-4 py-2">{student.fullName}</td>
+                          <td className="px-4 py-2 break-words max-w-[160px]">
+                            {student.fullName}
+                          </td>
                           <td className="px-4 py-2 text-xs">
                             {new Date(
                               student.birthday
@@ -402,12 +408,12 @@ export default function ImportStudentListClient({
                 </div>
 
                 {/* Pagination footer */}
-                <div className="flex items-center justify-between bg-muted px-4 py-2 text-xs text-muted-foreground">
+                <div className="flex flex-col gap-2 items-start justify-between bg-muted px-4 py-2 text-xs text-muted-foreground sm:flex-row sm:items-center">
                   <span>
                     Page {page} of {totalPages} • Showing{" "}
                     {pagedStudents.length} of {students.length} students
                   </span>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 self-end sm:self-auto">
                     <Button
                       variant="outline"
                       size="icon"
@@ -438,16 +444,16 @@ export default function ImportStudentListClient({
 
       {/* Import confirm dialog */}
       <AlertDialog open={showImportConfirm} onOpenChange={setShowImportConfirm}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-w-sm w-[90vw]">
           <AlertDialogHeader>
             <AlertDialogTitle>Confirm Student List Import</AlertDialogTitle>
             <AlertDialogDescription>
               Are you sure you want to import{" "}
-              <span className="font-medium">{pendingFile?.name}</span>? This
-              will create or update multiple student records.
+              <span className="font-medium break-all">{pendingFile?.name}</span>
+              ? This will create or update multiple student records.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
+          <AlertDialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:gap-0">
             <AlertDialogCancel onClick={handleCancelUpload}>
               Cancel
             </AlertDialogCancel>
@@ -463,7 +469,7 @@ export default function ImportStudentListClient({
 
       {/* Clear-all confirm dialog */}
       <AlertDialog open={showClearConfirm} onOpenChange={setShowClearConfirm}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-w-sm w-[90vw]">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete all students?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -471,7 +477,7 @@ export default function ImportStudentListClient({
               action is permanent and cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
+          <AlertDialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:gap-0">
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
