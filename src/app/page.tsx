@@ -79,7 +79,7 @@ export default async function Home() {
     
     // Redirect based on role
     if (role === "Administrator" || role === "Staff" || role === "ADMINISTRATOR" || role === "STAFF") {
-      redirect("/display/users-ticket");
+      redirect("/auth/redirect");
     } else {
       // Redirect students to their default page
       redirect("/auth/redirect");
