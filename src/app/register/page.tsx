@@ -19,8 +19,10 @@ async function registerAction(formData: FormData) {
   const email = formData.get("email") as string;
   const username = formData.get("username") as string;
   const password = formData.get("password") as string;
+  const birthday = formData.get("birthday") as string;
+  const aid = formData.get("aid") as string;
 
-  if (!name || !email || !username || !password) {
+  if (!name || !email || !username || !password || !birthday || !aid) {
     return { error: "All fields are required" };
   }
 
@@ -29,6 +31,25 @@ async function registerAction(formData: FormData) {
   }
 
   try {
+    // IMPORTANT: Validate against StudentList
+    const birthdayDate = new Date(birthday);
+    
+    const studentInList = await prisma.studentList.findFirst({
+      where: {
+        fullName: name.trim(),
+        birthday: birthdayDate,
+        aid: aid.trim(),
+        status: "active",
+      },
+    });
+
+    if (!studentInList) {
+      return { 
+        error: "not_in_list",
+        message: "This student is not in the Student List. Please make sure your Full Name, Birthday, and Student ID Number are correct and match the school records."
+      };
+    }
+
     // Check if username exists in approved users
     const existingUsername = await prisma.user.findFirst({
       where: { Username: username }
@@ -45,6 +66,15 @@ async function registerAction(formData: FormData) {
 
     if (existingEmail) {
       return { error: "Email already registered. Please use a different email or sign in." };
+    }
+
+    // Check if AID already used
+    const existingAID = await prisma.pendingUser.findFirst({
+      where: { aid: aid.trim() }
+    });
+
+    if (existingAID) {
+      return { error: "This Academic ID is already registered or pending approval." };
     }
 
     // Check if already pending
@@ -66,13 +96,15 @@ async function registerAction(formData: FormData) {
 
     const hashed = await bcrypt.hash(password, 10);
 
-    // Create pending user instead of approved user
+    // Create pending user with birthday and AID
     await prisma.pendingUser.create({
       data: {
         name,
         email,
         username,
         password: hashed,
+        birthday: birthdayDate,
+        aid: aid.trim(),
         status: "pending",
       },
     });
@@ -123,9 +155,9 @@ export default async function RegisterPage() {
       <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PHBhdHRlcm4gaWQ9ImdyaWQiIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTSAwIDEwIEwgNDAgMTAgTSAxMCAwIEwgMTAgNDAgTSAwIDIwIEwgNDAgMjAgTSAyMCAwIEwgMjAgNDAgTSAwIDMwIEwgNDAgMzAgTSAzMCAwIEwgMzAgNDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLW9wYWNpdHk9IjAuMDIiIHN0cm9rZS13aWR0aD0iMSIvPjwvcGF0dGVybj48L2RlZnM+PHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgZmlsbD0idXJsKCNncmlkKSIvPjwvc3ZnPg==')] opacity-60"></div>
 
       <div className="relative z-10 w-full max-w-6xl grid lg:grid-cols-2 gap-12 items-center">
-        {/* Left side - Benefits (same as before) */}
+        {/* Left side - Benefits */}
         <div className="hidden lg:block space-y-8">
-          {/* ... keep your existing left side content ... */}
+          {/* Your existing left side content */}
         </div>
 
         {/* Right side - Registration form */}

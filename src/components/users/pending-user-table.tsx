@@ -9,6 +9,8 @@ interface PendingUser {
   name: string;
   email: string;
   username: string;
+  birthday: Date | null;
+  aid: string | null;
   createdAt: Date;
   status: string;
 }
@@ -22,8 +24,8 @@ export default function PendingUserTable({ users }: PendingUserTableProps) {
   const [loading, setLoading] = useState<number | null>(null);
   const [rejectionReason, setRejectionReason] = useState<string>("");
   const [showRejectModal, setShowRejectModal] = useState<number | null>(null);
-
   const [showApproveModal, setShowApproveModal] = useState<number | null>(null);
+  const [selectedUser, setSelectedUser] = useState<PendingUser | null>(null);
 
   const handleApprove = async (userId: number) => {
     setLoading(userId);
@@ -79,6 +81,16 @@ export default function PendingUserTable({ users }: PendingUserTableProps) {
     }
   };
 
+  const openApproveModal = (user: PendingUser) => {
+    setSelectedUser(user);
+    setShowApproveModal(user.id);
+  };
+
+  const openRejectModal = (user: PendingUser) => {
+    setSelectedUser(user);
+    setShowRejectModal(user.id);
+  };
+
   if (users.length === 0) {
     return (
       <p className="text-center text-sm text-muted-foreground py-4">
@@ -103,6 +115,12 @@ export default function PendingUserTable({ users }: PendingUserTableProps) {
                 Username
               </th>
               <th className="px-4 py-2 text-left font-medium text-muted-foreground">
+                Birthday
+              </th>
+              <th className="px-4 py-2 text-left font-medium text-muted-foreground">
+                AID
+              </th>
+              <th className="px-4 py-2 text-left font-medium text-muted-foreground">
                 Registered
               </th>
               <th className="px-4 py-2 text-center font-medium text-muted-foreground">
@@ -112,26 +130,48 @@ export default function PendingUserTable({ users }: PendingUserTableProps) {
           </thead>
           <tbody>
             {users.map((user) => (
-              <tr key={user.id} className="border-b last:border-0">
-                <td className="px-4 py-3">{user.name}</td>
-                <td className="px-4 py-3">{user.email}</td>
+              <tr key={user.id} className="border-b last:border-0 hover:bg-muted/50">
+                <td className="px-4 py-3 font-medium">{user.name}</td>
+                <td className="px-4 py-3 text-xs sm:text-sm text-muted-foreground">{user.email}</td>
                 <td className="px-4 py-3">{user.username}</td>
                 <td className="px-4 py-3">
+                  {user.birthday ? (
+                    <span className="text-xs">
+                      {new Date(user.birthday).toLocaleDateString('en-US', {
+                        year: 'numeric',
+                        month: 'short',
+                        day: 'numeric'
+                      })}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground text-xs">N/A</span>
+                  )}
+                </td>
+                <td className="px-4 py-3">
+                  {user.aid ? (
+                    <span className="inline-flex rounded-full bg-blue-500/10 px-2.5 py-0.5 text-xs font-medium text-blue-400">
+                      {user.aid}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground text-xs">N/A</span>
+                  )}
+                </td>
+                <td className="px-4 py-3 text-xs">
                   {new Date(user.createdAt).toLocaleDateString()}
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex items-center justify-center gap-2">
                     <button
-                      onClick={() => setShowApproveModal(user.id)}
+                      onClick={() => openApproveModal(user)}
                       disabled={loading === user.id}
-                      className="rounded bg-green-600 px-3 py-1 text-xs font-medium text-white hover:bg-green-700 disabled:opacity-50"
+                      className="rounded bg-green-600 px-3 py-1 text-xs font-medium text-white hover:bg-green-700 disabled:opacity-50 transition-colors"
                     >
                       Approve
                     </button>
                     <button
-                      onClick={() => setShowRejectModal(user.id)}
+                      onClick={() => openRejectModal(user)}
                       disabled={loading === user.id}
-                      className="rounded bg-red-600 px-3 py-1 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                      className="rounded bg-red-600 px-3 py-1 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
                     >
                       Reject
                     </button>
@@ -144,13 +184,13 @@ export default function PendingUserTable({ users }: PendingUserTableProps) {
       </div>
 
       {/* Approve Confirmation Modal */}
-      {showApproveModal !== null && (
+      {showApproveModal !== null && selectedUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-2xl">
+          <div className="w-full max-w-md rounded-lg bg-white dark:bg-gray-900 p-6 shadow-2xl">
             <div className="mb-4 flex items-start gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-100">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/20">
                 <svg
-                  className="h-6 w-6 text-green-600"
+                  className="h-6 w-6 text-green-600 dark:text-green-400"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -164,28 +204,45 @@ export default function PendingUserTable({ users }: PendingUserTableProps) {
                 </svg>
               </div>
               <div className="flex-1">
-                <h3 className="text-lg font-semibold text-gray-900">
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
                   Approve Registration
                 </h3>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                   Are you sure you want to approve this user? They will receive
                   an email notification and gain access to the system.
                 </p>
               </div>
             </div>
-            <div className="rounded-lg bg-gray-50 p-3 mb-4">
-              <p className="text-sm font-medium text-gray-700">
-                {users.find((u) => u.id === showApproveModal)?.name}
+            <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3 mb-4 space-y-2">
+              <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                {selectedUser.name}
               </p>
-              <p className="text-xs text-gray-500">
-                {users.find((u) => u.id === showApproveModal)?.email}
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                {selectedUser.email}
               </p>
+              {selectedUser.aid && (
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  AID: <span className="font-mono font-semibold text-blue-600 dark:text-blue-400">{selectedUser.aid}</span>
+                </p>
+              )}
+              {selectedUser.birthday && (
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Birthday: {new Date(selectedUser.birthday).toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric'
+                  })}
+                </p>
+              )}
             </div>
             <div className="flex justify-end gap-2">
               <button
-                onClick={() => setShowApproveModal(null)}
+                onClick={() => {
+                  setShowApproveModal(null);
+                  setSelectedUser(null);
+                }}
                 disabled={loading === showApproveModal}
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                className="rounded-lg border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -227,13 +284,13 @@ export default function PendingUserTable({ users }: PendingUserTableProps) {
       )}
 
       {/* Rejection Modal */}
-      {showRejectModal !== null && (
+      {showRejectModal !== null && selectedUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-2xl">
+          <div className="w-full max-w-md rounded-lg bg-white dark:bg-gray-900 p-6 shadow-2xl">
             <div className="mb-4 flex items-start gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-100">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/20">
                 <svg
-                  className="h-6 w-6 text-red-600"
+                  className="h-6 w-6 text-red-600 dark:text-red-400"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -247,31 +304,36 @@ export default function PendingUserTable({ users }: PendingUserTableProps) {
                 </svg>
               </div>
               <div className="flex-1">
-                <h3 className="text-lg font-semibold text-gray-900">
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
                   Reject Registration
                 </h3>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                   Please provide a reason for rejecting this registration. The user will receive this explanation via email.
                 </p>
               </div>
             </div>
-            <div className="rounded-lg bg-gray-50 p-3 mb-4">
-              <p className="text-sm font-medium text-gray-700">
-                {users.find((u) => u.id === showRejectModal)?.name}
+            <div className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3 mb-4 space-y-2">
+              <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                {selectedUser.name}
               </p>
-              <p className="text-xs text-gray-500">
-                {users.find((u) => u.id === showRejectModal)?.email}
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                {selectedUser.email}
               </p>
+              {selectedUser.aid && (
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  AID: <span className="font-mono font-semibold">{selectedUser.aid}</span>
+                </p>
+              )}
             </div>
             <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                 Rejection Reason *
               </label>
               <textarea
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
                 placeholder="e.g., Invalid student ID, incorrect information, duplicate registration..."
-                className="w-full rounded-lg border border-gray-300 p-3 text-sm focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/20"
+                className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 p-3 text-sm focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/20"
                 rows={4}
               />
             </div>
@@ -279,10 +341,11 @@ export default function PendingUserTable({ users }: PendingUserTableProps) {
               <button
                 onClick={() => {
                   setShowRejectModal(null);
+                  setSelectedUser(null);
                   setRejectionReason("");
                 }}
                 disabled={loading === showRejectModal}
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                className="rounded-lg border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
               >
                 Cancel
               </button>

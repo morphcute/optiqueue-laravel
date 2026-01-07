@@ -1,4 +1,6 @@
+// src/app/users/page.tsx
 import UserTable from "@/components/users/user-table";
+import StudentTable from "@/components/users/student-table";
 import PendingUserTable from "@/components/users/pending-user-table";
 import { fetchUsers } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
@@ -10,10 +12,20 @@ export default async function UserListPage() {
     // Fetch approved users
     const users = await fetchUsers();
     
-    // Fetch pending users
+    // Fetch pending users with all fields
     const pendingUsers = await prisma.pendingUser.findMany({
       where: { status: "pending" },
       orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        username: true,
+        birthday: true,
+        aid: true,
+        createdAt: true,
+        status: true,
+      },
     });
 
     const lastUpdated = new Date().toLocaleString();
@@ -47,13 +59,13 @@ export default async function UserListPage() {
                 <h2 className="text-sm font-semibold text-muted-foreground">
                   Pending Approval
                 </h2>
-                <span className="rounded-full bg-yellow-100 px-2.5 py-0.5 text-xs font-medium text-yellow-800">
+                <span className="rounded-full bg-yellow-100 px-2.5 py-0.5 text-xs font-medium text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400">
                   {pendingUsers.length}{" "}
                   {pendingUsers.length === 1 ? "pending" : "pending"}
                 </span>
               </div>
-              <div className="overflow-hidden rounded-xl border border-yellow-200 bg-card shadow-sm">
-                <div className="border-b border-yellow-200 bg-yellow-50/50 px-4 py-2.5 text-xs text-yellow-800 sm:px-6">
+              <div className="overflow-hidden rounded-xl border border-yellow-200 dark:border-yellow-800 bg-card shadow-sm">
+                <div className="border-b border-yellow-200 dark:border-yellow-800 bg-yellow-50/50 dark:bg-yellow-900/10 px-4 py-2.5 text-xs text-yellow-800 dark:text-yellow-400 sm:px-6">
                   <span className="font-medium">
                     Students awaiting approval
                   </span>
@@ -106,7 +118,7 @@ export default async function UserListPage() {
                 <span className="font-medium">Students</span>
               </div>
               <div className="overflow-x-auto p-3 sm:p-4">
-                <UserTable users={students} />
+                <StudentTable users={students} />
               </div>
             </div>
             {students.length === 0 && (

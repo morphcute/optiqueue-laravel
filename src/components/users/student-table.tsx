@@ -1,0 +1,134 @@
+// src/components/users/student-table.tsx
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
+import { Input } from "@/components/ui/input";
+
+interface StudentRow {
+  UserID: number;
+  Name: string;
+  Email: string;
+  Role: string;
+  status: "Active" | "Inactive" | string;
+  student_id?: string | null;
+}
+
+export default function StudentTable({ users }: { users: StudentRow[] }) {
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter((u) =>
+      [u.Name, u.Email, u.student_id].some((field) =>
+        field?.toLowerCase().includes(q),
+      ),
+    );
+  }, [users, query]);
+
+  if (!users || users.length === 0) {
+    return (
+      <div className="py-10 text-center text-sm text-muted-foreground">
+        <p className="text-base font-medium">No students available</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      {/* Search bar */}
+      <div className="flex items-center justify-between gap-2">
+        <Input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by name, email, or student ID..."
+          className="h-8 max-w-xs text-sm"
+        />
+        <p className="text-xs text-muted-foreground">
+          Showing {filtered.length} of {users.length}
+        </p>
+      </div>
+
+      <div className="w-full overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border bg-muted/60">
+              <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+                Name
+              </th>
+              <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+                Email
+              </th>
+              <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+                Student ID
+              </th>
+              <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+                Status
+              </th>
+              <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+                Actions
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((user) => (
+              <tr
+                key={user.UserID}
+                className="border-b border-border bg-card transition-colors hover:bg-muted/60"
+              >
+                <td className="px-4 py-2.5 font-medium text-foreground sm:px-6">
+                  {user.Name}
+                </td>
+                <td className="px-4 py-2.5 text-xs text-muted-foreground sm:px-6 sm:text-sm">
+                  {user.Email}
+                </td>
+                <td className="px-4 py-2.5 sm:px-6">
+                  {user.student_id ? (
+                    <span className="inline-flex rounded-full bg-blue-500/10 px-2.5 py-0.5 text-[11px] font-mono font-medium text-blue-400">
+                      {user.student_id}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground text-xs">—</span>
+                  )}
+                </td>
+                <td className="px-4 py-2.5 sm:px-6">
+                  <span
+                    className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      user.status === "Active"
+                        ? "bg-emerald-500/10 text-emerald-500 border border-emerald-500/40"
+                        : "bg-destructive/10 text-destructive border border-destructive/40"
+                    }`}
+                  >
+                    {user.status}
+                  </span>
+                </td>
+                <td className="px-4 py-2.5 sm:px-6">
+                  <button
+                    type="button"
+                    onClick={() => router.push(`/users/edit-student/${user.UserID}`)}
+                    className="inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+                  >
+                    Edit
+                  </button>
+                </td>
+              </tr>
+            ))}
+
+            {filtered.length === 0 && (
+              <tr>
+                <td
+                  colSpan={5}
+                  className="px-4 py-6 text-center text-xs text-muted-foreground sm:px-6"
+                >
+                  No students match "{query}".
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

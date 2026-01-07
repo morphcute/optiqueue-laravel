@@ -1,3 +1,4 @@
+// schema.prisma
 generator client {
   provider = "prisma-client-js"
 }
@@ -410,18 +411,38 @@ model ChatParticipant {
   @@map("chat_participants")
 }
 
+// ============================================
+// STUDENT REGISTRATION MODELS
+// ============================================
+
+model StudentList {
+  id          Int      @id @default(autoincrement())
+  fullName    String   @map("full_name")
+  birthday    DateTime
+  aid         String   @unique // Academic ID
+  status      String   @default("active") // active, inactive, graduated
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([aid])
+  @@index([fullName])
+  @@map("student_list")
+}
 
 model PendingUser {
-  id             Int      @id @default(autoincrement())
-  name           String
-  email          String   @unique
-  username       String   @unique
-  password       String   // hashed password
-  status         String   @default("pending") // pending, approved, rejected
+  id              Int       @id @default(autoincrement())
+  name            String
+  email           String    @unique
+  username        String    @unique
+  password        String    // hashed password
+  birthday        DateTime? // Make optional temporarily
+  aid             String?   // Make optional temporarily
+  status          String    @default("pending") // pending, approved, rejected
   rejectionReason String?
-  createdAt      DateTime @default(now())
-  reviewedAt     DateTime?
-  reviewedBy     Int?     // UserID of admin who reviewed
+  createdAt       DateTime  @default(now())
+  reviewedAt      DateTime?
+  reviewedBy      Int?      // UserID of admin who reviewed
   
+  @@index([aid])
   @@map("pending_users")
 }
