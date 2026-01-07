@@ -68,20 +68,53 @@ async function fetchSettings(): Promise<LoginSettings> {
   };
 }
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: { callbackUrl?: string };
+}) {
   // Check if user is already logged in
   const session = await auth();
   
   if (session?.user) {
     const role = (session.user as any).role as string;
+    const callbackUrl = searchParams.callbackUrl;
     
     console.log("✅ User already logged in:", session.user.email, "Role:", role);
+    console.log("📍 CallbackUrl:", callbackUrl);
     
-    // Redirect based on role
+    // IMPORTANT: Check callbackUrl FIRST before any other redirects
+    if (callbackUrl) {
+      const protectedStaffRoutes = ["/display/users-ticket"];
+      const isStaffRoute = protectedStaffRoutes.some(route => callbackUrl.startsWith(route));
+      
+      if (isStaffRoute) {
+        // This is a staff-only route - check authorization
+        const allowedRoles = ["Administrator", "Staff", "ADMINISTRATOR", "STAFF", "Admin", "ADMIN"];
+        
+        if (allowedRoles.includes(role)) {
+          // Authorized - redirect to the callback URL
+          console.log("✅ Authorized for staff route, redirecting to:", callbackUrl);
+          redirect(callbackUrl);
+        } else {
+          // NOT authorized - Student trying to access staff page
+          console.log("❌ Student attempting to access staff route, redirecting to unauthorized");
+          redirect("/unauthorized");
+        }
+      } else {
+        // Non-staff route - just redirect to callback
+        console.log("✅ Redirecting to non-staff callback:", callbackUrl);
+        redirect(callbackUrl);
+      }
+    }
+    
+    // No callbackUrl - redirect based on role to default pages
     if (role === "Administrator" || role === "Staff" || role === "ADMINISTRATOR" || role === "STAFF") {
-      redirect("/auth/redirect");
+      console.log("✅ Admin/Staff - redirecting to /display/users-ticket");
+      redirect("/display/users-ticket");
     } else {
       // Redirect students to their default page
+      console.log("✅ Student - redirecting to /auth/redirect");
       redirect("/auth/redirect");
     }
   }
