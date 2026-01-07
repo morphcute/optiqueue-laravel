@@ -1,3 +1,4 @@
+// src/app/page.client.tsx
 "use client";
 
 import { useEffect, useState, type ReactElement } from "react";
@@ -71,7 +72,8 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
   const [showNotRegistered, setShowNotRegistered] = useState(false);
 
   useEffect(() => {
-    if (searchParams.get("error") === "not_registered") {
+    const error = searchParams.get("error");
+    if (error === "not_registered") {
       setShowNotRegistered(true);
     }
   }, [searchParams]);
@@ -79,12 +81,10 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
   const handleCloseNotRegistered = () => {
     setShowNotRegistered(false);
 
-    // Remove ?error=... from URL so dialog does not reopen
-    const params = new URLSearchParams(window.location.search);
-    params.delete("error");
-    const query = params.toString();
-    const newUrl = query ? `/?${query}` : "/";
-    router.replace(newUrl);
+    // Remove all "error" params from the URL so the dialog doesn't reopen
+    const url = new URL(window.location.href);
+    url.searchParams.delete("error");
+    router.replace(url.toString());
   };
 
   const features = [
@@ -109,14 +109,14 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
     <>
       {/* Not registered dialog */}
       {showNotRegistered && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40">
           <div className="w-full max-w-sm rounded-lg bg-white p-6 shadow-xl dark:bg-gray-900">
             <h3 className="text-lg font-semibold text-red-600">
               User is not registered
             </h3>
             <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">
-              This email address is not registered in OptiQueue. Please contact
-              your administrator before signing in with Google.
+              This Google account is not registered in OptiQueue. Please contact
+              your administrator or use a registered email.
             </p>
             <div className="mt-4 flex justify-end">
               <Button onClick={handleCloseNotRegistered}>Close</Button>
@@ -124,6 +124,7 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
           </div>
         </div>
       )}
+
 
       <div className="relative min-h-screen flex items-center justify-center px-4 py-12">
         {/* Background with overlay */}
