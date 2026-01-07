@@ -4,29 +4,34 @@ import { auth } from "@/auth";
 import GenerateTicketClient from "./GenerateTicketClient";
 
 export default async function GenerateTicketPage() {
-  // Server-side auth check
+  console.log("🟢 DISPLAY/USERS-TICKET PAGE EXECUTING");
+  
   const session = await auth();
   
-  console.log("🔍 Page - Session check:", {
+  console.log("🟢 Session:", {
     hasSession: !!session,
-    role: session?.user?.role,
+    email: session?.user?.email,
+    role: (session?.user as any)?.role,
   });
 
   if (!session?.user) {
-    console.log("❌ Page - No session, redirecting to login");
-    redirect("/?callbackUrl=/display/users-ticket");
+    console.log("🔴 NO SESSION - redirecting to login");
+    const callbackUrl = "/display/users-ticket";
+    redirect(`/?callbackUrl=${encodeURIComponent(callbackUrl)}`);
   }
 
-  // Check role
-  const allowedRoles = ["Administrator", "Staff", "ADMINISTRATOR", "STAFF", "Admin", "ADMIN"];
-  const userRole = (session.user as any).role as string;
+  const rawRole = (session.user as any).role as string | undefined;
+  const normalizedRole = rawRole?.toUpperCase() ?? "";
 
-  if (!userRole || !allowedRoles.includes(userRole)) {
-    console.log("❌ Page - Unauthorized role:", userRole);
+  console.log("🟢 Role check:", { rawRole, normalizedRole });
+
+  const allowedRoles = ["ADMINISTRATOR", "STAFF", "ADMIN"];
+
+  if (!normalizedRole || !allowedRoles.includes(normalizedRole)) {
+    console.log("🔴 UNAUTHORIZED ROLE - redirecting to /unauthorized");
     redirect("/unauthorized");
   }
 
-  console.log("✅ Page - Access granted to:", session.user.email);
-
+  console.log("✅ ACCESS GRANTED - rendering GenerateTicketClient");
   return <GenerateTicketClient />;
 }

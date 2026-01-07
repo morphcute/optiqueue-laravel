@@ -1,4 +1,3 @@
-// src/app/page.tsx
 import { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
@@ -68,56 +67,17 @@ async function fetchSettings(): Promise<LoginSettings> {
   };
 }
 
-export default async function Home({
-  searchParams,
-}: {
-  searchParams: { callbackUrl?: string };
-}) {
+export default async function Home() {
   const session = await auth();
-  
+  console.log("🟡 / PAGE EXECUTED, hasSession:", !!session);
+
+  // Already logged in → always go through central redirect
   if (session?.user) {
-    const role = (session.user as any).role as string;
-    const callbackUrl = searchParams.callbackUrl;
-    
-    console.log("✅ User already logged in:", session.user.email, "Role:", role);
-    console.log("📍 CallbackUrl:", callbackUrl);
-    
-    // Only redirect based on callbackUrl if it exists AND is not the home page itself
-    if (callbackUrl && callbackUrl !== "/") {
-      const protectedStaffRoutes = ["/display/users-ticket"];
-      const isStaffRoute = protectedStaffRoutes.some(route => 
-        callbackUrl.startsWith(route)
-      );
-      
-      if (isStaffRoute) {
-        const allowedRoles = ["Administrator", "Staff", "ADMINISTRATOR", "STAFF", "Admin", "ADMIN"];
-        
-        if (allowedRoles.includes(role)) {
-          console.log("✅ Authorized for staff route, redirecting to:", callbackUrl);
-          redirect(callbackUrl);
-        } else {
-          console.log("❌ Student attempting to access staff route, redirecting to unauthorized");
-          redirect("/unauthorized");
-        }
-      } else {
-        console.log("✅ Redirecting to callback:", callbackUrl);
-        redirect(callbackUrl);
-      }
-    }
-    
-    // No valid callbackUrl - redirect to default page based on role
-    const isAdminOrStaff = ["Administrator", "Staff", "ADMINISTRATOR", "STAFF", "Admin", "ADMIN"].includes(role);
-    
-    if (isAdminOrStaff) {
-      console.log("✅ Admin/Staff - redirecting to /display/users-ticket");
-      redirect("/display/users-ticket");
-    } else {
-      console.log("✅ Student - redirecting to /auth/redirect");
-      redirect("/auth/redirect");
-    }
+    console.log("🟡 Redirecting from / to /auth/redirect");
+    redirect("/auth/redirect");
   }
 
-  // Not logged in - show login page
+  // Not logged in → show login
   const settings = await fetchSettings();
   return <HomeClient settings={settings} />;
 }

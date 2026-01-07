@@ -1,75 +1,67 @@
-// src/middleware.ts
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 
 export const config = {
-  matcher: [
-    "/((?!api|_next/static|_next/image|favicon.ico).*)",
-  ],
+  matcher: ["/display/users-ticket"],
 };
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  console.log("🟣 MIDDLEWARE HIT:", pathname);
 
-  // Protected routes that require authentication
   const protectedRoutes = ["/display/users-ticket"];
-  
-  const isProtectedRoute = protectedRoutes.some(route => 
-    pathname.startsWith(route)
+  const isProtectedRoute = protectedRoutes.some((route) =>
+    pathname.startsWith(route),
   );
 
-  if (isProtectedRoute) {
-    console.log("🔍 Middleware - Checking protected route:", pathname);
-    
-    try {
-      const token = await getToken({ 
-        req, 
-        secret: process.env.NEXTAUTH_SECRET,
-        secureCookie: process.env.NODE_ENV === "production",
-      });
-      
-      console.log("🔍 Token check:", {
-        hasToken: !!token,
-        role: token?.role,
-        email: token?.email,
-        pathname,
-      });
-      
-      // If no token, redirect to login
-      if (!token) {
-        console.log("❌ No token - redirecting to login with callbackUrl");
-        const loginUrl = new URL("/", req.url);
-        loginUrl.searchParams.set("callbackUrl", pathname);
-        return NextResponse.redirect(loginUrl);
-      }
+  if (!isProtectedRoute) {
+    console.log("🟣 Not protected, allowing");
+    return NextResponse.next();
+  }
 
-      // Check role
-      const allowedRoles = ["Administrator", "Staff", "ADMINISTRATOR", "STAFF", "Admin", "ADMIN"];
-      const userRole = token.role as string;
-      
-      console.log("🔐 Role check:", { 
-        userRole, 
-        isAllowed: allowedRoles.includes(userRole) 
-      });
-      
-      if (!userRole || !allowedRoles.includes(userRole)) {
-        console.log("❌ Unauthorized role - redirecting to unauthorized");
-        return NextResponse.redirect(new URL("/unauthorized", req.url));
-      }
-      
-      console.log("✅ Access granted - allowing request");
-      // IMPORTANT: Let the request through!
-      return NextResponse.next();
-      
-    } catch (error) {
-      console.error("❌ Middleware error:", error);
+  try {
+    const token = await getToken({
+      req,
+      secret: process.env.NEXTAUTH_SECRET,
+      secureCookie: process.env.NODE_ENV === "production",
+    });
+
+    console.log("🟣 Token:", {
+      hasToken: !!token,
+      role: token?.role,
+      email: token?.email,
+    });
+
+    // No token → send to login with callbackUrl
+    if (!token) {
+      console.log("🟣 No token, redirecting to / with callbackUrl");
       const loginUrl = new URL("/", req.url);
       loginUrl.searchParams.set("callbackUrl", pathname);
       return NextResponse.redirect(loginUrl);
     }
-  }
 
-  // Allow all non-protected routes
-  return NextResponse.next();
+    const rawRole = token.role as string | undefined;
+    const normalizedRole = rawRole?.toUpperCase() ?? "";
+    const allowedRoles = ["ADMINISTRATOR", "STAFF", "ADMIN"];
+
+    console.log("🟣 Role check:", {
+      rawRole,
+      normalizedRole,
+      allowed: allowedRoles.includes(normalizedRole),
+    });
+
+    if (!normalizedRole || !allowedRoles.includes(normalizedRole)) {
+      console.log("🟣 Unauthorized, redirecting to /unauthorized");
+      return NextResponse.redirect(new URL("/unauthorized", req.url));
+    }
+
+    console.log("🟣 Authorized, allowing request");
+    return NextResponse.next();
+  } catch (error) {
+    console.error("🟣 Middleware error:", error);
+    const loginUrl = new URL("/", req.url);
+    loginUrl.searchParams.set("callbackUrl", pathname);
+    return NextResponse.redirect(loginUrl);
+  }
 }
