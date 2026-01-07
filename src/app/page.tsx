@@ -1,6 +1,8 @@
 // src/app/page.tsx
 import { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
+import { auth } from "@/auth";
+import { redirect } from "next/navigation";
 import HomeClient from "./page.client";
 
 export const metadata: Metadata = {
@@ -67,6 +69,24 @@ async function fetchSettings(): Promise<LoginSettings> {
 }
 
 export default async function Home() {
+  // Check if user is already logged in
+  const session = await auth();
+  
+  if (session?.user) {
+    const role = (session.user as any).role as string;
+    
+    console.log("✅ User already logged in:", session.user.email, "Role:", role);
+    
+    // Redirect based on role
+    if (role === "Administrator" || role === "Staff" || role === "ADMINISTRATOR" || role === "STAFF") {
+      redirect("/display/users-ticket");
+    } else {
+      // Redirect students to their default page
+      redirect("/auth/redirect");
+    }
+  }
+
+  // If not logged in, show login page
   const settings = await fetchSettings();
   return <HomeClient settings={settings} />;
 }
