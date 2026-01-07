@@ -94,15 +94,17 @@ const nav: NavItem[] = [
     ],
   },
   {
-    id: "usr",
-    title: "Users",
-    icon: Users,
-    roles: ["Administrator"],
-    items: [
-      { title: "Users List", href: "/users/user" },
-      { title: "Add Users", href: "/users/new" },
-    ],
-  },
+  id: "usr",
+  title: "Users",
+  icon: Users,
+  roles: ["Administrator"],
+  items: [
+    { title: "Users List", href: "/users/user" },
+    { title: "Add Users", href: "/users/new" },
+    { title: "Import Student List", href: "/users/import-student-list" }, // ✅ new
+  ],
+},
+
   {
     id: "graph",
     title: "Monthly Graph",

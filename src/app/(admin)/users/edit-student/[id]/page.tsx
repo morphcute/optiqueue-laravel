@@ -66,8 +66,8 @@ export default async function EditStudentPage({
         data: updateData,
       });
 
-      revalidatePath("/users");
-      redirect("/users");
+      revalidatePath("/users/user");
+      redirect("/users/user");
     } catch (err) {
       console.error("Error updating student:", err);
       return { error: "Failed to update student" };

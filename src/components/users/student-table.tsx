@@ -4,6 +4,8 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 interface StudentRow {
   UserID: number;
@@ -14,9 +16,12 @@ interface StudentRow {
   student_id?: string | null;
 }
 
+const PAGE_SIZE = 10;
+
 export default function StudentTable({ users }: { users: StudentRow[] }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -27,6 +32,18 @@ export default function StudentTable({ users }: { users: StudentRow[] }) {
       ),
     );
   }, [users, query]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+
+  const paged = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, page]);
+
+  // reset to first page when search changes and current page becomes invalid
+  if (page > totalPages) {
+    setPage(1);
+  }
 
   if (!users || users.length === 0) {
     return (
@@ -42,7 +59,10 @@ export default function StudentTable({ users }: { users: StudentRow[] }) {
       <div className="flex items-center justify-between gap-2">
         <Input
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setPage(1);
+          }}
           placeholder="Search by name, email, or student ID..."
           className="h-8 max-w-xs text-sm"
         />
@@ -51,7 +71,7 @@ export default function StudentTable({ users }: { users: StudentRow[] }) {
         </p>
       </div>
 
-      <div className="w-full overflow-x-auto">
+      <div className="w-full overflow-x-auto border rounded-lg">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/60">
@@ -73,7 +93,7 @@ export default function StudentTable({ users }: { users: StudentRow[] }) {
             </tr>
           </thead>
           <tbody>
-            {filtered.map((user) => (
+            {paged.map((user) => (
               <tr
                 key={user.UserID}
                 className="border-b border-border bg-card transition-colors hover:bg-muted/60"
@@ -107,7 +127,9 @@ export default function StudentTable({ users }: { users: StudentRow[] }) {
                 <td className="px-4 py-2.5 sm:px-6">
                   <button
                     type="button"
-                    onClick={() => router.push(`/users/edit-student/${user.UserID}`)}
+                    onClick={() =>
+                      router.push(`/users/edit-student/${user.UserID}`)
+                    }
                     className="inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
                   >
                     Edit
@@ -128,6 +150,36 @@ export default function StudentTable({ users }: { users: StudentRow[] }) {
             )}
           </tbody>
         </table>
+
+        {/* Pagination footer */}
+        {filtered.length > 0 && (
+          <div className="flex items-center justify-between bg-muted px-4 py-2 text-xs text-muted-foreground">
+            <span>
+              Page {page} of {totalPages} • Showing{" "}
+              {paged.length} of {filtered.length} filtered students
+            </span>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-7 w-7"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-7 w-7"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

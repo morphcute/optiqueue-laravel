@@ -309,24 +309,25 @@ export async function fetchUsers() {
       total_queues_created: true,
       total_no_shows: true,
       AssignedCounterID: true,
+      student_id: true,              // ✅ load AID from users table
     },
-    orderBy: { Name: 'asc' }
+    orderBy: { Name: "asc" },
   });
 
   const counterIds = Array.from(
-    new Set(users.map(u => u.AssignedCounterID).filter(id => id && id !== 0))
+    new Set(users.map((u) => u.AssignedCounterID).filter((id) => id && id !== 0)),
   );
 
   let counterMap = new Map<number, string>();
   if (counterIds.length > 0) {
     const counters = await prisma.counter.findMany({
       where: { CountersID: { in: counterIds } },
-      select: { CountersID: true, Name: true }
+      select: { CountersID: true, Name: true },
     });
-    counterMap = new Map(counters.map(c => [c.CountersID, c.Name]));
+    counterMap = new Map(counters.map((c) => [c.CountersID, c.Name]));
   }
 
-  return users.map(user => ({
+  return users.map((user) => ({
     UserID: user.UserID,
     Name: user.Name,
     Username: user.Username,
@@ -337,11 +338,13 @@ export async function fetchUsers() {
     total_queues_created: user.total_queues_created,
     total_no_shows: user.total_no_shows,
     AssignedCounterID: user.AssignedCounterID,
-    AssignedCounterName: user.AssignedCounterID 
-      ? counterMap.get(user.AssignedCounterID) || null 
-      : null
+    AssignedCounterName: user.AssignedCounterID
+      ? counterMap.get(user.AssignedCounterID) || null
+      : null,
+    student_id: user.student_id,     // ✅ expose AID to the UI
   }));
 }
+
 
 export async function fetchMonthlyAnalytics(year?: string): Promise<MonthlyAnalytics> {
   const targetYear = year || new Date().toLocaleString("en-PH", { 

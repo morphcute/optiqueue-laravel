@@ -1,3 +1,4 @@
+// src/app/api/users/approve/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendRegistrationApprovedEmail } from "@/lib/email";
@@ -43,6 +44,7 @@ export async function POST(req: NextRequest) {
         AssignedCounterID: 0,
         status: "Active",
         LoggedIn: "No",
+        student_id: pendingUser.aid || null, // ✅ ADD THIS - Store AID as student_id
         total_queues_created: 0,
         total_no_shows: 0,
         total_canceled: 0,
@@ -75,6 +77,8 @@ export async function POST(req: NextRequest) {
     } else {
       console.log("✅ Approval email sent successfully!");
     }
+
+    console.log("✅ User approved with student_id:", pendingUser.aid);
 
     return NextResponse.json({
       success: true,

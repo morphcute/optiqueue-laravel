@@ -151,12 +151,12 @@ export function RegistrationForm({ registerAction }: RegistrationFormProps) {
             {/* Academic ID */}
             <div className="space-y-2">
               <Label htmlFor="aid" className="text-sm font-medium">
-                Academic ID (AID) <span className="text-red-500">*</span>
+                Student ID # <span className="text-red-500">*</span>
               </Label>
               <Input
                 id="aid"
                 name="aid"
-                placeholder="2024-001234"
+                placeholder="A20-0399"
                 className="h-11"
                 required
                 disabled={isPending}

@@ -109,16 +109,17 @@ export default function StudentEditForm({ user, updateAction }: StudentEditFormP
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="student_id">Student ID (AID)</Label>
+            <Label htmlFor="student_id">Academic ID (AID) *</Label>
             <Input
               id="student_id"
               name="student_id"
               defaultValue={user.student_id || ""}
               placeholder="e.g., A20-0399"
               disabled={isPending}
+              className="font-mono"
             />
             <p className="text-xs text-muted-foreground">
-              Academic ID number (optional)
+              Student's Academic ID number
             </p>
           </div>
 
@@ -163,7 +164,7 @@ export default function StudentEditForm({ user, updateAction }: StudentEditFormP
           <Button
             type="button"
             variant="outline"
-            onClick={() => router.push("/users")}
+            onClick={() => router.push("/users/user")}
             disabled={isPending}
           >
             Cancel
