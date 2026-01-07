@@ -4,10 +4,12 @@ import bcrypt from "bcryptjs";
 
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const userId = parseInt(params.id, 10);
+    // Await params in Next.js 15+
+    const { id } = await params;
+    const userId = parseInt(id, 10);
 
     if (isNaN(userId)) {
       return NextResponse.json(
