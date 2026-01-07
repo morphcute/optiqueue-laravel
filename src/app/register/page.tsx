@@ -31,72 +31,90 @@ async function registerAction(formData: FormData) {
   }
 
   try {
-    // IMPORTANT: Validate against StudentList
-    const birthdayDate = new Date(birthday);
-    
+    // Parse birthday as date-only (ignore time)
+    const birthdayDate = new Date(birthday + "T00:00:00.000Z");
+
+    // 🔍 Validate against StudentList
     const studentInList = await prisma.studentList.findFirst({
       where: {
-        fullName: name.trim(),
-        birthday: birthdayDate,
-        aid: aid.trim(),
+        fullName: {
+          equals: name.trim(),
+          mode: "insensitive",
+        },
+        // match the whole day regardless of stored time
+        birthday: {
+          gte: new Date(birthday + "T00:00:00.000Z"),
+          lt: new Date(birthday + "T23:59:59.999Z"),
+        },
+        aid: {
+          equals: aid.trim(),
+          mode: "insensitive",
+        },
         status: "active",
       },
     });
 
     if (!studentInList) {
-      return { 
+      return {
         error: "not_in_list",
-        message: "This student is not in the Student List. Please make sure your Full Name, Birthday, and Student ID Number are correct and match the school records."
+        message:
+          "This student is not in the Student List. Please make sure your Full Name, Birthday, and Student ID Number are correct and match the school records.",
       };
     }
 
-    // Check if username exists in approved users
+    // Username already in approved users?
     const existingUsername = await prisma.user.findFirst({
-      where: { Username: username }
+      where: { Username: username },
     });
-
     if (existingUsername) {
-      return { error: "Username already exists. Please choose a different username." };
+      return {
+        error: "Username already exists. Please choose a different username.",
+      };
     }
 
-    // Check if email exists in approved users
+    // Email already in approved users?
     const existingEmail = await prisma.user.findFirst({
-      where: { Email: email }
+      where: { Email: email },
     });
-
     if (existingEmail) {
-      return { error: "Email already registered. Please use a different email or sign in." };
+      return {
+        error:
+          "Email already registered. Please use a different email or sign in.",
+      };
     }
 
-    // Check if AID already used
+    // AID already pending?
     const existingAID = await prisma.pendingUser.findFirst({
-      where: { aid: aid.trim() }
+      where: { aid: aid.trim() },
     });
-
     if (existingAID) {
-      return { error: "This Student ID is already registered or pending approval." };
+      return {
+        error: "This Student ID is already registered or pending approval.",
+      };
     }
 
-    // Check if already pending
+    // Username already pending?
     const pendingUsername = await prisma.pendingUser.findFirst({
-      where: { username }
+      where: { username },
     });
-
     if (pendingUsername) {
-      return { error: "A registration with this username is already pending approval." };
+      return {
+        error: "A registration with this username is already pending approval.",
+      };
     }
 
+    // Email already pending?
     const pendingEmail = await prisma.pendingUser.findFirst({
-      where: { email }
+      where: { email },
     });
-
     if (pendingEmail) {
-      return { error: "A registration with this email is already pending approval." };
+      return {
+        error: "A registration with this email is already pending approval.",
+      };
     }
 
     const hashed = await bcrypt.hash(password, 10);
 
-    // Create pending user with birthday and AID
     await prisma.pendingUser.create({
       data: {
         name,
@@ -109,7 +127,6 @@ async function registerAction(formData: FormData) {
       },
     });
 
-    // Send emails
     await sendRegistrationPendingEmail(email, name);
     await notifyAdminNewRegistration(name, email);
 
@@ -117,64 +134,8 @@ async function registerAction(formData: FormData) {
     return { success: true, pending: true };
   } catch (error) {
     console.error("Registration error:", error);
-    return { error: "An error occurred during registration. Please try again." };
+    return {
+      error: "An error occurred during registration. Please try again.",
+    };
   }
-}
-
-const defaultSettings = {
-  title: "Welcome to OptiQueue",
-  registerHeading: "Student Registration",
-  registerSubtext: "Join OptiQueue and say goodbye to long waiting lines at school service counters",
-  bannerText: "Smart, real-time queuing for modern schools.",
-  footerText: "© 2026 OptiQueue. All rights reserved.",
-  primaryColor: "#3b82f6",
-  accentColor: "#10b981",
-};
-
-export default async function RegisterPage() {
-  const dbSettings = await prisma.loginSettings.findUnique({
-    where: { id: 1 },
-  });
-
-  const settings = dbSettings ? {
-    title: dbSettings.title,
-    registerHeading: dbSettings.registerHeading,
-    registerSubtext: dbSettings.registerSubtext,
-    bannerText: dbSettings.bannerText,
-    footerText: dbSettings.footerText,
-    primaryColor: dbSettings.primaryColor,
-    accentColor: dbSettings.accentColor,
-  } : defaultSettings;
-
-  return (
-    <div className="relative min-h-screen flex items-center justify-center px-4 py-12">
-      {/* Background */}
-      <div className="absolute inset-0 bg-gradient-to-br from-slate-100 via-blue-50 to-gray-100 dark:from-gray-900 dark:via-slate-900 dark:to-gray-950"></div>
-      
-      {/* Subtle pattern */}
-      <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PHBhdHRlcm4gaWQ9ImdyaWQiIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTSAwIDEwIEwgNDAgMTAgTSAxMCAwIEwgMTAgNDAgTSAwIDIwIEwgNDAgMjAgTSAyMCAwIEwgMjAgNDAgTSAwIDMwIEwgNDAgMzAgTSAzMCAwIEwgMzAgNDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLW9wYWNpdHk9IjAuMDIiIHN0cm9rZS13aWR0aD0iMSIvPjwvcGF0dGVybj48L2RlZnM+PHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgZmlsbD0idXJsKCNncmlkKSIvPjwvc3ZnPg==')] opacity-60"></div>
-
-      <div className="relative z-10 w-full max-w-6xl grid lg:grid-cols-2 gap-12 items-center">
-        {/* Left side - Benefits */}
-        <div className="hidden lg:block space-y-8">
-          {/* Your existing left side content */}
-        </div>
-
-        {/* Right side - Registration form */}
-        <div className="w-full">
-          <RegistrationForm registerAction={registerAction} />
-          
-          {/* Mobile banner */}
-          <p className="lg:hidden mt-6 text-center text-sm text-gray-600 dark:text-gray-400">
-            {settings.bannerText}
-          </p>
-          
-          {/* Footer */}
-          <p className="mt-4 text-center text-xs text-gray-500 dark:text-gray-400">
-            {settings.footerText}
-          </p>
-        </div>
-      </div>
-    </div>
-  );
 }
