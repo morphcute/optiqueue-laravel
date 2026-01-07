@@ -1,8 +1,24 @@
 // src/app/unauthorized/page.tsx
 import Link from "next/link";
 import { AlertCircle } from "lucide-react";
+import { auth } from "@/auth";
+import { redirect } from "next/navigation";
 
-export default function UnauthorizedPage() {
+export default async function UnauthorizedPage() {
+  // Check if user is logged in
+  const session = await auth();
+  
+  // If user is Administrator or Staff, they shouldn't be here
+  if (session?.user) {
+    const role = (session.user as any).role as string;
+    const allowedRoles = ["Administrator", "Staff", "ADMINISTRATOR", "STAFF", "Admin", "ADMIN"];
+    
+    if (allowedRoles.includes(role)) {
+      // If they ARE authorized, redirect them away from this page
+      redirect("/display/users-ticket");
+    }
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-slate-100 to-slate-200 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white dark:bg-slate-800 rounded-2xl shadow-2xl p-8 border border-slate-200 dark:border-slate-700 text-center">
