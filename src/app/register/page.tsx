@@ -74,7 +74,7 @@ async function registerAction(formData: FormData) {
     });
 
     if (existingAID) {
-      return { error: "This Academic ID is already registered or pending approval." };
+      return { error: "This Student ID is already registered or pending approval." };
     }
 
     // Check if already pending

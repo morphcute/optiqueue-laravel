@@ -93,7 +93,7 @@ export function RegistrationForm({ registerAction }: RegistrationFormProps) {
               <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
               <div className="text-sm text-amber-900 dark:text-amber-200">
                 <p className="font-semibold mb-1">Important:</p>
-                <p>Make sure that your <strong>Full Name</strong>, <strong>Birthday</strong>, and <strong>Academic ID (AID)</strong> are correct and match the school records.</p>
+                <p>Make sure that your <strong>Full Name</strong>, <strong>Birthday</strong>, and <strong>Student ID</strong> are correct and match the school records.</p>
               </div>
             </div>
           </div>

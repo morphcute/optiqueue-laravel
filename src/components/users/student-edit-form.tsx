@@ -115,7 +115,7 @@ export default function StudentEditForm({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="student_id">Academic ID (AID) *</Label>
+              <Label htmlFor="student_id">Student ID *</Label>
               <Input
                 id="student_id"
                 name="student_id"
@@ -125,7 +125,7 @@ export default function StudentEditForm({
                 className="font-mono"
               />
               <p className="text-xs text-muted-foreground">
-                Student&apos;s Academic ID number
+                Student&apos;s Student ID number
               </p>
             </div>
 

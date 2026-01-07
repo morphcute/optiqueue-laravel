@@ -272,7 +272,7 @@ export default function ImportStudentListClient({
                   <li>
                     •{" "}
                     <code className="bg-muted px-1 py-0.5 rounded">aid</code> -
-                    Academic ID
+                    Student ID
                   </li>
                   <li>
                     •{" "}
