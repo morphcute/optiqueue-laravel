@@ -1,41 +1,46 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Skip linting during production builds
+  // Allow builds to succeed even if lint warnings exist
   eslint: {
     ignoreDuringBuilds: true,
   },
-  
-  // Skip type checking during builds (optional)
+
+  // Keep type checking enabled (recommended for production)
   typescript: {
-    ignoreBuildErrors: false, // Keep this false to catch real errors
+    ignoreBuildErrors: false,
   },
-  
-  // Configure for production
+
+  // Enable React strict mode
   reactStrictMode: true,
-  
-  // Image optimization for Cloudinary
+
+  // Image optimization (Cloudinary compatible on Vercel & Netlify)
   images: {
     remotePatterns: [
       {
-        protocol: 'https',
-        hostname: 'res.cloudinary.com',
-        pathname: '/**',
+        protocol: "https",
+        hostname: "res.cloudinary.com",
+        pathname: "/**",
       },
     ],
   },
 
-  // API headers
+  // Prevent caching on API routes (important for queue systems)
   async headers() {
     return [
       {
-        source: '/api/:path*',
+        source: "/api/:path*",
         headers: [
-          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
-          { key: 'Content-Type', value: 'application/json' },
+          { key: "Cache-Control", value: "no-store, no-cache, must-revalidate" },
+          { key: "Content-Type", value: "application/json" },
         ],
       },
     ];
   },
+
+  // IMPORTANT:
+  // - DO NOT add `output: "export"`
+  // - DO NOT force `runtime: "edge"`
+  // These will break compatibility between Netlify & Vercel
 };
 
-module.exports = nextConfig;
+export default nextConfig;

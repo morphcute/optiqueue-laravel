@@ -33,7 +33,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   },
   trustHost: true,
 
-  // Session cookie config (works on localhost and https://optiqueue.online)
+  // Session cookie config
   cookies: {
     sessionToken: {
       name: `${cookiePrefix}next-auth.session-token`,
@@ -41,7 +41,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         httpOnly: true,
         sameSite: "lax",
         path: "/",
-        secure: isProd, // true on Netlify/HTTPS, false locally
+        secure: isProd,
       },
     },
   },
@@ -69,36 +69,56 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) {
-          throw new Error("Invalid credentials");
-        }
-
-        const user = await prisma.user.findFirst({
-          where: {
-            Email: credentials.email as string,
-            status: "Active",
-          },
+        console.log("🔵 AUTHORIZE START:", {
+          email: credentials?.email,
         });
 
-        if (!user || !user.Password) {
+        if (!credentials?.email || !credentials?.password) {
+          console.log("❌ Missing email or password");
           throw new Error("Invalid credentials");
         }
 
-        const isCorrectPassword = await bcrypt.compare(
-          credentials.password as string,
-          user.Password,
-        );
+        try {
+          const user = await prisma.user.findFirst({
+            where: {
+              Email: credentials.email as string,
+              status: "Active",
+            },
+          });
 
-        if (!isCorrectPassword) {
-          throw new Error("Invalid credentials");
+          console.log("🔵 USER FOUND:", !!user, {
+            email: credentials.email,
+          });
+
+          if (!user || !user.Password) {
+            console.log("❌ No user or password in DB");
+            throw new Error("Invalid credentials");
+          }
+
+          const isCorrectPassword = await bcrypt.compare(
+            credentials.password as string,
+            user.Password,
+          );
+
+          console.log("🔵 PASSWORD VALID:", isCorrectPassword);
+
+          if (!isCorrectPassword) {
+            console.log("❌ Password mismatch");
+            throw new Error("Invalid credentials");
+          }
+
+          console.log("✅ LOGIN SUCCESS:", user.Email);
+
+          return {
+            id: String(user.UserID),
+            email: user.Email,
+            name: user.Name,
+            role: user.Role,
+          };
+        } catch (err) {
+          console.error("❌ AUTHORIZE ERROR:", err);
+          throw err;
         }
-
-        return {
-          id: String(user.UserID),
-          email: user.Email,
-          name: user.Name,
-          role: user.Role,
-        };
       },
     }),
   ] as any,
@@ -145,7 +165,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     async jwt({ token, user, account }) {
       if (user) {
         if (account?.provider === "credentials") {
-          token.id = user.id || "";
+          token.id = (user as any).id || "";
           token.role = (user as any).role;
         } else {
           const legacyUser = await prisma.user.findFirst({
@@ -159,7 +179,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             token.id = String(legacyUser.UserID);
             token.role = legacyUser.Role;
           } else {
-            token.id = user.id || "";
+            token.id = (user as any).id || "";
             token.role = (user as any).role || "Student";
           }
         }
