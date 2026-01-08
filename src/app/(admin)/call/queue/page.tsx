@@ -187,12 +187,14 @@ function Pagination({
   );
 }
 
-export default async function QueuePage({
-  searchParams,
-}: {
-  searchParams: { page?: string };
-}) {
-  const requestedPage = Number(searchParams.page) || 1;
+type QueuePageProps = {
+  searchParams?: {
+    page?: string;
+  };
+};
+
+export default async function QueuePage({ searchParams }: QueuePageProps) {
+  const requestedPage = Number(searchParams?.page) || 1;
   const { queues, totalPages, totalCount } = await getQueueData(requestedPage);
   const currentPage = Math.min(Math.max(requestedPage, 1), totalPages);
 
@@ -220,7 +222,7 @@ export default async function QueuePage({
           </div>
         </div>
 
-        {/* Table card (shadcn style) */}
+        {/* Table card */}
         <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
           <div className="border-b border-border bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground sm:px-6">
             <span className="font-medium">Queue overview</span>
