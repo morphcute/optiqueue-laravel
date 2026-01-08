@@ -1,67 +1,44 @@
 // src/components/login-form.tsx
 "use client";
 
-import { useState } from "react";
-import { useSearchParams } from "next/navigation";
-import { signIn } from "next-auth/react";
+import { useFormState, useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Link from "next/link";
+import { credentialsLoginAction } from "@/app/actions/login";
 
 interface LoginFormProps {
   primaryColor?: string;
+  callbackUrl?: string;
 }
 
-export function LoginForm({ primaryColor = "#3b82f6" }: LoginFormProps) {
-  const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/auth/redirect";
+function SubmitButton({ isLoading, primaryColor }: { isLoading: boolean; primaryColor: string }) {
+  const { pending } = useFormStatus();
+  
+  return (
+    <Button
+      type="submit"
+      className="w-full h-11 text-base font-medium"
+      disabled={isLoading || pending}
+      style={{ backgroundColor: primaryColor }}
+    >
+      {isLoading || pending ? "Signing in..." : "Sign in"}
+    </Button>
+  );
+}
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
-    setError("");
-
-    console.log("🔵 Login attempt:", { email, callbackUrl });
-
-    try {
-      const result = await signIn("credentials", {
-        email,
-        password,
-        callbackUrl,
-        redirect: true,
-      });
-
-      // If redirect happens, this usually will not run
-      console.log("🔵 Result:", result);
-
-      if (result?.error) {
-        setError("Invalid email or password.");
-        setIsLoading(false);
-      }
-    } catch (err: any) {
-      console.error("❌ Login error:", err);
-
-      if (typeof err?.message === "string" && err.message.includes("NEXT_REDIRECT")) {
-        console.log("✅ Redirecting...");
-        return;
-      }
-
-      setError("Something went wrong. Please try again.");
-      setIsLoading(false);
-    }
-  };
+export function LoginForm({
+  primaryColor = "#3b82f6",
+  callbackUrl = "/auth/redirect",
+}: LoginFormProps) {
+  const [state, formAction] = useFormState(credentialsLoginAction, {});
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {error && (
+    <form action={formAction} className="space-y-4">
+      {state?.error && (
         <div className="p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
-          <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+          <p className="text-sm text-red-600 dark:text-red-400">{state.error}</p>
         </div>
       )}
 
@@ -69,12 +46,10 @@ export function LoginForm({ primaryColor = "#3b82f6" }: LoginFormProps) {
         <Label htmlFor="email">Email</Label>
         <Input
           id="email"
+          name="email"
           type="email"
           placeholder="student@university.edu"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
           required
-          disabled={isLoading}
           className="h-11"
         />
       </div>
@@ -92,24 +67,18 @@ export function LoginForm({ primaryColor = "#3b82f6" }: LoginFormProps) {
         </div>
         <Input
           id="password"
+          name="password"
           type="password"
           placeholder="••••••••"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
           required
-          disabled={isLoading}
           className="h-11"
         />
       </div>
 
-      <Button
-        type="submit"
-        className="w-full h-11 text-base font-medium"
-        disabled={isLoading}
-        style={{ backgroundColor: primaryColor }}
-      >
-        {isLoading ? "Signing in..." : "Sign in"}
-      </Button>
+      {/* Hidden field for callback URL */}
+      <input type="hidden" name="callbackUrl" value={callbackUrl} />
+
+      <SubmitButton isLoading={false} primaryColor={primaryColor} />
     </form>
   );
 }
