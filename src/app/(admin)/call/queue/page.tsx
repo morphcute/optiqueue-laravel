@@ -187,14 +187,15 @@ function Pagination({
   );
 }
 
-type QueuePageProps = {
-  searchParams?: {
-    page?: string;
-  };
-};
+export default async function QueuePage({
+  searchParams,
+}: {
+  searchParams?: { page?: string };
+}) {
+  const pageParam = searchParams?.page;
+  const requestedPage =
+    Number(Array.isArray(pageParam) ? pageParam[0] : pageParam) || 1;
 
-export default async function QueuePage({ searchParams }: QueuePageProps) {
-  const requestedPage = Number(searchParams?.page) || 1;
   const { queues, totalPages, totalCount } = await getQueueData(requestedPage);
   const currentPage = Math.min(Math.max(requestedPage, 1), totalPages);
 
