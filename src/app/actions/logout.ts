@@ -28,11 +28,11 @@ export async function logoutAction(userId: number): Promise<void> {
 
     console.log("✅ User logged out:", userId);
   } catch (error) {
-    console.error("❌ Logout error:", error);
-    throw error;
+    console.error("❌ Logout error during cleanup:", error);
+    // Don't throw here - still try to sign out even if cleanup fails
   }
 
-  // 4. Sign out of NextAuth (this handles the redirect automatically)
-  // No need for redirect() after this - signOut() already does it
+  // 4. Sign out of NextAuth (this will throw NEXT_REDIRECT internally)
+  // This is the last line because it causes a redirect
   await signOut({ redirectTo: "/" });
 }

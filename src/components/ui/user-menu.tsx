@@ -43,11 +43,20 @@ export function UserMenu({
     }
     
     setIsLoading(true);
+    
     try {
       await logoutAction(userId);
-    } catch (error) {
-      console.error("Logout error:", error);
+    } catch (error: any) {
+      // NEXT_REDIRECT is expected - it means the redirect is happening successfully
+      if (error?.message?.includes('NEXT_REDIRECT')) {
+        console.log('✅ Redirecting after logout...');
+        return;
+      }
+      
+      // Only handle actual errors
+      console.error("❌ Logout error:", error);
       setIsLoading(false);
+      alert('Logout failed. Please try again.');
     }
   };
 
