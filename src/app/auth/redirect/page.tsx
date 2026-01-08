@@ -39,8 +39,9 @@ export default async function AuthRedirectPage(
     normalizedRole === "STAFF" ||
     normalizedRole === "ADMIN";
 
-  // Prevent Chrome redirect loop when callbackUrl is /display/users-ticket
-  if (isStaff && callbackUrl && callbackUrl !== "/display/users-ticket") {
+  // If staff/admin and we have ANY callbackUrl (including /display/users-ticket),
+  // always go there.
+  if (isStaff && callbackUrl) {
     console.log("🔵 Staff/Admin with callbackUrl, redirecting to:", callbackUrl);
     redirect(callbackUrl);
   }
