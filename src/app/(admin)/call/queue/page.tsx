@@ -187,12 +187,8 @@ function Pagination({
   );
 }
 
-export default async function QueuePage({
-  searchParams,
-}: {
-  searchParams?: { page?: string };
-}) {
-  const pageParam = searchParams?.page;
+export default async function QueuePage(props: any) {
+  const pageParam = props?.searchParams?.page;
   const requestedPage =
     Number(Array.isArray(pageParam) ? pageParam[0] : pageParam) || 1;
 
