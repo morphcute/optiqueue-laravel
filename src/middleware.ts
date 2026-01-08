@@ -9,13 +9,17 @@ export const config = {
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  console.log("🟣 MIDDLEWARE HIT:", pathname);
+  const isProd = process.env.NODE_ENV === "production";
+
+  console.log("🟣 MIDDLEWARE HIT:", pathname, "isProd:", isProd);
 
   const token = await getToken({
     req,
     secret: process.env.NEXTAUTH_SECRET,
-    secureCookie: process.env.NODE_ENV === "production",
-    cookieName: "next-auth.session-token",
+    secureCookie: isProd,
+    // In dev, explicitly use the non-secure cookie name; in prod let NextAuth
+    // resolve the __Secure- prefixed cookie name.
+    ...(isProd ? {} : { cookieName: "next-auth.session-token" }),
   });
 
   console.log("🟣 Token summary:", {
@@ -24,7 +28,7 @@ export async function middleware(req: NextRequest) {
     email: token?.email,
   });
 
-  // Not logged in → go to login WITH callbackUrl
+  // Not logged in → go to login with callbackUrl
   if (!token) {
     console.log("🟣 No token, redirecting to / with callbackUrl");
     const loginUrl = new URL("/", req.url);

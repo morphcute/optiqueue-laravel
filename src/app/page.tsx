@@ -72,11 +72,21 @@ export default async function Home(
   const searchParams = await props.searchParams;
   const callbackUrl = searchParams.callbackUrl;
 
+  console.log("🟡 / PAGE EXECUTED", {
+    hasSession: !!session,
+    callbackUrl,
+  });
+
   if (session?.user && callbackUrl) {
+    console.log(
+      "🟡 Logged in, redirecting to /auth/redirect with callbackUrl:",
+      callbackUrl,
+    );
     redirect(`/auth/redirect?callbackUrl=${encodeURIComponent(callbackUrl)}`);
   }
 
   if (session?.user) {
+    console.log("🟡 Redirecting from / to /auth/redirect");
     redirect("/auth/redirect");
   }
 

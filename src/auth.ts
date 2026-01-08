@@ -21,7 +21,6 @@ const adapter = PrismaAdapter(authPrisma) as any;
 const isProd = process.env.NODE_ENV === "production";
 const cookiePrefix = isProd ? "__Secure-" : "";
 
-// IMPORTANT: keep cookie name and options compatible with next-auth/jwt getToken
 export const { handlers, signIn, signOut, auth } = NextAuth({
   adapter,
   session: {
@@ -34,6 +33,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   },
   trustHost: true,
 
+  // Session cookie config (works on localhost and https://optiqueue.online)
   cookies: {
     sessionToken: {
       name: `${cookiePrefix}next-auth.session-token`,
@@ -41,8 +41,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         httpOnly: true,
         sameSite: "lax",
         path: "/",
-        // For localhost, this will be false so Chrome sends the cookie over HTTP
-        secure: isProd,
+        secure: isProd, // true on Netlify/HTTPS, false locally
       },
     },
   },
