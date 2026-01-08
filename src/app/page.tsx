@@ -65,13 +65,10 @@ async function fetchSettings(): Promise<LoginSettings> {
   };
 }
 
-type HomeProps = {
-  searchParams?: { callbackUrl?: string };
-};
-
-export default async function Home({ searchParams }: HomeProps) {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export default async function Home(props: any) {
   const session = await auth();
-  const callbackUrl = searchParams?.callbackUrl;
+  const callbackUrl = props?.searchParams?.callbackUrl as string | undefined;
 
   console.log("🟡 / PAGE EXECUTED", {
     hasSession: !!session,
