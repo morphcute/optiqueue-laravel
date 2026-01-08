@@ -1,13 +1,17 @@
+// src/app/(admin)/users/edit-student/[id]/page.tsx
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import StudentEditForm from "@/components/users/student-edit-form";
 
-export default async function EditStudentPage({
-  params,
-}: {
-  params: { id: string };
-}) {
-  const userId = parseInt(params.id, 10);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export default async function EditStudentPage(props: any) {
+  const idParam = props?.params?.id as string | undefined;
+
+  if (!idParam) {
+    notFound();
+  }
+
+  const userId = parseInt(idParam, 10);
 
   if (isNaN(userId)) {
     notFound();
