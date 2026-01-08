@@ -5,14 +5,15 @@ import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
-export default async function AuthRedirectPage(
-  props: { searchParams: Promise<{ callbackUrl?: string }> }
-) {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export default async function AuthRedirectPage(props: any) {
   console.log("🔵 AUTH/REDIRECT PAGE EXECUTING");
 
   const session = await auth();
-  const searchParams = await props.searchParams;
-  const callbackUrl = searchParams.callbackUrl;
+
+  const callbackUrl = props?.searchParams?.callbackUrl as
+    | string
+    | undefined;
 
   if (!session?.user?.email) {
     console.log("🔴 No session in auth/redirect - going to /");
@@ -39,8 +40,7 @@ export default async function AuthRedirectPage(
     normalizedRole === "STAFF" ||
     normalizedRole === "ADMIN";
 
-  // Use callbackUrl only when coming from login (i.e. original request had it)
-  // and avoid loops by redirecting there ONCE from auth/redirect
+  // Use callbackUrl only when coming from login
   if (isStaff && callbackUrl) {
     console.log("🔵 Staff/Admin with callbackUrl, redirecting to:", callbackUrl);
     redirect(callbackUrl);

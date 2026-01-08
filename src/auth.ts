@@ -69,16 +69,17 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        console.log("🔵 AUTHORIZE START:", {
-          email: credentials?.email,
-        });
-
-        if (!credentials?.email || !credentials?.password) {
-          console.log("❌ Missing email or password");
-          throw new Error("Invalid credentials");
-        }
-
         try {
+          console.log("🔵 AUTHORIZE ENTRY - Function called");
+          console.log("🔵 AUTHORIZE START:", {
+            email: credentials?.email,
+          });
+
+          if (!credentials?.email || !credentials?.password) {
+            console.log("❌ Missing email or password");
+            throw new Error("Invalid credentials");
+          }
+
           const user = await prisma.user.findFirst({
             where: {
               Email: credentials.email as string,
@@ -115,9 +116,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             name: user.Name,
             role: user.Role,
           };
-        } catch (err) {
-          console.error("❌ AUTHORIZE ERROR:", err);
-          throw err;
+        } catch (err: any) {
+          console.error("💥 AUTHORIZE CRASHED:", {
+            message: err?.message,
+            stack: err?.stack,
+            name: err?.name,
+          });
+          throw new Error("Invalid credentials");
         }
       },
     }),
