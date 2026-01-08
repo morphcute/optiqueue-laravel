@@ -11,9 +11,9 @@ export default async function AuthRedirectPage(props: any) {
 
   const session = await auth();
 
-  const callbackUrl = props?.searchParams?.callbackUrl as
-    | string
-    | undefined;
+  // Await searchParams in Next.js 15
+  const searchParams = await props.searchParams;
+  const callbackUrl = searchParams?.callbackUrl as string | undefined;
 
   if (!session?.user?.email) {
     console.log("🔴 No session in auth/redirect - going to /");

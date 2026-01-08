@@ -68,7 +68,10 @@ async function fetchSettings(): Promise<LoginSettings> {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default async function Home(props: any) {
   const session = await auth();
-  const callbackUrl = props?.searchParams?.callbackUrl as string | undefined;
+  
+  // Await searchParams in Next.js 15
+  const searchParams = await props.searchParams;
+  const callbackUrl = searchParams?.callbackUrl as string | undefined;
 
   console.log("🟡 / PAGE EXECUTED", {
     hasSession: !!session,
