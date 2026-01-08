@@ -15,9 +15,7 @@ interface LoginFormProps {
 
 export function LoginForm({ primaryColor = "#3b82f6" }: LoginFormProps) {
   const searchParams = useSearchParams();
-  // Default to /display/users-ticket instead of /auth/redirect
-  const callbackUrl =
-    searchParams.get("callbackUrl") || "/display/users-ticket";
+  const callbackUrl = searchParams.get("callbackUrl") || "/auth/redirect";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
