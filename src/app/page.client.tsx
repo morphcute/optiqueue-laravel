@@ -102,7 +102,9 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
     },
   ];
 
-  const callbackUrl = searchParams.get("callbackUrl") || "/auth/redirect";
+  // Default to /display/users-ticket instead of /auth/redirect
+  const callbackUrl =
+    searchParams.get("callbackUrl") || "/display/users-ticket";
 
   return (
     <>

@@ -65,12 +65,13 @@ async function fetchSettings(): Promise<LoginSettings> {
   };
 }
 
-export default async function Home(
-  props: { searchParams: Promise<{ callbackUrl?: string }> }
-) {
+type HomeProps = {
+  searchParams?: { callbackUrl?: string };
+};
+
+export default async function Home({ searchParams }: HomeProps) {
   const session = await auth();
-  const searchParams = await props.searchParams;
-  const callbackUrl = searchParams.callbackUrl;
+  const callbackUrl = searchParams?.callbackUrl;
 
   console.log("🟡 / PAGE EXECUTED", {
     hasSession: !!session,
