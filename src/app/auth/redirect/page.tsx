@@ -39,8 +39,8 @@ export default async function AuthRedirectPage(
     normalizedRole === "STAFF" ||
     normalizedRole === "ADMIN";
 
-  // If staff/admin and we have ANY callbackUrl (including /display/users-ticket),
-  // always go there.
+  // Use callbackUrl only when coming from login (i.e. original request had it)
+  // and avoid loops by redirecting there ONCE from auth/redirect
   if (isStaff && callbackUrl) {
     console.log("🔵 Staff/Admin with callbackUrl, redirecting to:", callbackUrl);
     redirect(callbackUrl);
