@@ -77,16 +77,14 @@ export default async function Home(
     callbackUrl,
   });
 
-  // If logged in and we have a callbackUrl, pass it to auth/redirect
+  // If logged in and we have a callbackUrl (e.g. /display/users-ticket),
+  // go directly there.
   if (session?.user && callbackUrl) {
-    console.log(
-      "🟡 Logged in, redirecting to /auth/redirect with callbackUrl:",
-      callbackUrl,
-    );
-    redirect(`/auth/redirect?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+    console.log("🟡 Logged in, redirecting to callbackUrl:", callbackUrl);
+    redirect(callbackUrl);
   }
 
-  // Logged in but no callbackUrl → normal redirect
+  // Logged in with no callbackUrl → normal central redirect
   if (session?.user) {
     console.log("🟡 Redirecting from / to /auth/redirect");
     redirect("/auth/redirect");
