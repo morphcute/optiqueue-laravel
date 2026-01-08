@@ -11,6 +11,8 @@ export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const isProd = process.env.NODE_ENV === "production";
 
+  console.log("🟣 MIDDLEWARE HIT:", pathname);
+
   const token = await getToken({
     req,
     secret: process.env.NEXTAUTH_SECRET,
@@ -24,7 +26,7 @@ export async function middleware(req: NextRequest) {
     email: token?.email,
   });
 
-  // Not logged in → send to login WITH callbackUrl
+  // Not logged in → send to login WITH callbackUrl so they come back here after login
   if (!token) {
     console.log("🟣 No token, redirecting to / with callbackUrl");
     const loginUrl = new URL("/", req.url);
@@ -36,13 +38,13 @@ export async function middleware(req: NextRequest) {
   const normalizedRole = rawRole?.toUpperCase() ?? "";
   const allowedRoles = ["ADMINISTRATOR", "STAFF", "ADMIN"];
 
-  // Logged in but wrong role → unauthorized
+  // Wrong role → unauthorized
   if (!allowedRoles.includes(normalizedRole)) {
     console.log("🟣 Non-staff role, redirecting to /unauthorized");
     return NextResponse.redirect(new URL("/unauthorized", req.url));
   }
 
-  // Logged in staff/admin → just allow, no redirect or callbackUrl changes
+  // Correct role → allow
   console.log("🟣 Authorized staff/admin, allowing request");
   return NextResponse.next();
 }

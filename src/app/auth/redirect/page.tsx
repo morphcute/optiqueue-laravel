@@ -39,13 +39,13 @@ export default async function AuthRedirectPage(
     normalizedRole === "STAFF" ||
     normalizedRole === "ADMIN";
 
-  // Use callbackUrl only when coming from login (i.e. original request had it)
-  // and avoid loops by redirecting there ONCE from auth/redirect
+  // If staff/admin with callbackUrl, go there
   if (isStaff && callbackUrl) {
     console.log("🔵 Staff/Admin with callbackUrl, redirecting to:", callbackUrl);
     redirect(callbackUrl);
   }
 
+  // Otherwise fallback to normal role-based redirect
   if (isStaff) {
     console.log("🔵 Redirecting staff/admin to /dashboard");
     redirect("/dashboard");

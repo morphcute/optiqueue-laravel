@@ -77,6 +77,7 @@ export default async function Home(
     callbackUrl,
   });
 
+  // If logged in and we have a callbackUrl, pass it to auth/redirect
   if (session?.user && callbackUrl) {
     console.log(
       "🟡 Logged in, redirecting to /auth/redirect with callbackUrl:",
@@ -85,6 +86,7 @@ export default async function Home(
     redirect(`/auth/redirect?callbackUrl=${encodeURIComponent(callbackUrl)}`);
   }
 
+  // Logged in but no callbackUrl → normal redirect
   if (session?.user) {
     console.log("🟡 Redirecting from / to /auth/redirect");
     redirect("/auth/redirect");
