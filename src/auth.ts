@@ -18,33 +18,33 @@ const authPrisma = {
 
 const adapter = PrismaAdapter(authPrisma) as any;
 
-// Cookie configuration for cross-page session
-const useSecureCookies = process.env.NODE_ENV === "production";
-const cookiePrefix = useSecureCookies ? "__Secure-" : "";
+const isProd = process.env.NODE_ENV === "production";
+const cookiePrefix = isProd ? "__Secure-" : "";
 
+// IMPORTANT: keep cookie name and options compatible with next-auth/jwt getToken
 export const { handlers, signIn, signOut, auth } = NextAuth({
   adapter,
-  session: { 
+  session: {
     strategy: "jwt",
-    maxAge: 30 * 24 * 60 * 60, // 30 days
+    maxAge: 30 * 24 * 60 * 60,
   },
   pages: {
     signIn: "/",
     error: "/?error=not_registered",
   },
   trustHost: true,
-  
-  // IMPORTANT: Cookie settings for domain-wide session
+
   cookies: {
     sessionToken: {
       name: `${cookiePrefix}next-auth.session-token`,
       options: {
         httpOnly: true,
-        sameSite: 'lax',
-        path: '/',
-        secure: useSecureCookies,
-      }
-    }
+        sameSite: "lax",
+        path: "/",
+        // For localhost, this will be false so Chrome sends the cookie over HTTP
+        secure: isProd,
+      },
+    },
   },
 
   providers: [

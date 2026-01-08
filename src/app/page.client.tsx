@@ -69,19 +69,16 @@ const iconMap: Record<string, ReactElement> = {
 export default function HomeClient({ settings }: { settings: LoginSettings }) {
   const searchParams = useSearchParams();
   const router = useRouter();
+
   const [showNotRegistered, setShowNotRegistered] = useState(false);
 
   useEffect(() => {
     const error = searchParams.get("error");
-    if (error === "not_registered") {
-      setShowNotRegistered(true);
-    }
+    setShowNotRegistered(error === "not_registered");
   }, [searchParams]);
 
   const handleCloseNotRegistered = () => {
     setShowNotRegistered(false);
-
-    // Remove all "error" params from the URL so the dialog doesn't reopen
     const url = new URL(window.location.href);
     url.searchParams.delete("error");
     router.replace(url.toString());
@@ -105,6 +102,8 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
     },
   ];
 
+  const callbackUrl = searchParams.get("callbackUrl") || "/auth/redirect";
+
   return (
     <>
       {/* Not registered dialog */}
@@ -115,8 +114,8 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
               User is not registered
             </h3>
             <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">
-              This Google account is not registered in OptiQueue. Please contact
-              your administrator or use a registered email.
+              This Google account is not registered in OptiQueue. Please use a
+              registered email address or contact your administrator for access.
             </p>
             <div className="mt-4 flex justify-end">
               <Button onClick={handleCloseNotRegistered}>Close</Button>
@@ -125,19 +124,16 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
         </div>
       )}
 
-
       <div className="relative min-h-screen flex items-center justify-center px-4 py-12">
-        {/* Background with overlay */}
+        {/* Background and overlay */}
         <div
           className="absolute inset-0 bg-cover bg-center"
-          style={{
-            backgroundImage: `url(${settings.backgroundUrl})`,
-          }}
+          style={{ backgroundImage: `url(${settings.backgroundUrl})` }}
         >
           <div className="absolute inset-0 bg-gradient-to-br from-blue-900/85 via-slate-900/80 to-gray-900/90" />
         </div>
 
-        {/* Subtle grid pattern */}
+        {/* Grid pattern */}
         <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PHBhdHRlcm4gaWQ9ImdyaWQiIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTSAwIDEwIEwgNDAgMTAgTSAxMCAwIEwgMTAgNDAgTSAwIDIwIEwgNDAgMjAgTSAyMCAwIEwgMjAgNDAgTSAwIDMwIEwgNDAgMzAgTSAzMCAwIEwgMzAgNDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS1vcGFjaXR5PSIwLjAzIiBzdHJva2Utd2lkdGg9IjEiLz48L3BhdHRlcm4+PC9kZWZzPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9InVybCgjZ3JpZCkiLz48L3N2Zz4=')] opacity-40" />
 
         <div className="relative z-10 w-full max-w-6xl grid lg:grid-cols-2 gap-12 items-center">
@@ -175,7 +171,7 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
               {features.map((feature, idx) => (
                 <div
                   key={idx}
-                  className="flex items-start gap-4 p-5 bg-white/10 backdrop-blur-sm rounded-xl border border:white/20"
+                  className="flex items-start gap-4 p-5 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20"
                 >
                   <div
                     className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 mt-1"
@@ -218,6 +214,11 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
               <CardContent className="space-y-6">
                 {/* Google Sign In */}
                 <form action={googleSignInAction}>
+                  <input
+                    type="hidden"
+                    name="callbackUrl"
+                    value={callbackUrl}
+                  />
                   <Button
                     type="submit"
                     variant="outline"
@@ -251,7 +252,7 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
                     className="font-semibold hover:underline"
                     style={{ color: settings.primaryColor }}
                   >
-                    Register as student
+                    Register as a student
                   </Link>
                 </div>
 

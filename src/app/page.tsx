@@ -1,4 +1,5 @@
-import { Metadata } from "next";
+// src/app/page.tsx
+import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
@@ -39,10 +40,7 @@ const defaultSettings = {
 export type LoginSettings = typeof defaultSettings;
 
 async function fetchSettings(): Promise<LoginSettings> {
-  const dbSettings = await prisma.loginSettings.findUnique({
-    where: { id: 1 },
-  });
-
+  const dbSettings = await prisma.loginSettings.findUnique({ where: { id: 1 } });
   if (!dbSettings) return defaultSettings;
 
   return {
@@ -67,17 +65,21 @@ async function fetchSettings(): Promise<LoginSettings> {
   };
 }
 
-export default async function Home() {
+export default async function Home(
+  props: { searchParams: Promise<{ callbackUrl?: string }> }
+) {
   const session = await auth();
-  console.log("🟡 / PAGE EXECUTED, hasSession:", !!session);
+  const searchParams = await props.searchParams;
+  const callbackUrl = searchParams.callbackUrl;
 
-  // Already logged in → always go through central redirect
+  if (session?.user && callbackUrl) {
+    redirect(`/auth/redirect?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+  }
+
   if (session?.user) {
-    console.log("🟡 Redirecting from / to /auth/redirect");
     redirect("/auth/redirect");
   }
 
-  // Not logged in → show login
   const settings = await fetchSettings();
   return <HomeClient settings={settings} />;
 }

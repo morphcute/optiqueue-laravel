@@ -16,7 +16,7 @@ interface LoginFormProps {
 export function LoginForm({ primaryColor = "#3b82f6" }: LoginFormProps) {
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") || "/auth/redirect";
-  
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -30,30 +30,28 @@ export function LoginForm({ primaryColor = "#3b82f6" }: LoginFormProps) {
     console.log("🔵 Login attempt:", { email, callbackUrl });
 
     try {
-      // Use redirect: true to let NextAuth handle everything
       const result = await signIn("credentials", {
         email,
         password,
         callbackUrl,
-        redirect: true, // Let NextAuth redirect
+        redirect: true,
       });
 
-      // This won't execute if redirect succeeds
+      // If redirect happens, this usually will not run
       console.log("🔵 Result:", result);
-      
+
       if (result?.error) {
-        setError("Invalid email or password");
+        setError("Invalid email or password.");
         setIsLoading(false);
       }
     } catch (err: any) {
       console.error("❌ Login error:", err);
-      
-      // Check if it's actually a redirect (success)
-      if (err.message?.includes("NEXT_REDIRECT")) {
+
+      if (typeof err?.message === "string" && err.message.includes("NEXT_REDIRECT")) {
         console.log("✅ Redirecting...");
         return;
       }
-      
+
       setError("Something went wrong. Please try again.");
       setIsLoading(false);
     }
@@ -110,7 +108,7 @@ export function LoginForm({ primaryColor = "#3b82f6" }: LoginFormProps) {
         disabled={isLoading}
         style={{ backgroundColor: primaryColor }}
       >
-        {isLoading ? "Signing in..." : "Sign In"}
+        {isLoading ? "Signing in..." : "Sign in"}
       </Button>
     </form>
   );
