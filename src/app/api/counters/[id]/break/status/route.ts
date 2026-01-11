@@ -1,12 +1,12 @@
-// app/api/counters/[id]/break/status/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const params = await context.params;
     const counterId = Number(params.id);
 
     if (!counterId || Number.isNaN(counterId)) {
