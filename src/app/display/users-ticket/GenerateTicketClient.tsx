@@ -1,6 +1,4 @@
-// ============================================
-// FILE: src/app/display/users-ticket/GenerateTicketClient.tsx
-// ============================================
+// src/app/display/users-ticket/GenerateTicketClient.tsx
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
@@ -78,6 +76,7 @@ export default function GenerateTicketClient() {
     const checkQRScanStatus = async () => {
       if (!isPolling) return;
       try {
+        // ✅ Use relative path
         const response = await fetch(
           `/api/qr-scan/check?token=${encodeURIComponent(tempToken)}`
         );
@@ -109,6 +108,7 @@ export default function GenerateTicketClient() {
   useEffect(() => {
     const loadDepartments = async () => {
       try {
+        // ✅ Use relative path
         const res = await fetch("/api/departments");
         const data = await res.json();
         setDepartments(data.departments || []);
@@ -129,6 +129,7 @@ export default function GenerateTicketClient() {
     setLoadingServices(true);
 
     try {
+      // ✅ Use relative path
       const res = await fetch(`/api/services?departmentId=${deptId}`);
       const data = await res.json();
       setServices(data.services || []);
@@ -157,6 +158,7 @@ export default function GenerateTicketClient() {
     setIsGenerating(true);
 
     try {
+      // ✅ Use relative path
       const res = await fetch("/api/queue/generate-ticket", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -189,6 +191,7 @@ export default function GenerateTicketClient() {
       } else {
         setTempToken(data.token);
         try {
+          // ✅ Use relative path
           await fetch("/api/qr-scan/create", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -222,9 +225,11 @@ export default function GenerateTicketClient() {
 
   const handlePrint = () => window.print();
 
+  // ✅ Generate ticket URL with proper base URL
   const ticketUrl = useMemo(() => {
     if (!tempToken) return "";
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? window.location.origin;
+    // Use window.location.origin for client-side to get current domain
+    const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
     return `${baseUrl}/ticket?token=${encodeURIComponent(tempToken)}`;
   }, [tempToken]);
 
