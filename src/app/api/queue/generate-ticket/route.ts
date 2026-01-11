@@ -81,72 +81,89 @@ export async function POST(req: NextRequest) {
     // Random token for QR
     const token = crypto.randomBytes(16).toString("hex");
 
-    // Base starting number from service (e.g. 1000)
-    const baseDefault = service.DefaultNumber ?? 1000;
-
-    // ✅ FIX: Use a single transaction with row-level locking
-    const result = await prisma.$transaction(async (tx) => {
-      // Step 1: Get max ticket with FOR UPDATE lock (prevents race conditions)
-      const maxTicketToday = await tx.$queryRaw<Array<{ max_ticket: string | null }>>`
-        SELECT MAX(CAST("TicketNumber" AS INTEGER)) as max_ticket
-        FROM "Queue"
-        WHERE "ServiceID" = ${serviceIdNum}
-          AND "CreatedDateTime" >= ${start}
-          AND "CreatedDateTime" <= ${end}
-        FOR UPDATE
-      `;
-
-      const lastTicketNum = maxTicketToday[0]?.max_ticket;
-      const nextTicketNumber = lastTicketNum ? parseInt(lastTicketNum, 10) + 1 : baseDefault;
-      const ticketNumberStr = String(nextTicketNumber);
-
-      // Step 2: Count waiting tickets TODAY ONLY (for position)
-      const waitingResult = await tx.queue.count({
+    // Parallel work:
+    // 1) max numeric TicketNumber today for this service
+    // 2) create WALK-IN customer
+    // 3) current waiting count TODAY ONLY
+    const [maxTicketToday, customer, waitingResult] = await Promise.all([
+      prisma.queue.aggregate({
         where: {
           ServiceID: serviceIdNum,
-          Called: 0,
-          Missed: 0,
-          canceled_by_user: false,
           CreatedDateTime: {
             gte: start,
             lte: end,
           },
         },
-      });
-
-      // Step 3: Create WALK-IN customer
-      const customer = await tx.customer.create({
+        _max: {
+          TicketNumber: true, // stored as numeric text, e.g. "1000"
+        },
+      }),
+      prisma.customer.create({
         data: {
           PhoneNumber: "WALK-IN",
         },
         select: {
           CustomerID: true,
         },
-      });
+      }),
+      // FIX: Only count TODAY's uncalled tickets
+      prisma.queue.count({
+        where: {
+          ServiceID: serviceIdNum,
+          Called: 0,
+          Missed: 0,
+          canceled_by_user: false,
+          CreatedDateTime: {
+            gte: start,  // ✅ Added: Only count from start of today
+            lte: end,    // ✅ Added: Only count until end of today
+          },
+        },
+      }),
+    ]);
 
-      // Step 4: Create queue entry
+    // Base starting number from service (e.g. 1000)
+    const baseDefault = service.DefaultNumber ?? 1000;
+
+    // Determine next numeric ticket number
+    let nextTicketNumber: number;
+    if (!maxTicketToday._max.TicketNumber) {
+      // No ticket yet today for this service
+      nextTicketNumber = baseDefault;
+    } else {
+      const lastTicketNum = parseInt(
+        maxTicketToday._max.TicketNumber,
+        10,
+      );
+      nextTicketNumber = Number.isNaN(lastTicketNum)
+        ? baseDefault
+        : lastTicketNum + 1;
+    }
+
+    const ticketNumberStr = String(nextTicketNumber); // TicketNumber is String in Prisma
+
+    // Transaction: queue + qr_scans + optional student_tickets + user updates
+    const result = await prisma.$transaction(async (tx) => {
       const queueEntry = await tx.queue.create({
         data: {
           ServiceID: serviceIdNum,
           TransferredServiceID: serviceIdNum,
           CustomerID: customer.CustomerID,
-          TicketNumber: ticketNumberStr,
+          TicketNumber: ticketNumberStr,    // numeric only, e.g. "1000"
           Called: 0,
-          PreferredPrefix: service.Prefix,
+          PreferredPrefix: service.Prefix,  // keep prefix as metadata if needed
           TransferredTicket: 0,
-          DefaultNumber: baseDefault,
+          DefaultNumber: baseDefault,       // always the service default, e.g. 1000
           Missed: 0,
           token,
           CreatedDateTime: philippineNow,
           created_from: userIdNum ? "mobile" : "station",
-          user_id: userIdNum,
+          user_id: userIdNum,               // null for walk-ins
         },
         select: {
           QueueID: true,
         },
       });
 
-      // Step 5: Create QR scan record
       await tx.qrScan.create({
         data: {
           token,
@@ -154,10 +171,10 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      // Step 6: Handle student ticket if userId provided
       let studentTicket: { id: number } | null = null;
 
       if (userIdNum) {
+        // Create student ticket snapshot
         studentTicket = await tx.studentTicket.create({
           data: {
             userId: userIdNum,
@@ -166,7 +183,7 @@ export async function POST(req: NextRequest) {
             serviceName: service.Name,
             departmentName: service.department?.name ?? "Unknown",
             status: "waiting",
-            position: waitingResult + 1,
+            position: waitingResult + 1,  // ✅ Now accurate: current waiting + 1
             createdAt: philippineNow,
           },
           select: {
@@ -174,7 +191,7 @@ export async function POST(req: NextRequest) {
           },
         });
 
-        // Update user stats
+        // Update user stats, decrement credits
         await tx.user.update({
           where: { UserID: userIdNum },
           data: {
@@ -184,22 +201,18 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      return { queueEntry, studentTicket, waitingResult, ticketNumberStr };
-    }, {
-      maxWait: 10000, // 10 seconds max wait for transaction
-      timeout: 20000, // 20 seconds timeout
-      isolationLevel: 'Serializable', // ✅ Strongest isolation level
+      return { queueEntry, studentTicket };
     });
 
     const endTime = performance.now();
     console.log(
-      `✅ SUCCESS! Generated ticket #${result.ticketNumberStr} for service ${service.Name} in ${(endTime - startTime).toFixed(0)}ms`,
+      `✅ SUCCESS! Generated ticket #${ticketNumberStr} for service ${service.Name} in ${(endTime - startTime).toFixed(0)}ms`,
     );
 
     const response: any = {
       status: "success",
-      ticketNumber: result.ticketNumberStr,
-      waiting: result.waitingResult,
+      ticketNumber: ticketNumberStr,
+      waiting: waitingResult,  // ✅ Now returns TODAY's count only
       token,
       queueId: result.queueEntry.QueueID,
       serviceName: service.Name,
