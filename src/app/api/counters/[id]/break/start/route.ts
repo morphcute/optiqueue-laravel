@@ -4,9 +4,10 @@ import prisma from "@/lib/prisma";
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const params = await context.params;
     const counterId = Number(params.id);
 
     if (!counterId || Number.isNaN(counterId)) {

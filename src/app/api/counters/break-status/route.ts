@@ -1,34 +1,47 @@
-// app/api/counters/break-status/route.ts
-import { NextResponse } from "next/server";
+// app/api/counters/[id]/break/status/route.ts
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 
-export async function GET() {
+export async function GET(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
   try {
-    const now = new Date();
+    const params = await context.params;
+    const counterId = Number(params.id);
 
-    // Fetch all counters currently on break
-    const counters = await prisma.counter.findMany({
-      where: { isOnBreak: true },
+    if (!counterId || Number.isNaN(counterId)) {
+      return NextResponse.json(
+        { status: "error", message: "Invalid counter ID" },
+        { status: 400 }
+      );
+    }
+
+    const counter = await prisma.counter.findUnique({
+      where: { CountersID: counterId },
       select: {
         CountersID: true,
         Name: true,
+        isOnBreak: true,
         breakStartTime: true,
         breakEndTime: true,
         breakReason: true,
       },
     });
 
-    // Find expired breaks
-    const expired = counters.filter(
-      (c) => c.breakEndTime && c.breakEndTime < now
-    );
+    if (!counter) {
+      return NextResponse.json(
+        { status: "error", message: "Counter not found" },
+        { status: 404 }
+      );
+    }
 
-    // Auto-clear expired breaks
-    if (expired.length > 0) {
-      await prisma.counter.updateMany({
-        where: {
-          CountersID: { in: expired.map((c) => c.CountersID) },
-        },
+    const now = new Date();
+
+    // Auto-clear expired break
+    if (counter.isOnBreak && counter.breakEndTime && counter.breakEndTime < now) {
+      await prisma.counter.update({
+        where: { CountersID: counterId },
         data: {
           isOnBreak: false,
           breakStartTime: null,
@@ -36,16 +49,21 @@ export async function GET() {
           breakReason: null,
         },
       });
-    }
 
-    // Return only active breaks
-    const activeBreaks = counters.filter(
-      (c) => !c.breakEndTime || c.breakEndTime >= now
-    );
+      return NextResponse.json({
+        status: "success",
+        isOnBreak: false,
+        breakEndTime: null,
+        breakReason: null,
+      });
+    }
 
     return NextResponse.json({
       status: "success",
-      data: activeBreaks,
+      isOnBreak: counter.isOnBreak || false,
+      breakStartTime: counter.breakStartTime,
+      breakEndTime: counter.breakEndTime,
+      breakReason: counter.breakReason,
     });
   } catch (error) {
     console.error("BREAK STATUS ERROR:", error);
