@@ -77,12 +77,10 @@ export async function GET(req: NextRequest) {
         totalQueue: 0,
         served: 0,
         avgTimeMinutes: 0,
-        queues: [],
         serviceGroups: [],
         pagination: {
           currentPage: 1,
           totalPages: 1,
-          totalCount: 0,
           itemsPerPage: ITEMS_PER_PAGE,
         },
       });
@@ -181,31 +179,34 @@ export async function GET(req: NextRequest) {
       avgTimeMinutes = totalSeconds / servedCalls.length / 60;
     }
 
-    const totalCount = await prisma.queue.count({
-      where: {
-        CreatedDateTime: {
-          gte: startOfDay,
-          lte: endOfDay,
-        },
-        Missed: 0,
-        canceled_by_user: false,
-        OR: [
-          {
-            TransferredTicket: 0,
-            ServiceID: { in: serviceIds },
-          },
-          {
-            TransferredTicket: 1,
-            TransferredServiceID: { in: serviceIds },
-          },
-        ],
-      },
-    });
+    // ✅ Get all services with their counts
+    const serviceMetadata = await prisma.$queryRaw<
+      Array<{
+        serviceId: number;
+        serviceName: string;
+        totalCount: number;
+        waitingCount: number;
+        calledCount: number;
+      }>
+    >`
+      SELECT 
+        COALESCE(NULLIF(q."TransferredServiceID", 0), q."ServiceID") as "serviceId",
+        s."Name" as "serviceName",
+        COUNT(*)::int as "totalCount",
+        COUNT(CASE WHEN q."Called" = 0 THEN 1 END)::int as "waitingCount",
+        COUNT(CASE WHEN q."Called" = 1 THEN 1 END)::int as "calledCount"
+      FROM "queues" q
+      JOIN "services" s ON COALESCE(NULLIF(q."TransferredServiceID", 0), q."ServiceID") = s."ServiceID"
+      WHERE q."CreatedDateTime" >= ${startOfDay}
+        AND q."CreatedDateTime" <= ${endOfDay}
+        AND q."Missed" = 0
+        AND (q."canceled_by_user" = false OR q."canceled_by_user" IS NULL)
+        AND COALESCE(NULLIF(q."TransferredServiceID", 0), q."ServiceID") = ANY(${serviceIds}::int[])
+      GROUP BY "serviceId", "serviceName"
+      ORDER BY "serviceName"
+    `;
 
-    const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
-    const currentPage = Math.min(Math.max(page, 1), totalPages);
-    const skip = (currentPage - 1) * ITEMS_PER_PAGE;
-
+    // ✅ Fetch ALL queues
     const rows = await prisma.$queryRaw<any[]>`
       SELECT 
         q."QueueID",
@@ -214,16 +215,16 @@ export async function GET(req: NextRequest) {
         q."ServiceID",
         q."TransferredTicket",
         q."TransferredServiceID",
-        s."Name"  AS "OriginalServiceName",
+        s."Name" AS "OriginalServiceName",
         ts."Name" AS "TransferredServiceName",
         q."Called",
         q."Missed",
         q."CreatedDateTime",
         c."CalledDateTime"
       FROM "queues" q
-      LEFT JOIN "calls"    c  ON q."QueueID" = c."QueueID"
-      JOIN       "services" s  ON q."ServiceID" = s."ServiceID"
-      LEFT JOIN  "services" ts ON q."TransferredServiceID" = ts."ServiceID"
+      LEFT JOIN "calls" c ON q."QueueID" = c."QueueID"
+      JOIN "services" s ON q."ServiceID" = s."ServiceID"
+      LEFT JOIN "services" ts ON q."TransferredServiceID" = ts."ServiceID"
       WHERE q."CreatedDateTime" >= ${startOfDay} 
         AND q."CreatedDateTime" <= ${endOfDay}
         AND q."Missed" = 0
@@ -234,66 +235,93 @@ export async function GET(req: NextRequest) {
           (q."TransferredTicket" = 1 AND q."TransferredServiceID" = ANY(${serviceIds}::int[]))
         )
       ORDER BY 
+        COALESCE(NULLIF(q."TransferredServiceID", 0), q."ServiceID") ASC,
         CASE WHEN q."Called" = 0 THEN 0 ELSE 1 END ASC,
         q."CreatedDateTime" ASC
-      LIMIT ${ITEMS_PER_PAGE}
-      OFFSET ${skip}
     `;
 
-    // ✅ Transform and include ServiceID
-    const queues = rows.map((q: any) => {
-      const fullTicket = (q.PreferredPrefix ?? "") + String(q.TicketNumber ?? "");
-      const effectiveServiceName =
-        q.TransferredTicket === 1 && q.TransferredServiceName
-          ? q.TransferredServiceName
-          : q.OriginalServiceName;
+    // ✅ Group queues by service
+    const serviceGroupsMap = new Map<
+      number,
+      {
+        serviceId: number;
+        serviceName: string;
+        queues: any[];
+        totalCount: number;
+        waitingCount: number;
+        calledCount: number;
+      }
+    >();
+
+    // Initialize all services from metadata
+    serviceMetadata.forEach((meta) => {
+      serviceGroupsMap.set(meta.serviceId, {
+        serviceId: meta.serviceId,
+        serviceName: meta.serviceName,
+        queues: [],
+        totalCount: meta.totalCount,
+        waitingCount: meta.waitingCount,
+        calledCount: meta.calledCount,
+      });
+    });
+
+    // Distribute queues to their services
+    rows.forEach((q: any) => {
       const effectiveServiceID =
         q.TransferredTicket === 1 ? q.TransferredServiceID : q.ServiceID;
-      const status = q.Called === 1 ? "Called" : q.Missed === 1 ? "Missed" : "Waiting";
+      const group = serviceGroupsMap.get(effectiveServiceID);
+      if (group) {
+        group.queues.push(q);
+      }
+    });
+
+    // ✅ Apply pagination per service
+    const skip = (page - 1) * ITEMS_PER_PAGE;
+    const serviceGroups = Array.from(serviceGroupsMap.values()).map((group) => {
+      const totalPages = Math.max(1, Math.ceil(group.totalCount / ITEMS_PER_PAGE));
+      const currentPage = Math.min(Math.max(page, 1), totalPages);
+      const paginatedQueues = group.queues.slice(skip, skip + ITEMS_PER_PAGE);
 
       return {
-        QueueID: q.QueueID,
-        TicketNumber: fullTicket || null,
-        ServiceName: effectiveServiceName ?? null,
-        ServiceID: effectiveServiceID,
-        Status: status,
-        CreatedDateTime: new Date(q.CreatedDateTime).toISOString(),
-        CalledDateTime: q.CalledDateTime
-          ? new Date(q.CalledDateTime).toISOString()
-          : null,
+        serviceId: group.serviceId,
+        serviceName: group.serviceName,
+        totalCount: group.totalCount,
+        waitingCount: group.waitingCount,
+        calledCount: group.calledCount,
+        totalPages, // ✅ Per-service total pages
+        currentPage, // ✅ Per-service current page
+        queues: paginatedQueues.map((q: any) => {
+          const fullTicket =
+            (q.PreferredPrefix ?? "") + String(q.TicketNumber ?? "");
+          const effectiveServiceName =
+            q.TransferredTicket === 1 && q.TransferredServiceName
+              ? q.TransferredServiceName
+              : q.OriginalServiceName;
+          const status =
+            q.Called === 1 ? "Called" : q.Missed === 1 ? "Missed" : "Waiting";
+
+          return {
+            QueueID: q.QueueID,
+            TicketNumber: fullTicket || null,
+            ServiceName: effectiveServiceName ?? null,
+            ServiceID:
+              q.TransferredTicket === 1 ? q.TransferredServiceID : q.ServiceID,
+            Status: status,
+            CreatedDateTime: new Date(q.CreatedDateTime).toISOString(),
+            CalledDateTime: q.CalledDateTime
+              ? new Date(q.CalledDateTime).toISOString()
+              : null,
+          };
+        }),
       };
     });
 
-    // ✅ Group queues by service
-    const serviceGroupsMap = new Map<number, {
-      serviceId: number;
-      serviceName: string;
-      queues: typeof queues;
-      waitingCount: number;
-      calledCount: number;
-    }>();
-
-    queues.forEach((queue) => {
-      const key = queue.ServiceID;
-      if (!serviceGroupsMap.has(key)) {
-        serviceGroupsMap.set(key, {
-          serviceId: key,
-          serviceName: queue.ServiceName || "Unknown Service",
-          queues: [],
-          waitingCount: 0,
-          calledCount: 0,
-        });
-      }
-      const group = serviceGroupsMap.get(key)!;
-      group.queues.push(queue);
-      if (queue.Status === "Waiting") {
-        group.waitingCount++;
-      } else if (queue.Status === "Called") {
-        group.calledCount++;
-      }
-    });
-
-    const serviceGroups = Array.from(serviceGroupsMap.values());
+    // ✅ Global pagination (for info only)
+    const totalCount = serviceMetadata.reduce(
+      (acc, meta) => acc + meta.totalCount,
+      0
+    );
+    const currentPage = Math.min(Math.max(page, 1), 999); // No global page limit
 
     return NextResponse.json({
       status: "success",
@@ -302,11 +330,9 @@ export async function GET(req: NextRequest) {
       totalQueue,
       served,
       avgTimeMinutes,
-      queues,
-      serviceGroups, // ✅ New grouped data
+      serviceGroups,
       pagination: {
         currentPage,
-        totalPages,
         totalCount,
         itemsPerPage: ITEMS_PER_PAGE,
       },
