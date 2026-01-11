@@ -1,174 +1,20 @@
 // src/app/(admin)/call/queue/page.tsx
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import QueueTable, { Queue } from "components/call/queue-table";
+import QueueTable from "components/call/queue-table";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
-import { getManilaDayBounds } from "@/utils/time"; // ✅ ADD THIS IMPORT
 
 const ITEMS_PER_PAGE = 20;
 
-// ❌ REMOVE THIS FUNCTION - it's now in utils/time.ts
-// function getManilaDayBounds() { ... }
-
-async function getQueueData(
-  page: number = 1,
-  counterid?: number,
-): Promise<{ queues: Queue[]; totalPages: number; totalCount: number }> {
-  try {
-    // ✅ USE SHARED UTILITY
-    const { startOfDay: startManila, endOfDay: endManila } = getManilaDayBounds();
-
-    let serviceIds: number[] | undefined;
-    if (counterid) {
-      const counter = await prisma.counter.findUnique({
-        where: { CountersID: counterid },
-        select: {
-          AssignedService: true,
-          AssignedService1: true,
-          AssignedService2: true,
-          AssignedService3: true,
-          AssignedService4: true,
-        },
-      });
-
-      if (counter) {
-        serviceIds = [
-          counter.AssignedService,
-          counter.AssignedService1,
-          counter.AssignedService2,
-          counter.AssignedService3,
-          counter.AssignedService4,
-        ].filter((sid) => typeof sid === "number" && sid > 0);
-      }
-    }
-
-    const baseWhere = {
-      CreatedDateTime: {
-        gte: startManila,
-        lte: endManila,
-      },
-      Missed: 0,
-    };
-
-    const whereClause =
-      serviceIds && serviceIds.length > 0
-        ? {
-            ...baseWhere,
-            OR: [
-              {
-                TransferredTicket: 0,
-                ServiceID: { in: serviceIds },
-              },
-              {
-                TransferredTicket: 1,
-                TransferredServiceID: { in: serviceIds },
-              },
-            ],
-          }
-        : baseWhere;
-
-    const totalCount = await prisma.queue.count({ where: whereClause });
-
-    const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
-    const currentPage = Math.min(Math.max(page, 1), totalPages);
-    const skip = (currentPage - 1) * ITEMS_PER_PAGE;
-
-    let rows: any[];
-
-    if (serviceIds && serviceIds.length > 0) {
-      rows = await prisma.$queryRaw<any[]>`
-        SELECT 
-          q."QueueID",
-          q."TicketNumber",
-          q."PreferredPrefix",
-          q."ServiceID",
-          q."TransferredTicket",
-          q."TransferredServiceID",
-          s."Name"  AS "OriginalServiceName",
-          ts."Name" AS "TransferredServiceName",
-          q."Called",
-          q."Missed",
-          q."CreatedDateTime",
-          c."CalledDateTime"
-        FROM "queues" q
-        LEFT JOIN "calls"    c  ON q."QueueID" = c."QueueID"
-        JOIN       "services" s  ON q."ServiceID" = s."ServiceID"
-        LEFT JOIN  "services" ts ON q."TransferredServiceID" = ts."ServiceID"
-        WHERE q."CreatedDateTime" >= ${startManila} 
-          AND q."CreatedDateTime" <= ${endManila}
-          AND q."Missed" = 0
-          AND (
-            (q."TransferredTicket" = 0 AND q."ServiceID" = ANY(${serviceIds}::int[]))
-            OR
-            (q."TransferredTicket" = 1 AND q."TransferredServiceID" = ANY(${serviceIds}::int[]))
-          )
-        ORDER BY 
-          CASE WHEN q."Called" = 0 THEN 0 ELSE 1 END ASC,
-          q."CreatedDateTime" ASC
-        LIMIT ${ITEMS_PER_PAGE}
-        OFFSET ${skip}
-      `;
-    } else {
-      rows = await prisma.$queryRaw<any[]>`
-        SELECT 
-          q."QueueID",
-          q."TicketNumber",
-          q."PreferredPrefix",
-          q."ServiceID",
-          q."TransferredTicket",
-          q."TransferredServiceID",
-          s."Name"  AS "OriginalServiceName",
-          ts."Name" AS "TransferredServiceName",
-          q."Called",
-          q."Missed",
-          q."CreatedDateTime",
-          c."CalledDateTime"
-        FROM "queues" q
-        LEFT JOIN "calls"    c  ON q."QueueID" = c."QueueID"
-        JOIN       "services" s  ON q."ServiceID" = s."ServiceID"
-        LEFT JOIN  "services" ts ON q."TransferredServiceID" = ts."ServiceID"
-        WHERE q."CreatedDateTime" >= ${startManila} 
-          AND q."CreatedDateTime" <= ${endManila}
-          AND q."Missed" = 0
-        ORDER BY 
-          CASE WHEN q."Called" = 0 THEN 0 ELSE 1 END ASC,
-          q."CreatedDateTime" ASC
-        LIMIT ${ITEMS_PER_PAGE}
-        OFFSET ${skip}
-      `;
-    }
-
-    const queues: Queue[] = rows.map((q: any) => {
-      const fullTicket =
-        (q.PreferredPrefix ?? "") + String(q.TicketNumber ?? "");
-
-      const effectiveServiceName =
-        q.TransferredTicket === 1 && q.TransferredServiceName
-          ? q.TransferredServiceName
-          : q.OriginalServiceName;
-
-      const status =
-        q.Called === 1 ? "Called" : q.Missed === 1 ? "Missed" : "Waiting";
-
-      return {
-        QueueID: q.QueueID,
-        TicketNumber: fullTicket || null,
-        ServiceName: effectiveServiceName ?? null,
-        Status: status,
-        CreatedDateTime: new Date(q.CreatedDateTime).toISOString(),
-        CalledDateTime: q.CalledDateTime
-          ? new Date(q.CalledDateTime).toISOString()
-          : null,
-      };
-    });
-
-    return { queues, totalPages, totalCount };
-  } catch (error) {
-    console.error("Server Prisma error:", error);
-    return { queues: [], totalPages: 1, totalCount: 0 };
-  }
-}
+// ✅ Add type for service groups
+type ServiceGroup = {
+  serviceId: number;
+  serviceName: string;
+  queues: any[];
+  waitingCount: number;
+  calledCount: number;
+};
 
 async function getUserAndCounter() {
   try {
@@ -196,6 +42,85 @@ async function getUserAndCounter() {
   } catch (error) {
     console.error("Error getting user and counter:", error);
     return null;
+  }
+}
+
+async function getQueueData(page: number, counterid?: number) {
+  try {
+    const { cookies } = await import('next/headers');
+    const cookieStore = await cookies();
+    const cookieHeader = cookieStore.toString();
+    
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    const params = new URLSearchParams({
+      page: String(page),
+      ...(counterid && { counterid: String(counterid) }),
+    });
+
+    const url = `${baseUrl}/api/queue/queue-status?${params}`;
+    
+    const response = await fetch(url, {
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+        'Cookie': cookieHeader,
+      },
+    });
+
+    if (!response.ok) {
+      return {
+        queues: [],
+        serviceGroups: [],
+        pagination: {
+          currentPage: page,
+          totalPages: 1,
+          totalCount: 0,
+          itemsPerPage: 20,
+        },
+        filters: { counterid },
+      };
+    }
+
+    const result = await response.json();
+    
+    if (result.status !== "success") {
+      return {
+        queues: [],
+        serviceGroups: [],
+        pagination: {
+          currentPage: page,
+          totalPages: 1,
+          totalCount: 0,
+          itemsPerPage: 20,
+        },
+        filters: { counterid },
+      };
+    }
+
+    return {
+      queues: result.queues || [],
+      serviceGroups: result.serviceGroups || [], // ✅ Include service groups
+      pagination: result.pagination || {
+        currentPage: page,
+        totalPages: 1,
+        totalCount: 0,
+        itemsPerPage: 20,
+      },
+      filters: { counterid },
+    };
+  } catch (error) {
+    console.error("Error fetching queue data:", error);
+    return {
+      queues: [],
+      serviceGroups: [],
+      pagination: {
+        currentPage: page,
+        totalPages: 1,
+        totalCount: 0,
+        itemsPerPage: 20,
+      },
+      filters: { counterid },
+    };
   }
 }
 
@@ -248,10 +173,7 @@ function Pagination({
 
             if (showEllipsis) {
               return (
-                <span
-                  key={page}
-                  className="px-2 py-1 text-muted-foreground"
-                >
+                <span key={page} className="px-2 py-1 text-muted-foreground">
                   …
                 </span>
               );
@@ -317,9 +239,7 @@ export default async function QueuePage(props: QueuePageProps) {
     ? Number(Array.isArray(counterParam) ? counterParam[0] : counterParam)
     : undefined;
 
-  // If URL already has userid & counterid -> normal render
   if (!userid || !counterid) {
-    // No params -> resolve from session and REDIRECT
     const userCounterData = await getUserAndCounter();
 
     if (userCounterData) {
@@ -328,19 +248,12 @@ export default async function QueuePage(props: QueuePageProps) {
       params.set("userid", String(userCounterData.usersID));
       params.set("counterid", String(userCounterData.counterID));
 
-      // This stops rendering and sends a 3xx to the browser.
       redirect(`/call/queue?${params.toString()}`);
     }
-
-    // If lookup fails, you can either redirect to login or show global view.
-    // For now, fall through and show global view (no counter filter).
   }
 
-  const { queues, totalPages, totalCount } = await getQueueData(
-    requestedPage,
-    counterid,
-  );
-  const currentPage = Math.min(Math.max(requestedPage, 1), totalPages);
+  const data = await getQueueData(requestedPage, counterid);
+  const { queues, serviceGroups, pagination } = data;
 
   const lastUpdated = new Date().toLocaleString("en-PH", {
     timeZone: "Asia/Manila",
@@ -355,52 +268,59 @@ export default async function QueuePage(props: QueuePageProps) {
               Today&apos;s Queue
             </h1>
             <p className="text-xs text-muted-foreground sm:text-sm">
-              Waiting tickets are shown first, then called tickets in time
-              order.
+              Waiting tickets are shown first, then called tickets in time order.
             </p>
           </div>
           <div className="flex flex-col gap-0.5 text-xs text-muted-foreground sm:items-end sm:text-[13px]">
             <span>Last updated: {lastUpdated}</span>
-            <span>{totalCount} entries today</span>
+            <span>{pagination.totalCount} entries today</span>
             {counterid && <span>Filtered by counter #{counterid}</span>}
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-          <div className="border-b border-border bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground sm:px-6">
-            <span className="font-medium">Queue overview</span>
-            <span className="ml-2 hidden sm:inline">
-              • Page {currentPage} of {totalPages}
-            </span>
-          </div>
-
-          <div className="overflow-x-auto">
-            <Suspense
-              fallback={
-                <div className="p-8 text-center text-sm text-muted-foreground">
-                  Loading queue…
+        {/* ✅ Render service groups */}
+        {serviceGroups.length > 0 ? (
+          <div className="space-y-6">
+            {serviceGroups.map((group: ServiceGroup) => (
+              <div key={group.serviceId} className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+                <div className="border-b border-border bg-muted/40 px-4 py-2.5 text-xs sm:px-6">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-sm">{group.serviceName}</span>
+                    <div className="flex gap-3 text-xs text-muted-foreground">
+                      <span>Waiting: <span className="font-medium text-orange-600">{group.waitingCount}</span></span>
+                      <span>Called: <span className="font-medium text-green-600">{group.calledCount}</span></span>
+                    </div>
+                  </div>
                 </div>
-              }
-            >
-              <QueueTable queues={queues} />
-            </Suspense>
-          </div>
-        </div>
 
-        {queues.length === 0 ? (
+                <div className="overflow-x-auto">
+                  <Suspense
+                    fallback={
+                      <div className="p-8 text-center text-sm text-muted-foreground">
+                        Loading queue…
+                      </div>
+                    }
+                  >
+                    <QueueTable queues={group.queues} />
+                  </Suspense>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
           <div className="py-10 text-center text-sm text-muted-foreground">
             <p className="mb-1 text-base font-medium">No queues today</p>
             <p>All caught up!</p>
           </div>
-        ) : (
-          totalPages > 1 && (
-            <Pagination
-              currentPage={currentPage}
-              totalPages={totalPages}
-              counterid={counterid}
-              userid={userid}
-            />
-          )
+        )}
+
+        {pagination.totalPages > 1 && (
+          <Pagination
+            currentPage={pagination.currentPage}
+            totalPages={pagination.totalPages}
+            counterid={counterid}
+            userid={userid}
+          />
         )}
       </div>
     </div>
