@@ -1,7 +1,8 @@
-// lib/api.ts - FIXED VERSION with Transfer Support
+// lib/api.ts - COMPLETE VERSION with Department Support
 
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { getManilaDayBounds } from "@/utils/time";
 
 export type DashboardStats = {
   todayQueued: number;
@@ -12,6 +13,8 @@ export type DashboardStats = {
   avgWaitTime: number;
   peakHour: string;
   asOf: string;
+  departmentId?: number;
+  departmentName?: string;
 };
 
 export type MonthlyAnalytics = {
@@ -22,29 +25,6 @@ export type MonthlyAnalytics = {
   }>;
   year: string;
 };
-
-function getManilaDayBounds() {
-  const now = new Date();
-  
-  const manilaFormatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Manila",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
-  
-  const manilaDateString = manilaFormatter.format(now);
-  const [year, month, day] = manilaDateString.split("-");
-  
-  const startManila = new Date(`${year}-${month}-${day}T00:00:00+08:00`);
-  const endManila = new Date(`${year}-${month}-${day}T23:59:59.999+08:00`);
-  
-  console.log('📅 Manila Date:', manilaDateString);
-  console.log('⏰ Start (Manila 00:00):', startManila.toISOString());
-  console.log('⏰ End (Manila 23:59):', endManila.toISOString());
-  
-  return { startManila, endManila };
-}
 
 function calculateAverageWaitTime(calls: any[]): number {
   if (calls.length === 0) return 0;
@@ -95,14 +75,59 @@ function calculatePeakHour(calls: any[]): string {
   return `${formatHour(startHour)}-${formatHour(endHour)}`;
 }
 
-export async function fetchDashboardStats(): Promise<DashboardStats> {
-  const { startManila, endManila } = getManilaDayBounds();
+/**
+ * Fetch dashboard statistics
+ * @param departmentId - Optional department ID to filter by
+ */
+export async function fetchDashboardStats(departmentId?: number): Promise<DashboardStats> {
+  const { startOfDay, endOfDay } = getManilaDayBounds();
   const now = new Date();
 
-  // Total queued today (all non-missed, regardless of Called status)
+  // Get service IDs for this department if filtered
+  let serviceIds: number[] | undefined;
+  let departmentName: string | undefined;
+
+  if (departmentId) {
+    const services = await prisma.service.findMany({
+      where: { departmentId },
+      select: { ServiceID: true },
+    });
+    serviceIds = services.map(s => s.ServiceID);
+
+    // Get department name
+    const dept = await prisma.department.findUnique({
+      where: { departmentId },
+      select: { name: true },
+    });
+    departmentName = dept?.name;
+  }
+
+  // Build base where clause
+  const baseWhere = {
+    CreatedDateTime: { gte: startOfDay, lte: endOfDay },
+  };
+
+  // Add service filter if department is specified
+  const whereWithDept = serviceIds && serviceIds.length > 0
+    ? {
+        ...baseWhere,
+        OR: [
+          {
+            TransferredTicket: 0,
+            ServiceID: { in: serviceIds },
+          },
+          {
+            TransferredTicket: 1,
+            TransferredServiceID: { in: serviceIds },
+          },
+        ],
+      }
+    : baseWhere;
+
+  // Total queued today (all non-missed)
   const todayQueued = await prisma.queue.count({ 
     where: { 
-      CreatedDateTime: { gte: startManila, lte: endManila },
+      ...whereWithDept,
       Missed: 0
     } 
   });
@@ -110,7 +135,7 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
   // Active queue = waiting (Called = 0, Missed = 0)
   const activeQueue = await prisma.queue.count({
     where: {
-      CreatedDateTime: { gte: startManila, lte: endManila },
+      ...whereWithDept,
       Called: 0,
       Missed: 0,
     },
@@ -119,15 +144,31 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
   // Today served = Called = 1, Missed = 0
   const todayServed = await prisma.queue.count({
     where: {
-      CreatedDateTime: { gte: startManila, lte: endManila },
+      ...whereWithDept,
       Called: 1,
       Missed: 0,
     },
   });
 
-  // Total served all time
+  // Total served all time for this department
+  const allTimeWhere = serviceIds && serviceIds.length > 0
+    ? {
+        OR: [
+          {
+            TransferredTicket: 0,
+            ServiceID: { in: serviceIds },
+          },
+          {
+            TransferredTicket: 1,
+            TransferredServiceID: { in: serviceIds },
+          },
+        ],
+      }
+    : {};
+
   const totalServed = await prisma.queue.count({
     where: {
+      ...allTimeWhere,
       Called: 1,
       Missed: 0,
     },
@@ -136,14 +177,34 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
   // Today missed
   const todayMissed = await prisma.queue.count({ 
     where: { 
-      CreatedDateTime: { gte: startManila, lte: endManila },
+      ...whereWithDept,
       Missed: 1
     } 
   });
 
   // Today's calls for wait time + peak hour
+  // Filter calls by service if department is specified
+  let callsWhere: any = {
+    CalledDateTime: { gte: startOfDay, lte: endOfDay },
+  };
+
+  if (serviceIds && serviceIds.length > 0) {
+    callsWhere.queue = {
+      OR: [
+        {
+          TransferredTicket: 0,
+          ServiceID: { in: serviceIds },
+        },
+        {
+          TransferredTicket: 1,
+          TransferredServiceID: { in: serviceIds },
+        },
+      ],
+    };
+  }
+
   const todaysCalls = await prisma.call.findMany({
-    where: { CalledDateTime: { gte: startManila, lte: endManila } },
+    where: callsWhere,
     select: {
       CalledDateTime: true,
       AnnouncedDateTime: true,
@@ -161,7 +222,9 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
     activeQueue,
     avgWaitTime,
     peakHour,
-    asOf: now.toISOString()
+    asOf: now.toISOString(),
+    departmentId,
+    departmentName,
   };
 }
 
@@ -309,7 +372,7 @@ export async function fetchUsers() {
       total_queues_created: true,
       total_no_shows: true,
       AssignedCounterID: true,
-      student_id: true,              // ✅ load AID from users table
+      student_id: true,
     },
     orderBy: { Name: "asc" },
   });
@@ -341,10 +404,9 @@ export async function fetchUsers() {
     AssignedCounterName: user.AssignedCounterID
       ? counterMap.get(user.AssignedCounterID) || null
       : null,
-    student_id: user.student_id,     // ✅ expose AID to the UI
+    student_id: user.student_id,
   }));
 }
-
 
 export async function fetchMonthlyAnalytics(year?: string): Promise<MonthlyAnalytics> {
   const targetYear = year || new Date().toLocaleString("en-PH", { 

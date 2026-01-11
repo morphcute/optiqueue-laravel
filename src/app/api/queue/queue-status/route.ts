@@ -2,19 +2,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
+import { getManilaDayBounds } from "@/utils/time"; // ✅ ADD THIS IMPORT
 
 export const dynamic = "force-dynamic";
 
-function getTodayBounds() {
-  const now = new Date();
-  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const endOfDay = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate() + 1,
-  );
-  return { startOfDay, endOfDay };
-}
+// ❌ REMOVE THIS FUNCTION - it's now in utils/time.ts
+// function getTodayBounds() { ... }
 
 export async function GET(_req: NextRequest) {
   try {
@@ -85,7 +78,8 @@ export async function GET(_req: NextRequest) {
       });
     }
 
-    const { startOfDay, endOfDay } = getTodayBounds();
+    // ✅ CHANGED: Use Manila timezone instead of server timezone
+    const { startOfDay, endOfDay } = getManilaDayBounds();
 
     // 4) Compute totalQueue, served and avg time
     const [queueGroups, servedGroups, servedCalls] = await Promise.all([
@@ -98,7 +92,7 @@ export async function GET(_req: NextRequest) {
           canceled_by_user: false,
           CreatedDateTime: {
             gte: startOfDay,
-            lt: endOfDay,
+            lte: endOfDay, // ✅ CHANGED: from 'lt' to 'lte' for consistency
           },
           OR: [
             {
@@ -119,7 +113,7 @@ export async function GET(_req: NextRequest) {
           Called: 1,
           CreatedDateTime: {
             gte: startOfDay,
-            lt: endOfDay,
+            lte: endOfDay, // ✅ CHANGED: from 'lt' to 'lte'
           },
           OR: [
             {
@@ -138,7 +132,7 @@ export async function GET(_req: NextRequest) {
           CountersID: counterid,
           CalledDateTime: {
             gte: startOfDay,
-            lt: endOfDay,
+            lte: endOfDay, // ✅ CHANGED: from 'lt' to 'lte'
           },
           queue: {
             Called: 1,

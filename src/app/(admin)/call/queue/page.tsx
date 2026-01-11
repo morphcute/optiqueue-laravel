@@ -4,33 +4,20 @@ import { redirect } from "next/navigation";
 import QueueTable, { Queue } from "components/call/queue-table";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
+import { getManilaDayBounds } from "@/utils/time"; // ✅ ADD THIS IMPORT
 
 const ITEMS_PER_PAGE = 20;
 
-function getManilaDayBounds() {
-  const now = new Date();
-  const formatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Manila",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
-
-  const [{ value: year }, , { value: month }, , { value: day }] =
-    formatter.formatToParts(now);
-
-  return {
-    startManila: new Date(`${year}-${month}-${day}T00:00:00+08:00`),
-    endManila: new Date(`${year}-${month}-${day}T23:59:59.999+08:00`),
-  };
-}
+// ❌ REMOVE THIS FUNCTION - it's now in utils/time.ts
+// function getManilaDayBounds() { ... }
 
 async function getQueueData(
   page: number = 1,
   counterid?: number,
 ): Promise<{ queues: Queue[]; totalPages: number; totalCount: number }> {
   try {
-    const { startManila, endManila } = getManilaDayBounds();
+    // ✅ USE SHARED UTILITY
+    const { startOfDay: startManila, endOfDay: endManila } = getManilaDayBounds();
 
     let serviceIds: number[] | undefined;
     if (counterid) {

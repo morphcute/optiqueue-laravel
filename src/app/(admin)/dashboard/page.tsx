@@ -1,3 +1,5 @@
+// app/(admin)/dashboard/page.tsx
+
 import {
   BarChart3,
   CheckCircle2,
@@ -11,14 +13,17 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   Zap,
+  Building2,
 } from "lucide-react";
 import { fetchDashboardStats } from "@/lib/api";
+import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-// ✅ Format time in Manila timezone
+// Format time in Manila timezone
 function formatTime(date: Date) {
   return date.toLocaleTimeString("en-US", {
     timeZone: "Asia/Manila",
@@ -28,7 +33,7 @@ function formatTime(date: Date) {
   });
 }
 
-// ✅ Format date in Manila timezone
+// Format date in Manila timezone
 function formatLongDate(date: Date) {
   return date.toLocaleDateString("en-US", {
     timeZone: "Asia/Manila",
@@ -38,7 +43,7 @@ function formatLongDate(date: Date) {
   });
 }
 
-// ✅ Format short date in Manila timezone
+// Format short date in Manila timezone
 function formatShortDate(date: Date) {
   return date.toLocaleDateString("en-US", {
     timeZone: "Asia/Manila",
@@ -48,10 +53,90 @@ function formatShortDate(date: Date) {
   });
 }
 
+async function getUserDepartment() {
+  try {
+    const session = await auth();
+    if (!session?.user?.email) {
+      return null;
+    }
+
+    const user = await prisma.user.findFirst({
+      where: { Email: session.user.email },
+      select: {
+        UserID: true,
+        Name: true,
+        AssignedCounterID: true,
+      },
+    });
+
+    if (!user?.AssignedCounterID) {
+      return null;
+    }
+
+    // Get counter's assigned services
+    const counter = await prisma.counter.findUnique({
+      where: { CountersID: user.AssignedCounterID },
+      select: {
+        AssignedService: true,
+        AssignedService1: true,
+        AssignedService2: true,
+        AssignedService3: true,
+        AssignedService4: true,
+      },
+    });
+
+    if (!counter) {
+      return null;
+    }
+
+    // Get first assigned service to determine department
+    const serviceId = counter.AssignedService || 
+                      counter.AssignedService1 || 
+                      counter.AssignedService2 || 
+                      counter.AssignedService3 || 
+                      counter.AssignedService4;
+
+    if (!serviceId) {
+      return null;
+    }
+
+    // Get department from service
+    const service = await prisma.service.findUnique({
+      where: { ServiceID: serviceId },
+      select: {
+        departmentId: true,
+        department: {
+          select: {
+            name: true,
+          },
+        },
+      },
+    });
+
+    if (!service?.departmentId) {
+      return null;
+    }
+
+    return {
+      userId: user.UserID,
+      userName: user.Name,
+      departmentId: service.departmentId,
+      departmentName: service.department?.name || "Unknown Department",
+    };
+  } catch (error) {
+    console.error("Error getting user department:", error);
+    return null;
+  }
+}
+
 export default async function DashboardPage() {
-  const stats = await fetchDashboardStats();
+  // Get user's department
+  const userDept = await getUserDepartment();
   
-  // ✅ Create date in Manila timezone
+  // Fetch stats filtered by department (if user has one)
+  const stats = await fetchDashboardStats(userDept?.departmentId);
+  
+  // Create date in Manila timezone
   const now = new Date();
   const manilaTime = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Manila" }));
   
@@ -78,11 +163,19 @@ export default async function DashboardPage() {
             <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
               <div>
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight mb-1">
-                  Welcome back! 👋
+                  Welcome back{userDept ? `, ${userDept.userName.split(' ')[0]}` : ''}! 👋
                 </h1>
                 <p className="text-xs sm:text-sm text-muted-foreground">
                   Here&apos;s what&apos;s happening with your queue today
                 </p>
+                {userDept && (
+                  <div className="flex items-center gap-2 mt-2 px-3 py-1.5 bg-primary/10 border border-primary/20 rounded-lg w-fit">
+                    <Building2 className="w-3.5 h-3.5 text-primary" />
+                    <span className="text-xs font-medium text-primary">
+                      {userDept.departmentName}
+                    </span>
+                  </div>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
                 <div className="flex items-center gap-2 px-3 py-1.5 bg-background/80 backdrop-blur-sm border border-border rounded-lg shadow-sm">
@@ -163,7 +256,7 @@ export default async function DashboardPage() {
             </div>
           </div>
 
-          {/* Average Wait Time - NOW REAL DATA */}
+          {/* Average Wait Time */}
           <div className="group bg-gradient-to-br from-orange-500/10 to-orange-500/5 border border-orange-500/20 rounded-xl p-3 sm:p-4 hover:shadow-lg hover:shadow-orange-500/10 transition-all duration-300">
             <div className="flex items-start justify-between mb-2">
               <div className="p-2 bg-orange-500/10 rounded-lg group-hover:scale-110 transition-transform">
@@ -186,7 +279,7 @@ export default async function DashboardPage() {
             </div>
           </div>
 
-          {/* Peak Hour - NOW REAL DATA */}
+          {/* Peak Hour */}
           <div className="group bg-gradient-to-br from-violet-500/10 to-violet-500/5 border border-violet-500/20 rounded-xl p-3 sm:p-4 hover:shadow-lg hover:shadow-violet-500/10 transition-all duration-300">
             <div className="flex items-start justify-between mb-2">
               <div className="p-2 bg-violet-500/10 rounded-lg group-hover:scale-110 transition-transform">
