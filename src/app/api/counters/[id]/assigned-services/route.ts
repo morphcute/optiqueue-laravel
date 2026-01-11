@@ -1,6 +1,7 @@
 // src/app/api/counters/[id]/assigned-services/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getTodayPhilippineRange } from "@/lib/day-range"; // ✅ ADD THIS
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,6 @@ export async function GET(_req: NextRequest, context: Ctx) {
       );
     }
 
-    // Get counter assigned services
     const counter = await prisma.counter.findUnique({
       where: { CountersID: counterId },
       select: {
@@ -63,20 +63,9 @@ export async function GET(_req: NextRequest, context: Ctx) {
       orderBy: { ServiceID: "asc" },
     });
 
-    // ----- NEW: restrict to today's queues only -----
-    const now = new Date();
-    const startOfDay = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-    );
-    const endOfDay = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() + 1,
-    );
+    // ✅ USE MANILA TIMEZONE
+    const { start: startOfDay, end: endOfDay } = getTodayPhilippineRange();
 
-    // Count queue items by effective service, only today's waiting tickets
     const grouped = await prisma.queue.groupBy({
       by: ["ServiceID", "TransferredServiceID", "TransferredTicket"],
       _count: true,
@@ -86,9 +75,8 @@ export async function GET(_req: NextRequest, context: Ctx) {
         canceled_by_user: false,
         CreatedDateTime: {
           gte: startOfDay,
-          lt: endOfDay,
+          lte: endOfDay,
         },
-        // Optional: only active services
         service: {
           status: "Active",
         },
@@ -99,11 +87,9 @@ export async function GET(_req: NextRequest, context: Ctx) {
       const sid = service.ServiceID;
 
       const queueCount = grouped.reduce((acc, row) => {
-        // original tickets
         if (row.TransferredTicket === 0 && row.ServiceID === sid) {
           return acc + row._count;
         }
-        // transferred tickets whose new service is this one
         if (
           row.TransferredTicket === 1 &&
           row.TransferredServiceID === sid
@@ -114,7 +100,7 @@ export async function GET(_req: NextRequest, context: Ctx) {
       }, 0);
 
       return {
-        id: service.ServiceID, // used in UI as service.id
+        id: service.ServiceID,
         name: service.Name,
         queueCount,
       };

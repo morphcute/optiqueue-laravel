@@ -1,5 +1,7 @@
+// app/api/queue/call-again/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getTodayPhilippineRange } from "@/lib/day-range"; // ✅ ADD THIS
 
 export const dynamic = "force-dynamic";
 
@@ -23,26 +25,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 🔹 today window
-    const now = new Date();
-    const startOfDay = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-    );
-    const endOfDay = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() + 1,
-    );
+    // ✅ USE MANILA TIMEZONE
+    const { start: startOfDay, end: endOfDay } = getTodayPhilippineRange();
 
-    // Fetch needed queue fields including prefix and transfer info
     const currentQueue = await prisma.queue.findUnique({
       where: { QueueID: queueIdNumber },
       select: {
         QueueID: true,
-        TicketNumber: true,       // numeric string, e.g. "1001"
-        PreferredPrefix: true,    // e.g. "ENR"
+        TicketNumber: true,
+        PreferredPrefix: true,
         Called: true,
         Missed: true,
         ServiceID: true,
@@ -59,7 +50,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 🔹 block recalling tickets from previous days
+    // ✅ NOW USES MANILA TIMEZONE
     if (
       currentQueue.CreatedDateTime < startOfDay ||
       currentQueue.CreatedDateTime >= endOfDay
@@ -88,14 +79,12 @@ export async function POST(req: NextRequest) {
       currentQueue.TicketNumber
     }`;
 
-    // Effective service: transferred or original
     const effectiveServiceId =
       currentQueue.TransferredTicket === 1 &&
       currentQueue.TransferredServiceID !== null
         ? currentQueue.TransferredServiceID
         : currentQueue.ServiceID;
 
-    // Create call and count in parallel
     const [, callCount] = await Promise.all([
       prisma.call.create({
         data: {
@@ -111,7 +100,7 @@ export async function POST(req: NextRequest) {
           QueueID: queueIdNumber,
           CalledDateTime: {
             gte: startOfDay,
-            lt: endOfDay,
+            lte: endOfDay,
           },
         },
       }),
@@ -120,10 +109,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       status: "success",
       message: "Ticket recalled",
-      TicketNumber: currentQueue.TicketNumber,    // numeric part
-      Prefix: currentQueue.PreferredPrefix,       // prefix alone
-      FullTicketNumber: fullTicketNumber,         // e.g. "ENR1001"
-      EffectiveServiceID: effectiveServiceId,     // current owner service
+      TicketNumber: currentQueue.TicketNumber,
+      Prefix: currentQueue.PreferredPrefix,
+      FullTicketNumber: fullTicketNumber,
+      EffectiveServiceID: effectiveServiceId,
       callCount,
     });
   } catch (error) {

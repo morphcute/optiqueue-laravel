@@ -1,6 +1,8 @@
+// src/components/display/layouts/Design3Layout.tsx
 "use client";
 
 import { RefObject } from "react";
+import { Coffee, Clock } from "lucide-react";
 import { CounterData, DisplayData, DepartmentTickets, Video } from "@/types/queue";
 import Header from "../Header";
 import Footer from "../Footer";
@@ -16,6 +18,9 @@ interface Design3LayoutProps {
   currentTime: string;
   videoRef: RefObject<HTMLVideoElement | null>;
   audioRef: RefObject<HTMLAudioElement | null>;
+  isCounterOnBreak?: (counterId: number) => boolean;
+  getCounterBreakInfo?: (counterId: number) => any;
+  getBreakTimeRemaining?: (counterId: number) => string;
 }
 
 export default function Design3Layout({
@@ -27,6 +32,9 @@ export default function Design3Layout({
   currentTime,
   videoRef,
   audioRef,
+  isCounterOnBreak,
+  getCounterBreakInfo,
+  getBreakTimeRemaining,
 }: Design3LayoutProps) {
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-gray-100">
@@ -65,6 +73,52 @@ export default function Design3Layout({
                 {counters.map((counter, index) => {
                   const service = displayData[index]?.service || "—";
                   const ticket = displayData[index]?.ticket || "—";
+                  const onBreak = isCounterOnBreak?.(counter.CountersID);
+                  const breakInfo = getCounterBreakInfo?.(counter.CountersID);
+                  const timeRemaining = getBreakTimeRemaining?.(counter.CountersID);
+
+                  if (onBreak) {
+                    return (
+                      <div
+                        key={counter.CountersID}
+                        className="grid grid-cols-3 gap-px text-sm sm:text-base md:text-lg items-center bg-gradient-to-r from-orange-100 to-orange-200 border-b-2 border-orange-300 last:border-b-0"
+                        style={{ minHeight: `${100 / counters.length}%` }}
+                      >
+                        {/* Counter Number */}
+                        <div className="flex items-center justify-center h-full">
+                          <div className="w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-full bg-gradient-to-br from-orange-500 to-orange-700 flex items-center justify-center shadow-lg">
+                            <span className="text-white font-black text-lg sm:text-xl md:text-2xl">
+                              {index + 1}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Break Status */}
+                        <div className="col-span-2 flex items-center justify-center gap-3 h-full px-4">
+                          <Coffee className="w-8 h-8 text-orange-600 animate-pulse flex-shrink-0" />
+                          <div className="flex-1">
+                            <p className="text-xl md:text-2xl font-black text-orange-900 uppercase">
+                              On Break
+                            </p>
+                            {breakInfo?.breakReason && (
+                              <p className="text-sm font-semibold text-orange-700">
+                                {breakInfo.breakReason}
+                              </p>
+                            )}
+                            {timeRemaining && (
+                              <div className="flex items-center gap-2 mt-1">
+                                <Clock className="w-4 h-4 text-orange-700" />
+                                <p className="text-sm font-bold text-orange-800 font-mono">
+                                  Returns in {timeRemaining}
+                                </p>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+
                   return (
                     <div
                       key={counter.CountersID}

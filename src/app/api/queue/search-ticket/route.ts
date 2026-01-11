@@ -1,11 +1,12 @@
 // src/app/api/queue/search-ticket/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getTodayPhilippineRange } from "@/lib/day-range"; // ✅ ADD THIS
 
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = req.nextUrl;
-    const ticket = searchParams.get("ticket"); // full ticket, e.g. ENR1003
+    const ticket = searchParams.get("ticket");
 
     if (!ticket) {
       return NextResponse.json(
@@ -14,7 +15,6 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // Split into prefix + numeric part
     const match = ticket.match(/^([A-Za-z]+)(\d+)$/);
     if (!match) {
       return NextResponse.json(
@@ -25,32 +25,13 @@ export async function GET(req: NextRequest) {
 
     const [, prefix, numericPart] = match;
 
-    // Today range in DB time (UTC; adjust if using PH helpers)
-    const now = new Date();
-    const startOfDay = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-      0,
-      0,
-      0,
-      0,
-    );
-    const endOfDay = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-      23,
-      59,
-      59,
-      999,
-    );
+    // ✅ USE MANILA TIMEZONE
+    const { start: startOfDay, end: endOfDay } = getTodayPhilippineRange();
 
-    // Find the queue row for today's date
     const queue = await prisma.queue.findFirst({
       where: {
-        TicketNumber: numericPart, // numeric-only, e.g. "1003"
-        PreferredPrefix: prefix,   // e.g. "ENR"
+        TicketNumber: numericPart,
+        PreferredPrefix: prefix,
         CreatedDateTime: {
           gte: startOfDay,
           lte: endOfDay,
@@ -88,9 +69,9 @@ export async function GET(req: NextRequest) {
       status: "success",
       ticket: {
         QueueID: queue.QueueID,
-        TicketNumber: fullTicketNumber, // prefixed form for UI
+        TicketNumber: fullTicketNumber,
         ServiceID: queue.ServiceID,
-        EffectiveServiceID: effectiveServiceId, // current owner
+        EffectiveServiceID: effectiveServiceId,
         ServiceName: queue.service.Name,
         DepartmentName: queue.service.department.name,
         Called: queue.Called,

@@ -101,10 +101,14 @@ model Counter {
   AssignedService3 Int
   AssignedService4 Int
   status           String  @default("Active")
+  
+  // Break time fields
+  isOnBreak        Boolean @default(false)
+  breakStartTime   DateTime?
+  breakEndTime     DateTime?
+  breakReason      String?
 
   calls Call[]
-
-  // Chat relations
   counterChats ChatParticipant[] @relation("CounterChats")
 
   @@index([AssignedService])

@@ -5,6 +5,7 @@ import { useRef } from "react";
 import { useQueueDisplay } from "@/hooks/useQueueDisplay";
 import { useVideoPlayer } from "@/hooks/useVideoPlayer";
 import { useVoiceAnnouncement } from "@/hooks/useVoiceAnnouncement";
+import { useCounterBreaks } from "@/hooks/useCounterBreaks"; // ADD THIS
 import Design1Layout from "@/components/display/layouts/Design1Layout";
 import Design2Layout from "@/components/display/layouts/Design2Layout";
 import Design3Layout from "@/components/display/layouts/Design3Layout";
@@ -28,7 +29,14 @@ export default function QueueDisplayPage() {
     isVoicePlayingRef,
   } = useQueueDisplay();
 
-  // key that changes when layout changes
+  // ADD THIS: Get counter break information
+  const {
+    counterBreaks,
+    isCounterOnBreak,
+    getCounterBreakInfo,
+    getBreakTimeRemaining,
+  } = useCounterBreaks();
+
   const layoutKey = displayLayout;
 
   useVideoPlayer(
@@ -37,7 +45,7 @@ export default function QueueDisplayPage() {
     currentVideoIndex,
     setCurrentVideoIndex,
     videoVolume,
-    layoutKey,          // <— new arg
+    layoutKey,
   );
 
   useVoiceAnnouncement(audioRef, videoRef, voiceQueueRef, isVoicePlayingRef);
@@ -51,6 +59,11 @@ export default function QueueDisplayPage() {
     currentTime,
     videoRef,
     audioRef,
+    // ADD THESE:
+    counterBreaks,
+    isCounterOnBreak,
+    getCounterBreakInfo,
+    getBreakTimeRemaining,
   };
 
   switch (displayLayout) {

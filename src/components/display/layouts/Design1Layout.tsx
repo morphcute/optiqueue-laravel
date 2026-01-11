@@ -1,6 +1,8 @@
+// src/components/display/layouts/Design1Layout.tsx
 "use client";
 
 import { RefObject } from "react";
+import { Coffee, Clock } from "lucide-react";
 import {
   CounterData,
   DisplayData,
@@ -21,19 +23,25 @@ interface Design1LayoutProps {
   currentTime: string;
   videoRef: RefObject<HTMLVideoElement | null>;
   audioRef: RefObject<HTMLAudioElement | null>;
+  isCounterOnBreak?: (counterId: number) => boolean;
+  getCounterBreakInfo?: (counterId: number) => any;
+  getBreakTimeRemaining?: (counterId: number) => string;
 }
 
-// this replaces CounterCollageRed inline, but logic is the same as your original
 function CounterCollageRed({
   counters,
   displayData,
+  isCounterOnBreak,
+  getCounterBreakInfo,
+  getBreakTimeRemaining,
 }: {
   counters: CounterData[];
   displayData: DisplayData;
+  isCounterOnBreak?: (counterId: number) => boolean;
+  getCounterBreakInfo?: (counterId: number) => any;
+  getBreakTimeRemaining?: (counterId: number) => string;
 }) {
   const count = counters.length;
-
-  // each card row gets a share of the available height
   const rowClass =
     count > 0
       ? `auto-rows-[minmax(${100 / count}%,1fr)]`
@@ -52,50 +60,100 @@ function CounterCollageRed({
           {counters.map((counter, index) => {
             const service = displayData[index]?.service || "—";
             const ticket = displayData[index]?.ticket || "";
+            const onBreak = isCounterOnBreak?.(counter.CountersID);
+            const breakInfo = getCounterBreakInfo?.(counter.CountersID);
+            const timeRemaining = getBreakTimeRemaining?.(counter.CountersID);
+
+            if (onBreak) {
+              return (
+                <div
+                  key={counter.CountersID}
+                  className="flex h-full flex-col justify-between rounded-2xl border-2 border-orange-400 bg-gradient-to-br from-orange-50 to-orange-100 px-4 py-2 shadow-lg"
+                >
+                  <div className="flex items-center gap-4">
+                    {/* Counter Number */}
+                    <div className="flex flex-col items-center justify-center">
+                      <span className="text-xs md:text-base font-semibold uppercase tracking-wide text-orange-700">
+                        Counter
+                      </span>
+                      <span className="mt-1 inline-flex h-10 w-10 items-center justify-center rounded-md bg-orange-500 text-base md:text-lg font-bold text-white">
+                        {index + 1}
+                      </span>
+                    </div>
+
+                    {/* Break Status */}
+                    <div className="flex-1 flex items-center justify-center gap-3 bg-orange-200/50 rounded-xl py-3 px-4 border border-orange-300">
+                      <Coffee className="w-6 h-6 text-orange-600 animate-pulse" />
+                      <div className="text-center">
+                        <p className="text-lg md:text-xl font-black text-orange-900 uppercase tracking-wider">
+                          On Break
+                        </p>
+                        {breakInfo?.breakReason && (
+                          <p className="text-sm font-semibold text-orange-700">
+                            {breakInfo.breakReason}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Timer */}
+                    {timeRemaining && (
+                      <div className="flex items-center gap-2 bg-orange-300/50 rounded-lg px-4 py-2 border border-orange-400">
+                        <Clock className="w-5 h-5 text-orange-700" />
+                        <div className="text-center">
+                          <p className="text-xs text-orange-700 font-semibold">Returns in</p>
+                          <p className="text-lg font-black text-orange-900 font-mono">
+                            {timeRemaining}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            }
 
             return (
-             <div
-  key={counter.CountersID}
-  className="flex h-full flex-col justify-between rounded-2xl border border-border bg-background/95 px-4 py-2 shadow-sm" // ⬅️ was py-3
->
-  <div className="flex items-center gap-4">
-    {/* Counter column unchanged */}
-    <div className="flex flex-col items-center justify-center">
-      <span className="text-xs md:text-base font-semibold uppercase tracking-wide text-muted-foreground">
-        Counter
-      </span>
-      <span className="mt-1 inline-flex h-10 w-10 items-center justify-center rounded-md bg-primary text-base md:text-lg font-bold text-primary-foreground">
-        {index + 1}
-      </span>
-    </div>
+              <div
+                key={counter.CountersID}
+                className="flex h-full flex-col justify-between rounded-2xl border border-border bg-background/95 px-4 py-2 shadow-sm"
+              >
+                <div className="flex items-center gap-4">
+                  <div className="flex flex-col items-center justify-center">
+                    <span className="text-xs md:text-base font-semibold uppercase tracking-wide text-muted-foreground">
+                      Counter
+                    </span>
+                    <span className="mt-1 inline-flex h-10 w-10 items-center justify-center rounded-md bg-primary text-base md:text-lg font-bold text-primary-foreground">
+                      {index + 1}
+                    </span>
+                  </div>
 
-    <div className="flex-1 flex gap-4 items-center">
-      <div className="flex-1">
-        <span className="text-xs md:text-base font-semibold uppercase tracking-wide text-muted-foreground">
-          Ticket
-        </span>
-        <div
-          id={`prionumber-${index}`}
-          className="mt-1 flex min-h-[3rem] items-center justify-center rounded-md bg-slate-100 px-3 py-2 text-2xl md:text-3xl font-black tracking-[0.4em] text-slate-900" // ⬅️ min-h a bit smaller
-        >
-          {ticket || "—"}
-        </div>
-      </div>
+                  <div className="flex-1 flex gap-4 items-center">
+                    <div className="flex-1">
+                      <span className="text-xs md:text-base font-semibold uppercase tracking-wide text-muted-foreground">
+                        Ticket
+                      </span>
+                      <div
+                        id={`prionumber-${index}`}
+                        className="mt-1 flex min-h-[3rem] items-center justify-center rounded-md bg-slate-100 px-3 py-2 text-2xl md:text-3xl font-black tracking-[0.4em] text-slate-900"
+                      >
+                        {ticket || "—"}
+                      </div>
+                    </div>
 
-      <div className="w-[40%] min-w-[180px]">
-        <span className="text-xs md:text-base font-semibold uppercase tracking-wide text-muted-foreground">
-          Service
-        </span>
-        <div className="mt-1 w-full rounded-md border border-border bg-card px-2 py-1.5">
-          <p className="truncate text-base md:text-lg font-medium text-foreground">
-            {service}
-          </p>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
+                    <div className="w-[40%] min-w-[180px]">
+                      <span className="text-xs md:text-base font-semibold uppercase tracking-wide text-muted-foreground">
+                        Service
+                      </span>
+                      <div className="mt-1 w-full rounded-md border border-border bg-card px-2 py-1.5">
+                        <p className="truncate text-base md:text-lg font-medium text-foreground">
+                          {service}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             );
           })}
         </div>
@@ -113,6 +171,9 @@ export default function Design1Layout({
   currentTime,
   videoRef,
   audioRef,
+  isCounterOnBreak,
+  getCounterBreakInfo,
+  getBreakTimeRemaining,
 }: Design1LayoutProps) {
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-black">
@@ -121,7 +182,6 @@ export default function Design1Layout({
       <Header currentTime={currentTime} variant="red" />
 
       <div className="flex flex-1 gap-3 overflow-hidden p-2">
-        {/* Left: video + waiting */}
         <div className="flex w-1/3 flex-col gap-3 overflow-hidden">
           <VideoPlayer
             videoRef={videoRef}
@@ -136,11 +196,13 @@ export default function Design1Layout({
           />
         </div>
 
-        {/* Right: original collage, only row heights fixed */}
         <div className="w-2/3 overflow-hidden">
           <CounterCollageRed
             counters={counters}
             displayData={displayData}
+            isCounterOnBreak={isCounterOnBreak}
+            getCounterBreakInfo={getCounterBreakInfo}
+            getBreakTimeRemaining={getBreakTimeRemaining}
           />
         </div>
       </div>

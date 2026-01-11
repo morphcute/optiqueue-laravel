@@ -1,6 +1,8 @@
+// src/components/display/layouts/Design4Layout.tsx
 "use client";
 
 import { RefObject } from "react";
+import { Coffee, Clock } from "lucide-react";
 import {
   CounterData,
   DisplayData,
@@ -21,6 +23,9 @@ interface Design4LayoutProps {
   currentTime: string;
   videoRef: RefObject<HTMLVideoElement | null>;
   audioRef: RefObject<HTMLAudioElement | null>;
+  isCounterOnBreak?: (counterId: number) => boolean;
+  getCounterBreakInfo?: (counterId: number) => any;
+  getBreakTimeRemaining?: (counterId: number) => string;
 }
 
 export default function Design4Layout({
@@ -32,6 +37,9 @@ export default function Design4Layout({
   currentTime,
   videoRef,
   audioRef,
+  isCounterOnBreak,
+  getCounterBreakInfo,
+  getBreakTimeRemaining,
 }: Design4LayoutProps) {
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#f5f5f5]">
@@ -40,7 +48,6 @@ export default function Design4Layout({
       <Header currentTime={currentTime} variant="red" />
 
       <div className="flex flex-1 px-3 py-2 gap-3 overflow-hidden">
-        {/* Left: video + waiting */}
         <div className="flex w-[45%] flex-col gap-3">
           <VideoPlayer
             videoRef={videoRef}
@@ -55,7 +62,6 @@ export default function Design4Layout({
           />
         </div>
 
-        {/* Right: Teller / Ticket table – proportional rows */}
         <div className="flex w-[55%] items-stretch">
           <div className="flex-1 flex flex-col rounded-[12px] border-[8px] border-[#800000] bg-white overflow-hidden">
             <div className="flex bg-[#800000] text-white">
@@ -76,6 +82,58 @@ export default function Design4Layout({
                 <tbody>
                   {counters.map((counter, index) => {
                     const ticket = displayData[index]?.ticket || "—";
+                    const onBreak = isCounterOnBreak?.(counter.CountersID);
+                    const breakInfo = getCounterBreakInfo?.(counter.CountersID);
+                    const timeRemaining = getBreakTimeRemaining?.(counter.CountersID);
+
+                    if (onBreak) {
+                      return (
+                        <tr
+                          key={counter.CountersID}
+                          className="border-b border-[#e1e1e1] last:border-b-0 bg-gradient-to-r from-orange-100 to-orange-200"
+                          style={{
+                            height:
+                              counters.length > 0
+                                ? `${100 / counters.length}%`
+                                : undefined,
+                          }}
+                        >
+                          <td className="w-1/2 px-6 py-6 text-center align-middle">
+                            <div className="flex items-center justify-center gap-2">
+                              <div className="w-12 h-12 rounded-full bg-orange-500 flex items-center justify-center">
+                                <span className="text-2xl font-bold text-white">
+                                  {index + 1}
+                                </span>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="w-1/2 px-6 py-6 align-middle">
+                            <div className="flex flex-col items-center justify-center gap-2">
+                              <div className="flex items-center gap-2">
+                                <Coffee className="w-6 h-6 text-orange-600 animate-pulse" />
+                                <span className="text-2xl font-black text-orange-900 uppercase">
+                                  On Break
+                                </span>
+                              </div>
+                              {breakInfo?.breakReason && (
+                                <span className="text-sm font-semibold text-orange-700">
+                                  {breakInfo.breakReason}
+                                </span>
+                              )}
+                              {timeRemaining && (
+                                <div className="flex items-center gap-2 mt-1 bg-orange-300/50 px-3 py-1 rounded-lg">
+                                  <Clock className="w-4 h-4 text-orange-700" />
+                                  <span className="text-sm font-bold text-orange-800 font-mono">
+                                    {timeRemaining}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    }
+
                     return (
                       <tr
                         key={counter.CountersID}

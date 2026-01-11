@@ -1,6 +1,7 @@
-// app/api/queue-stats/[id]/route.ts
+// src/app/api/counters/[id]/queue-stats/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getTodayPhilippineRange } from "@/lib/day-range"; // ✅ ADD THIS
 
 export async function GET(
   req: NextRequest,
@@ -44,18 +45,8 @@ export async function GET(
       });
     }
 
-    // today window
-    const now = new Date();
-    const startOfDay = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-    );
-    const endOfDay = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() + 1,
-    );
+    // ✅ USE MANILA TIMEZONE
+    const { start: startOfDay, end: endOfDay } = getTodayPhilippineRange();
 
     const [queueGroups, servedGroups] = await Promise.all([
       prisma.queue.groupBy({
@@ -67,7 +58,7 @@ export async function GET(
           canceled_by_user: false,
           CreatedDateTime: {
             gte: startOfDay,
-            lt: endOfDay,
+            lte: endOfDay,
           },
           OR: [
             {
@@ -88,7 +79,7 @@ export async function GET(
           Called: 1,
           CreatedDateTime: {
             gte: startOfDay,
-            lt: endOfDay,
+            lte: endOfDay,
           },
           OR: [
             {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getTodayPhilippineRange } from "@/lib/day-range"; // ✅ ADD THIS
 
 export const dynamic = "force-dynamic";
 
@@ -17,18 +18,8 @@ async function callNextFromParams(params: {
     );
   }
 
-  // 🔹 compute today's time window
-  const now = new Date();
-  const startOfDay = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate(),
-  );
-  const endOfDay = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate() + 1,
-  );
+  // ✅ USE MANILA TIMEZONE
+  const { start: startOfDay, end: endOfDay } = getTodayPhilippineRange();
 
   // 1) Load counter and all assigned services
   const counter = await prisma.counter.findUnique({
@@ -71,7 +62,6 @@ async function callNextFromParams(params: {
   if (serviceid) {
     const selectedServiceId = parseInt(serviceid, 10);
     if (!assignedServiceIds.includes(selectedServiceId)) {
-      // cannot call a service this counter is not assigned to
       return NextResponse.json(
         { status: "error", message: "Counter not assigned to this service" },
         { status: 403 },
@@ -86,23 +76,20 @@ async function callNextFromParams(params: {
       const nextQueue = await tx.queue.findFirst({
         where: {
           AND: [
-            // 🔹 restrict to tickets created today only
+            // ✅ NOW USES MANILA TIMEZONE
             {
               CreatedDateTime: {
                 gte: startOfDay,
                 lt: endOfDay,
               },
             },
-            // service routing:
             targetServiceId
               ? {
                   OR: [
-                    // non-transferred ticket of that service
                     {
                       TransferredTicket: 0,
                       ServiceID: targetServiceId,
                     },
-                    // transferred ticket whose new owner is that service
                     {
                       TransferredTicket: 1,
                       TransferredServiceID: targetServiceId,
@@ -111,12 +98,10 @@ async function callNextFromParams(params: {
                 }
               : {
                   OR: [
-                    // non-transferred tickets whose ServiceID is allowed
                     {
                       TransferredTicket: 0,
                       ServiceID: { in: assignedServiceIds },
                     },
-                    // transferred tickets whose TransferredServiceID is allowed
                     {
                       TransferredTicket: 1,
                       TransferredServiceID: { in: assignedServiceIds },
@@ -131,8 +116,8 @@ async function callNextFromParams(params: {
         orderBy: { QueueID: "asc" },
         select: {
           QueueID: true,
-          TicketNumber: true,      // numeric string, e.g. "1001"
-          PreferredPrefix: true,   // e.g. "ENR"
+          TicketNumber: true,
+          PreferredPrefix: true,
           ServiceID: true,
           TransferredTicket: true,
           TransferredServiceID: true,
@@ -182,9 +167,9 @@ async function callNextFromParams(params: {
       return NextResponse.json({
         status: "success",
         queueid: result.queueid,
-        TicketNumber: result.TicketNumber,          // numeric part
-        Prefix: result.Prefix,                      // prefix
-        FullTicketNumber: result.FullTicketNumber,  // e.g. "ENR1001"
+        TicketNumber: result.TicketNumber,
+        Prefix: result.Prefix,
+        FullTicketNumber: result.FullTicketNumber,
         EffectiveServiceID: result.EffectiveServiceID,
         message: "Ticket called successfully",
       });
@@ -196,8 +181,6 @@ async function callNextFromParams(params: {
         { status: 200 },
       );
     }
-
-    // race -> retry
   }
 
   return NextResponse.json(
