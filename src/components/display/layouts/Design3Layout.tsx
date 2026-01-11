@@ -1,4 +1,3 @@
-// src/components/display/layouts/Design3Layout.tsx
 "use client";
 
 import { RefObject } from "react";
@@ -81,10 +80,10 @@ export default function Design3Layout({
                     return (
                       <div
                         key={counter.CountersID}
-                        className="grid grid-cols-3 gap-px text-sm sm:text-base md:text-lg items-center bg-gradient-to-r from-orange-100 to-orange-200 border-b-2 border-orange-300 last:border-b-0"
+                        className="grid grid-cols-3 gap-0 text-sm sm:text-base md:text-lg items-center bg-gradient-to-r from-orange-100 to-orange-200 border-b-2 border-orange-300 last:border-b-0"
                         style={{ minHeight: `${100 / counters.length}%` }}
                       >
-                        {/* Counter Number */}
+                        {/* Counter Circle Column */}
                         <div className="flex items-center justify-center h-full">
                           <div className="w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-full bg-gradient-to-br from-orange-500 to-orange-700 flex items-center justify-center shadow-lg">
                             <span className="text-white font-black text-lg sm:text-xl md:text-2xl">
@@ -93,27 +92,36 @@ export default function Design3Layout({
                           </div>
                         </div>
 
-                        {/* Break Status */}
-                        <div className="col-span-2 flex items-center justify-center gap-3 h-full px-4">
-                          <Coffee className="w-8 h-8 text-orange-600 animate-pulse flex-shrink-0" />
-                          <div className="flex-1">
+                        {/* Status Column (Aligned with Service Header) */}
+                        <div className="flex flex-col items-center justify-center h-full px-2 text-center">
+                          <div className="flex items-center gap-2">
+                            <Coffee className="w-6 h-6 text-orange-600 animate-pulse" />
                             <p className="text-xl md:text-2xl font-black text-orange-900 uppercase">
                               On Break
                             </p>
-                            {breakInfo?.breakReason && (
-                              <p className="text-sm font-semibold text-orange-700">
-                                {breakInfo.breakReason}
-                              </p>
-                            )}
-                            {timeRemaining && (
-                              <div className="flex items-center gap-2 mt-1">
-                                <Clock className="w-4 h-4 text-orange-700" />
-                                <p className="text-sm font-bold text-orange-800 font-mono">
-                                  Returns in {timeRemaining}
-                                </p>
-                              </div>
-                            )}
                           </div>
+                          {breakInfo?.breakReason && (
+                            <p className="text-sm font-semibold text-orange-700 italic">
+                              {breakInfo.breakReason}
+                            </p>
+                          )}
+                        </div>
+
+                        {/* Time Column (Aligned with Queue # Header) */}
+                        <div className="flex items-center justify-center h-full px-2">
+                          {timeRemaining ? (
+                            <div className="flex flex-col items-center gap-1">
+                              <div className="flex items-center gap-1">
+                                <Clock className="w-4 h-4 text-orange-700" />
+                                <span className="text-xs font-bold text-orange-800 uppercase">Returns in</span>
+                              </div>
+                              <p className="text-lg font-black text-orange-900 font-mono">
+                                {timeRemaining}
+                              </p>
+                            </div>
+                          ) : (
+                            <div className="text-orange-400 font-bold text-xl">—</div>
+                          )}
                         </div>
                       </div>
                     );
@@ -160,15 +168,8 @@ export default function Design3Layout({
 
       <style jsx>{`
         @keyframes pulse-custom {
-          0%,
-          100% {
-            opacity: 1;
-            transform: scale(1);
-          }
-          50% {
-            opacity: 0.5;
-            transform: scale(1.08);
-          }
+          0%, 100% { opacity: 1; transform: scale(1); }
+          50% { opacity: 0.5; transform: scale(1.08); }
         }
         :global(.animate-pulse-custom) {
           animation: pulse-custom 0.6s ease-in-out 5;
