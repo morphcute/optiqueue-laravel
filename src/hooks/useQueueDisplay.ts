@@ -19,6 +19,7 @@ export function useQueueDisplay() {
   const [currentTime, setCurrentTime] = useState<string>("");
   const [videoVolume, setVideoVolume] = useState(70);
   const [displayLayout, setDisplayLayout] = useState<DisplayLayout>("design1");
+  const [playbackMode, setPlaybackMode] = useState<"loop" | "select">("select");
 
   const voiceQueueRef = useRef<string[]>([]);
   const isVoicePlayingRef = useRef(false);
@@ -62,21 +63,23 @@ export function useQueueDisplay() {
     fetchCounters();
   }, []);
 
-  // Fetch videos
+  // Fetch videos based on playback mode
   useEffect(() => {
     const fetchVideos = async () => {
       try {
         const res = await fetch("/api/videos", { cache: "no-store" });
         const data = await res.json();
 
-        const selectedVideo = (data.videos || []).find(
-          (v: Video) => v.isSelected === 1
-        );
-
         let playableVideos: Video[];
-        if (selectedVideo) {
-          playableVideos = [selectedVideo];
+
+        if (playbackMode === "select") {
+          // In SELECT mode: only play the selected video
+          const selectedVideo = (data.videos || []).find(
+            (v: Video) => v.isSelected === 1
+          );
+          playableVideos = selectedVideo ? [selectedVideo] : [];
         } else {
+          // In LOOP mode: play all videos marked for looping
           playableVideos = (data.videos || []).filter((v: Video) => v.isLoop === 1);
         }
 
@@ -97,7 +100,7 @@ export function useQueueDisplay() {
     fetchVideos();
     const videoInterval = setInterval(fetchVideos, 5000);
     return () => clearInterval(videoInterval);
-  }, []);
+  }, [playbackMode]);
 
   const setupPriorityTimer = (idx: number) => {
     if (prionumberTimersRef.current[idx])
@@ -238,25 +241,43 @@ export function useQueueDisplay() {
     }
   }, []);
 
-  // Initialize volume and layout + listen for ticket calls
+  // Initialize volume, layout, and playback mode + listen for broadcasts
   useEffect(() => {
     const savedVolume = localStorage.getItem("videoVolume");
     const savedLayout = localStorage.getItem("displayLayout");
+    const savedMode = localStorage.getItem("playbackMode");
+    
     const volumeToSet = savedVolume ? parseInt(savedVolume) : 70;
     const layoutToSet = (savedLayout as DisplayLayout) || ("design1" as DisplayLayout);
+    const modeToSet = (savedMode as "loop" | "select") || "select";
 
     setVideoVolume(volumeToSet);
     setDisplayLayout(layoutToSet);
+    setPlaybackMode(modeToSet);
+
+    console.log("[Display] 🎬 Initialized playback mode:", modeToSet);
 
     let fallbackInterval: NodeJS.Timeout | null = null;
 
     try {
       channelRef.current = new BroadcastChannel("video-volume");
       channelRef.current.onmessage = (event) => {
-        if (event.data.type === "VOLUME_CHANGE") setVideoVolume(event.data.volume);
+        if (event.data.type === "VOLUME_CHANGE") {
+          console.log("[Display] 🔊 Volume change received:", event.data.volume);
+          setVideoVolume(event.data.volume);
+          localStorage.setItem("videoVolume", event.data.volume.toString());
+        }
         if (event.data.type === "LAYOUT_CHANGE") {
+          console.log("[Display] 🎨 Layout change received:", event.data.layout);
           setDisplayLayout(event.data.layout as DisplayLayout);
+          localStorage.setItem("displayLayout", event.data.layout);
           videoTriggerRef.current += 1;
+        }
+        if (event.data.type === "MODE_CHANGE") {
+          console.log("[Display] 🔄 Mode change received:", event.data.mode);
+          setPlaybackMode(event.data.mode);
+          localStorage.setItem("playbackMode", event.data.mode);
+          setCurrentVideoIndex(0); // Reset to first video when mode changes
         }
       };
 
@@ -269,13 +290,20 @@ export function useQueueDisplay() {
         }
       };
     } catch {
+      // Fallback for browsers without BroadcastChannel
       fallbackInterval = setInterval(() => {
         const v = localStorage.getItem("videoVolume");
         const l = localStorage.getItem("displayLayout");
+        const m = localStorage.getItem("playbackMode");
+        
         if (v) setVideoVolume((prev) => (prev !== parseInt(v) ? parseInt(v) : prev));
         if (l && l !== displayLayout) {
           setDisplayLayout(l as DisplayLayout);
           videoTriggerRef.current += 1;
+        }
+        if (m && m !== playbackMode) {
+          setPlaybackMode(m as "loop" | "select");
+          setCurrentVideoIndex(0);
         }
       }, 500);
     }
@@ -285,7 +313,7 @@ export function useQueueDisplay() {
       if (channelRef.current) channelRef.current.close();
       if (ticketChannelRef.current) ticketChannelRef.current.close();
     };
-  }, [displayLayout, checkCalls]);
+  }, [displayLayout, playbackMode, checkCalls]);
 
   // Setup intervals
   useEffect(() => {
@@ -316,6 +344,7 @@ export function useQueueDisplay() {
     currentTime,
     videoVolume,
     displayLayout,
+    playbackMode,
     voiceQueueRef,
     isVoicePlayingRef,
     videoTriggerRef,

@@ -25,6 +25,7 @@ export default function QueueDisplayPage() {
     currentTime,
     videoVolume,
     displayLayout,
+    playbackMode,
     voiceQueueRef,
     isVoicePlayingRef,
   } = useQueueDisplay();
@@ -47,6 +48,12 @@ export default function QueueDisplayPage() {
   );
 
   useVoiceAnnouncement(audioRef, videoRef, voiceQueueRef, isVoicePlayingRef);
+
+  // Debug: Log playback mode and videos
+  useEffect(() => {
+    console.log("[Page] 🎬 Playback Mode:", playbackMode);
+    console.log("[Page] 📹 Videos:", videos.length, videos);
+  }, [playbackMode, videos]);
 
   // Debug: Log when queue changes
   useEffect(() => {

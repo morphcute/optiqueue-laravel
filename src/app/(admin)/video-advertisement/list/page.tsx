@@ -8,7 +8,6 @@ import {
   VolumeX,
   Radio,
   ToggleRight,
-  Layout,
   Plus,
   Edit2,
   Trash2,
@@ -22,9 +21,6 @@ export default function VideoListPage() {
   const [mode, setMode] = useState<"loop" | "select">("select");
   const [loading, setLoading] = useState(false);
   const [videoVolume, setVideoVolume] = useState(70);
-  const [displayLayout, setDisplayLayout] = useState<"design1" | "design2">(
-    "design1"
-  );
   const router = useRouter();
   const channelRef = useRef<BroadcastChannel | null>(null);
 
@@ -41,9 +37,9 @@ export default function VideoListPage() {
 
   useEffect(() => {
     const savedVolume = localStorage.getItem("videoVolume");
-    const savedLayout = localStorage.getItem("displayLayout");
+    const savedMode = localStorage.getItem("playbackMode");
     if (savedVolume) setVideoVolume(parseInt(savedVolume));
-    if (savedLayout) setDisplayLayout(savedLayout as "design1" | "design2");
+    if (savedMode) setMode(savedMode as "loop" | "select");
   }, []);
 
   const handleVolumeChange = async (newVolume: number) => {
@@ -71,26 +67,6 @@ export default function VideoListPage() {
     } catch {
       toast.error("Failed to save volume");
     }
-  };
-
-  const handleLayoutChange = (newLayout: "design1" | "design2") => {
-    setDisplayLayout(newLayout);
-    localStorage.setItem("displayLayout", newLayout);
-
-    if (channelRef.current) {
-      try {
-        channelRef.current.postMessage({
-          type: "LAYOUT_CHANGE",
-          layout: newLayout,
-        });
-      } catch {
-        console.warn("Failed to broadcast layout change");
-      }
-    }
-
-    toast.success(
-      `Switched to ${newLayout === "design1" ? "Red Theme" : "Purple Theme"}`
-    );
   };
 
   const fetchVideos = async () => {
@@ -178,8 +154,22 @@ export default function VideoListPage() {
     }
   };
 
-  const handleModeChange = (newMode: "loop" | "select") => {
+  const handleModeChange = async (newMode: "loop" | "select") => {
     setMode(newMode);
+    localStorage.setItem("playbackMode", newMode);
+
+    // Broadcast mode change to display pages
+    if (channelRef.current) {
+      try {
+        channelRef.current.postMessage({
+          type: "MODE_CHANGE",
+          mode: newMode,
+        });
+      } catch {
+        console.warn("Failed to broadcast mode change");
+      }
+    }
+
     toast.success(
       `Switched to ${newMode === "loop" ? "Loop" : "Select"} mode`
     );
@@ -240,7 +230,11 @@ export default function VideoListPage() {
                 Currently Playing
               </p>
               <p className="text-sm sm:text-base font-semibold text-foreground truncate">
-                {selectedVideo?.title || "None"}
+                {mode === "select" 
+                  ? (selectedVideo?.title || "None")
+                  : loopVideos.length > 0 
+                    ? `${loopVideos.length} videos` 
+                    : "None"}
               </p>
             </div>
             {mode === "loop" && (
@@ -316,49 +310,6 @@ export default function VideoListPage() {
               <p className="text-xs text-muted-foreground">
                 Adjust video volume (0–100%). Changes sync instantly to all
                 displays.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Display Layout Control */}
-        <div className="bg-card border border-border rounded-lg shadow-sm">
-          <div className="p-4 sm:p-6">
-            <h2 className="text-base sm:text-lg font-semibold text-foreground mb-4 pb-3 border-b border-border flex items-center gap-2">
-              <Layout className="w-5 h-5 text-primary" />
-              Display Theme
-            </h2>
-
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                {[
-                  { value: "design1", label: "🔴 Red Theme", desc: "Classic red design" },
-                  { value: "design2", label: "🟣 Purple Theme", desc: "Modern purple design" },
-                ].map((design) => (
-                  <button
-                    key={design.value}
-                    onClick={() =>
-                      handleLayoutChange(design.value as "design1" | "design2")
-                    }
-                    disabled={loading}
-                    className={`p-3 rounded-lg border-2 transition-all text-left ${
-                      displayLayout === design.value
-                        ? "border-primary bg-primary/10"
-                        : "border-border hover:border-primary/50"
-                    } disabled:opacity-50`}
-                  >
-                    <p className="font-semibold text-sm sm:text-base text-foreground">
-                      {design.label}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      {design.desc}
-                    </p>
-                  </button>
-                ))}
-              </div>
-
-              <p className="text-xs text-muted-foreground">
-                Theme changes apply instantly to all connected displays.
               </p>
             </div>
           </div>
@@ -476,7 +427,7 @@ export default function VideoListPage() {
                     <tr
                       key={v.id}
                       className={`hover:bg-muted/50 transition-colors ${
-                        v.isSelected ? "bg-primary/5" : ""
+                        mode === "select" && v.isSelected ? "bg-primary/5" : ""
                       } ${mode === "loop" && v.isLoop ? "bg-blue-50 dark:bg-blue-950/20" : ""}`}
                     >
                       <td className="px-4 sm:px-6 py-4">
@@ -573,13 +524,13 @@ export default function VideoListPage() {
               </li>
               <li>
                 • Use <strong>Loop Mode</strong> to create a playlist that
-                repeats
+                repeats automatically
+              </li>
+              <li>
+                • Toggle videos ON/OFF in loop mode to build your playlist
               </li>
               <li>
                 • Adjust <strong>Volume</strong> to control video audio levels
-              </li>
-              <li>
-                • Switch <strong>Themes</strong> to change display appearance
               </li>
               <li>
                 • All changes <strong>sync instantly</strong> to all connected
