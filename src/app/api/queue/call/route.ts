@@ -1,11 +1,11 @@
 // src/app/api/queue/call/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getTodayPhilippineRange } from "@/lib/day-range";
+import { getManilaDayBounds } from "@/utils/time";
 
 export const dynamic = "force-dynamic";
 
-// 🚀 OPTIMIZATION: Cache frequently accessed data
+// Cache frequently accessed data
 const serviceCache = new Map<number, { assignedServices: number[]; timestamp: number }>();
 const CACHE_TTL = 5000; // 5 seconds
 
@@ -61,10 +61,10 @@ async function callNextFromParams(params: {
   }
 
   try {
-    // 🚀 OPTIMIZATION: Get Manila timezone range once
-    const { start: startOfDay, end: endOfDay } = getTodayPhilippineRange();
+    // Get Manila timezone range (returns UTC dates representing Manila day)
+    const { startOfDay, endOfDay } = getManilaDayBounds();
 
-    // 🚀 OPTIMIZATION: Use cached services
+    // Use cached services
     const assignedServiceIds = await getCounterServices(counterid);
 
     if (assignedServiceIds.length === 0) {
@@ -74,7 +74,7 @@ async function callNextFromParams(params: {
       );
     }
 
-    // 🚀 OPTIMIZATION: Determine target service early
+    // Determine target service
     let targetServiceId: number | null = null;
 
     if (serviceid) {
@@ -88,10 +88,9 @@ async function callNextFromParams(params: {
       targetServiceId = selectedServiceId;
     }
 
-    // 🚀 OPTIMIZATION: Single transaction attempt with optimized query
+    // Single transaction with optimized query
     const result = await prisma.$transaction(
       async (tx) => {
-        // 🚀 Build optimized WHERE clause
         const whereClause: any = {
           CreatedDateTime: {
             gte: startOfDay,
@@ -102,7 +101,6 @@ async function callNextFromParams(params: {
           canceled_by_user: false,
         };
 
-        // Add service filter
         if (targetServiceId) {
           whereClause.OR = [
             {
@@ -127,7 +125,6 @@ async function callNextFromParams(params: {
           ];
         }
 
-        // 🚀 Find and lock the next ticket in one query
         const nextQueue = await tx.queue.findFirst({
           where: whereClause,
           orderBy: { QueueID: "asc" },
@@ -145,11 +142,10 @@ async function callNextFromParams(params: {
           return { kind: "empty" as const };
         }
 
-        // 🚀 Update with WHERE condition to prevent race conditions
         const updated = await tx.queue.updateMany({
           where: {
             QueueID: nextQueue.QueueID,
-            Called: 0, // Only update if still not called
+            Called: 0,
           },
           data: {
             Called: 1,
@@ -160,7 +156,6 @@ async function callNextFromParams(params: {
           return { kind: "race" as const };
         }
 
-        // 🚀 Create call record
         await tx.call.create({
           data: {
             QueueID: nextQueue.QueueID,
@@ -188,9 +183,9 @@ async function callNextFromParams(params: {
         };
       },
       {
-        maxWait: 5000, // 5 second max wait
-        timeout: 10000, // 10 second timeout
-        isolationLevel: "ReadCommitted", // Faster than default
+        maxWait: 5000,
+        timeout: 10000,
+        isolationLevel: "ReadCommitted",
       }
     );
 
@@ -207,7 +202,7 @@ async function callNextFromParams(params: {
           FullTicketNumber: result.FullTicketNumber,
           EffectiveServiceID: result.EffectiveServiceID,
           message: "Ticket called successfully",
-          _perf: duration, // Debug info
+          _perf: duration,
         },
         {
           headers: {

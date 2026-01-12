@@ -1,7 +1,9 @@
+// ========================================
 // app/api/queue/call-again/route.ts
+// ========================================
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getTodayPhilippineRange } from "@/lib/day-range"; // ✅ ADD THIS
+import { getManilaDayBounds } from "@/utils/time";
 
 export const dynamic = "force-dynamic";
 
@@ -25,8 +27,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // ✅ USE MANILA TIMEZONE
-    const { start: startOfDay, end: endOfDay } = getTodayPhilippineRange();
+    const { startOfDay, endOfDay } = getManilaDayBounds();
 
     const currentQueue = await prisma.queue.findUnique({
       where: { QueueID: queueIdNumber },
@@ -50,7 +51,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // ✅ NOW USES MANILA TIMEZONE
     if (
       currentQueue.CreatedDateTime < startOfDay ||
       currentQueue.CreatedDateTime >= endOfDay

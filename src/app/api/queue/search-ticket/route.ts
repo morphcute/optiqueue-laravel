@@ -1,7 +1,9 @@
+// ========================================
 // src/app/api/queue/search-ticket/route.ts
+// ========================================
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getTodayPhilippineRange } from "@/lib/day-range"; // ✅ ADD THIS
+import { getManilaDayBounds } from "@/utils/time";
 
 export async function GET(req: NextRequest) {
   try {
@@ -25,8 +27,7 @@ export async function GET(req: NextRequest) {
 
     const [, prefix, numericPart] = match;
 
-    // ✅ USE MANILA TIMEZONE
-    const { start: startOfDay, end: endOfDay } = getTodayPhilippineRange();
+    const { startOfDay, endOfDay } = getManilaDayBounds();
 
     const queue = await prisma.queue.findFirst({
       where: {

@@ -1,7 +1,10 @@
+
+// ========================================
 // src/app/api/counters/[id]/assigned-services/route.ts
+// ========================================
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getTodayPhilippineRange } from "@/lib/day-range"; // ✅ ADD THIS
+import { getManilaDayBounds } from "@/utils/time";
 
 export const dynamic = "force-dynamic";
 
@@ -63,8 +66,7 @@ export async function GET(_req: NextRequest, context: Ctx) {
       orderBy: { ServiceID: "asc" },
     });
 
-    // ✅ USE MANILA TIMEZONE
-    const { start: startOfDay, end: endOfDay } = getTodayPhilippineRange();
+    const { startOfDay, endOfDay } = getManilaDayBounds();
 
     const grouped = await prisma.queue.groupBy({
       by: ["ServiceID", "TransferredServiceID", "TransferredTicket"],

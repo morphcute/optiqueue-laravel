@@ -1,7 +1,9 @@
-// src/app/api/ticket/route.ts (or wherever this is)
+// ========================================
+// src/app/api/queue/ticket-status/route.ts
+// ========================================
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getTodayPhilippineRange } from "@/lib/day-range";
+import { getManilaDayBounds } from "@/utils/time";
 
 export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get("token");
@@ -13,7 +15,6 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // Find ticket by token
   const queue = await prisma.queue.findUnique({
     where: { token },
     include: {
@@ -32,29 +33,24 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // Also load QR scan status for this token
   const qrScan = await prisma.qrScan.findUnique({
     where: { token },
     select: { scanned: true, scanned_at: true },
   });
 
-  // Effective service: original vs transferred
   const effectiveServiceId =
     queue.TransferredTicket === 1 && queue.TransferredServiceID !== null
       ? queue.TransferredServiceID
       : queue.ServiceID;
 
-  // ✅ FIX: Get today's date range
-  const { start, end } = getTodayPhilippineRange();
+  const { startOfDay, endOfDay } = getManilaDayBounds();
 
-  // waitingAhead = count of active tickets created earlier in the same *effective* service
-  // ✅ FIX: Only count TODAY's tickets
   const waitingAhead = await prisma.queue.count({
     where: {
       CreatedDateTime: {
-        gte: start,  // ✅ Added: Only from start of today
-        lte: end,    // ✅ Added: Only until end of today
-        lt: queue.CreatedDateTime, // Still only tickets before this one
+        gte: startOfDay,
+        lte: endOfDay,
+        lt: queue.CreatedDateTime,
       },
       Called: 0,
       Missed: 0,
@@ -85,8 +81,7 @@ export async function GET(request: NextRequest) {
       Missed: queue.Missed,
       canceled_by_user: queue.canceled_by_user,
       CreatedDateTime: queue.CreatedDateTime.toISOString(),
-      waitingAhead, // ✅ Now accurately shows TODAY's count only
-      // QR scan info
+      waitingAhead,
       qrScanned: qrScan?.scanned ?? false,
       qrScannedAt: qrScan?.scanned_at ?? null,
     },

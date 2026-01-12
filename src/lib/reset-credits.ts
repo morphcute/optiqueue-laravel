@@ -1,6 +1,26 @@
 // lib/reset-credits.ts
 import { prisma } from "@/lib/prisma";
-import { getPhilippineTime, isNewDay } from "@/lib/timezone";
+import { getManilaDayBounds } from "@/utils/time";
+
+/**
+ * Check if it's a new day in Manila timezone
+ */
+function isNewDay(lastResetDate: Date | null): boolean {
+  if (!lastResetDate) return true;
+
+  const { manilaDateString: today } = getManilaDayBounds();
+  
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  
+  const lastDate = formatter.format(lastResetDate);
+  
+  return today !== lastDate;
+}
 
 /**
  * Checks if a user's credits need to be reset and resets them if necessary
@@ -21,7 +41,7 @@ export async function checkAndResetCredits(userId: number) {
 
     if (!user || user.Role !== "Student") return false;
 
-    const now = getPhilippineTime();
+    const now = new Date();
 
     // Don't reset for currently suspended users
     const isSuspended =

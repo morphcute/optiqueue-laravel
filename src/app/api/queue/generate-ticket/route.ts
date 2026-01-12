@@ -1,8 +1,7 @@
 // src/app/api/queue/generate-ticket/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getPhilippineTime } from "@/lib/timezone";
-import { getTodayPhilippineRange } from "@/lib/day-range";
+import { getManilaDayBounds } from "@/utils/time";
 import crypto from "crypto";
 
 export const dynamic = "force-dynamic";
@@ -74,9 +73,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Time helpers (PH day range)
-    const philippineNow = getPhilippineTime();
-    const { start, end } = getTodayPhilippineRange();
+    // Time helpers - Manila day range (returns UTC dates representing Manila midnight-to-midnight)
+    const now = new Date(); // JavaScript Date is always UTC internally
+    const { startOfDay, endOfDay } = getManilaDayBounds();
 
     // Random token for QR
     const token = crypto.randomBytes(16).toString("hex");
@@ -90,12 +89,12 @@ export async function POST(req: NextRequest) {
         where: {
           ServiceID: serviceIdNum,
           CreatedDateTime: {
-            gte: start,
-            lte: end,
+            gte: startOfDay,
+            lte: endOfDay,
           },
         },
         _max: {
-          TicketNumber: true, // stored as numeric text, e.g. "1000"
+          TicketNumber: true,
         },
       }),
       prisma.customer.create({
@@ -106,7 +105,6 @@ export async function POST(req: NextRequest) {
           CustomerID: true,
         },
       }),
-      // FIX: Only count TODAY's uncalled tickets
       prisma.queue.count({
         where: {
           ServiceID: serviceIdNum,
@@ -114,8 +112,8 @@ export async function POST(req: NextRequest) {
           Missed: 0,
           canceled_by_user: false,
           CreatedDateTime: {
-            gte: start,  // ✅ Added: Only count from start of today
-            lte: end,    // ✅ Added: Only count until end of today
+            gte: startOfDay,
+            lte: endOfDay,
           },
         },
       }),
@@ -127,19 +125,15 @@ export async function POST(req: NextRequest) {
     // Determine next numeric ticket number
     let nextTicketNumber: number;
     if (!maxTicketToday._max.TicketNumber) {
-      // No ticket yet today for this service
       nextTicketNumber = baseDefault;
     } else {
-      const lastTicketNum = parseInt(
-        maxTicketToday._max.TicketNumber,
-        10,
-      );
+      const lastTicketNum = parseInt(maxTicketToday._max.TicketNumber, 10);
       nextTicketNumber = Number.isNaN(lastTicketNum)
         ? baseDefault
         : lastTicketNum + 1;
     }
 
-    const ticketNumberStr = String(nextTicketNumber); // TicketNumber is String in Prisma
+    const ticketNumberStr = String(nextTicketNumber);
 
     // Transaction: queue + qr_scans + optional student_tickets + user updates
     const result = await prisma.$transaction(async (tx) => {
@@ -148,16 +142,16 @@ export async function POST(req: NextRequest) {
           ServiceID: serviceIdNum,
           TransferredServiceID: serviceIdNum,
           CustomerID: customer.CustomerID,
-          TicketNumber: ticketNumberStr,    // numeric only, e.g. "1000"
+          TicketNumber: ticketNumberStr,
           Called: 0,
-          PreferredPrefix: service.Prefix,  // keep prefix as metadata if needed
+          PreferredPrefix: service.Prefix,
           TransferredTicket: 0,
-          DefaultNumber: baseDefault,       // always the service default, e.g. 1000
+          DefaultNumber: baseDefault,
           Missed: 0,
           token,
-          CreatedDateTime: philippineNow,
+          CreatedDateTime: now, // Stored as UTC, represents current Manila time
           created_from: userIdNum ? "mobile" : "station",
-          user_id: userIdNum,               // null for walk-ins
+          user_id: userIdNum,
         },
         select: {
           QueueID: true,
@@ -174,7 +168,6 @@ export async function POST(req: NextRequest) {
       let studentTicket: { id: number } | null = null;
 
       if (userIdNum) {
-        // Create student ticket snapshot
         studentTicket = await tx.studentTicket.create({
           data: {
             userId: userIdNum,
@@ -183,15 +176,14 @@ export async function POST(req: NextRequest) {
             serviceName: service.Name,
             departmentName: service.department?.name ?? "Unknown",
             status: "waiting",
-            position: waitingResult + 1,  // ✅ Now accurate: current waiting + 1
-            createdAt: philippineNow,
+            position: waitingResult + 1,
+            createdAt: now,
           },
           select: {
             id: true,
           },
         });
 
-        // Update user stats, decrement credits
         await tx.user.update({
           where: { UserID: userIdNum },
           data: {
@@ -206,13 +198,13 @@ export async function POST(req: NextRequest) {
 
     const endTime = performance.now();
     console.log(
-      `✅ SUCCESS! Generated ticket #${ticketNumberStr} for service ${service.Name} in ${(endTime - startTime).toFixed(0)}ms`,
+      `✅ Generated ticket #${ticketNumberStr} for ${service.Name} in ${(endTime - startTime).toFixed(0)}ms`,
     );
 
     const response: any = {
       status: "success",
       ticketNumber: ticketNumberStr,
-      waiting: waitingResult,  // ✅ Now returns TODAY's count only
+      waiting: waitingResult,
       token,
       queueId: result.queueEntry.QueueID,
       serviceName: service.Name,

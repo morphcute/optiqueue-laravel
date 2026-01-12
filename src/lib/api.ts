@@ -1,4 +1,4 @@
-// lib/api.ts - COMPLETE VERSION with Department Support
+// lib/api.ts - COMPLETE VERSION with Department Support and FIXED TIMEZONE
 
 import "server-only";
 import { prisma } from "@/lib/prisma";
@@ -48,8 +48,17 @@ function calculatePeakHour(calls: any[]): string {
 
   calls.forEach((call) => {
     const date = new Date(call.CalledDateTime);
-    const hour = date.getHours();
-    hourCounts[hour] = (hourCounts[hour] || 0) + 1;
+    
+    // ✅ FIX: Convert to Manila timezone hour
+    const manilaHour = parseInt(
+      date.toLocaleString("en-US", {
+        timeZone: "Asia/Manila",
+        hour: "numeric",
+        hour12: false,
+      })
+    );
+    
+    hourCounts[manilaHour] = (hourCounts[manilaHour] || 0) + 1;
   });
 
   let peakHour = 0;
