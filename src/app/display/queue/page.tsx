@@ -1,11 +1,11 @@
 // app/display/queue/page.tsx
 "use client";
 
-import { useRef } from "react";
+import { useRef, useEffect } from "react";
 import { useQueueDisplay } from "@/hooks/useQueueDisplay";
 import { useVideoPlayer } from "@/hooks/useVideoPlayer";
 import { useVoiceAnnouncement } from "@/hooks/useVoiceAnnouncement";
-import { useCounterBreaks } from "@/hooks/useCounterBreaks"; // ADD THIS
+import { useCounterBreaks } from "@/hooks/useCounterBreaks";
 import Design1Layout from "@/components/display/layouts/Design1Layout";
 import Design2Layout from "@/components/display/layouts/Design2Layout";
 import Design3Layout from "@/components/display/layouts/Design3Layout";
@@ -29,9 +29,7 @@ export default function QueueDisplayPage() {
     isVoicePlayingRef,
   } = useQueueDisplay();
 
-  // ADD THIS: Get counter break information
   const {
-    counterBreaks,
     isCounterOnBreak,
     getCounterBreakInfo,
     getBreakTimeRemaining,
@@ -50,6 +48,18 @@ export default function QueueDisplayPage() {
 
   useVoiceAnnouncement(audioRef, videoRef, voiceQueueRef, isVoicePlayingRef);
 
+  // Debug: Log when queue changes
+  useEffect(() => {
+    if (voiceQueueRef.current.length > 0) {
+      console.log("[Page] Voice queue updated:", voiceQueueRef.current);
+    }
+  }, [voiceQueueRef.current.length]);
+
+  // Debug: Log when displayData changes
+  useEffect(() => {
+    console.log("[Page] Display data updated:", displayData);
+  }, [displayData]);
+
   const layoutProps = {
     counters,
     displayData,
@@ -59,8 +69,6 @@ export default function QueueDisplayPage() {
     currentTime,
     videoRef,
     audioRef,
-    // ADD THESE:
-    counterBreaks,
     isCounterOnBreak,
     getCounterBreakInfo,
     getBreakTimeRemaining,

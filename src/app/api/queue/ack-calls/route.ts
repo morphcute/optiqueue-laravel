@@ -11,6 +11,7 @@ export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({} as AcknowledgeRequestBody));
     
+    // Convert input to array of numbers
     const callIds: number[] = Array.isArray(body?.callIds)
       ? body.callIds.map((x: any) => Number(x)).filter((n: number) => Number.isFinite(n))
       : [];
@@ -24,23 +25,44 @@ export async function POST(req: Request) {
       );
     }
 
-    // ✅ Works even if Prisma schema/types are not updated yet
-    const updated = await prisma.$executeRaw`
-      UPDATE calls
-      SET AnnouncedDateTime = NOW()
-      WHERE CallID IN (${callIds.join(",")})
-        AND AnnouncedDateTime IS NULL
-    `;
+    /**
+     * ✅ FIX: Changed prisma.calls to prisma.call 
+     * Matches your 'model Call' in schema.prisma
+     */
+    const result = await prisma.call.updateMany({
+      where: {
+        CallID: {
+          in: callIds
+        },
+        AnnouncedDateTime: null
+      },
+      data: {
+        AnnouncedDateTime: new Date()
+      }
+    });
 
     return NextResponse.json(
-      { status: "success", updated: Number(updated) },
-      { status: 200, headers: resHeaders }
+      { 
+        status: "success", 
+        updated: result.count 
+      },
+      { 
+        status: 200, 
+        headers: resHeaders 
+      }
     );
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error acknowledging calls:", error);
     return NextResponse.json(
-      { status: "error", message: "Failed to acknowledge calls" },
-      { status: 500, headers: { "Cache-Control": "no-store, max-age=0" } }
+      { 
+        status: "error", 
+        message: "Failed to acknowledge calls",
+        details: error.message 
+      },
+      { 
+        status: 500, 
+        headers: { "Cache-Control": "no-store, max-age=0" } 
+      }
     );
   }
 }

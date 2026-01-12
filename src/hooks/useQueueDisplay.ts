@@ -25,50 +25,11 @@ export function useQueueDisplay() {
   const prionumberTimersRef = useRef<{ [key: number]: NodeJS.Timeout }>({});
   const announcedIdsRef = useRef<Set<number>>(new Set());
   const channelRef = useRef<BroadcastChannel | null>(null);
-  const isInitialLoadRef = useRef(true);
-  const videoTriggerRef = useRef(0); // Add this to force video reload
-
-  // Initialize volume and layout from localStorage
-  useEffect(() => {
-    const savedVolume = localStorage.getItem("videoVolume");
-    const savedLayout = localStorage.getItem("displayLayout");
-    const volumeToSet = savedVolume ? parseInt(savedVolume) : 70;
-    const layoutToSet = (savedLayout as DisplayLayout) || ("design1" as DisplayLayout);
-
-    setVideoVolume(volumeToSet);
-    setDisplayLayout(layoutToSet);
-
-    let fallbackInterval: NodeJS.Timeout | null = null;
-
-    try {
-      channelRef.current = new BroadcastChannel("video-volume");
-      channelRef.current.onmessage = (event) => {
-        if (event.data.type === "VOLUME_CHANGE") setVideoVolume(event.data.volume);
-        if (event.data.type === "LAYOUT_CHANGE") {
-          setDisplayLayout(event.data.layout as DisplayLayout);
-          // Force video reload when layout changes
-          videoTriggerRef.current += 1;
-        }
-      };
-    } catch {
-      fallbackInterval = setInterval(() => {
-        const v = localStorage.getItem("videoVolume");
-        const l = localStorage.getItem("displayLayout");
-        if (v) setVideoVolume((prev) => (prev !== parseInt(v) ? parseInt(v) : prev));
-        if (l && l !== displayLayout) {
-          setDisplayLayout(l as DisplayLayout);
-          videoTriggerRef.current += 1;
-        }
-      }, 500);
-    }
-
-    return () => {
-      if (fallbackInterval) clearInterval(fallbackInterval);
-      if (channelRef.current) channelRef.current.close();
-    };
-  }, [displayLayout]);
-
-  // ... rest of your code stays the same ...
+  const videoTriggerRef = useRef(0);
+  const ticketChannelRef = useRef<BroadcastChannel | null>(null);
+  
+  // Track initialization - only skip FIRST batch
+  const firstLoadCompleteRef = useRef(false);
 
   // Update current time
   useEffect(() => {
@@ -167,7 +128,9 @@ export function useQueueDisplay() {
         cache: "no-store",
         body: JSON.stringify({ callIds: ids }),
       });
-    } catch {}
+    } catch (err) {
+      console.error("Failed to acknowledge calls:", err);
+    }
   };
 
   const normalize = (s: string) => s.replace(/\s/g, "").trim().toLowerCase();
@@ -176,12 +139,46 @@ export function useQueueDisplay() {
     try {
       const res = await fetch(`/api/queue/display-calls?t=${Date.now()}`, {
         cache: "no-store",
+        headers: {
+          'Cache-Control': 'no-cache',
+          'Pragma': 'no-cache'
+        }
       });
       const data = await res.json();
 
       if (data.status !== "success" || !data.calls) return;
 
       const calls = Array.isArray(data.calls) ? data.calls : [data.calls];
+      
+      // Skip initial load announcements
+      if (!firstLoadCompleteRef.current && calls.length > 0) {
+        console.log(`[Voice] 🔇 Initial load - skipping ${calls.length} old announcements`);
+        calls.forEach((call: CallData) => {
+          announcedIdsRef.current.add(call.CallID);
+        });
+        firstLoadCompleteRef.current = true;
+        
+        // Still update display but don't announce
+        const toAck: number[] = [];
+        calls.forEach((call: CallData) => {
+          const idx = counters.findIndex(
+            (c) => normalize(c.counterName) === normalize(call.CounterName)
+          );
+          if (idx !== -1) {
+            toAck.push(call.CallID);
+            setDisplayData((prev) => ({
+              ...prev,
+              [idx]: { service: call.ServiceName, ticket: call.TicketNumber },
+            }));
+            setupPriorityTimer(idx);
+            blinkElement(`prionumber-${idx}`);
+          }
+        });
+        await ackCalls(toAck);
+        return;
+      }
+
+      // Process new calls normally
       const toAck: number[] = [];
 
       calls.forEach((call: CallData) => {
@@ -205,19 +202,29 @@ export function useQueueDisplay() {
         setupPriorityTimer(idx);
         blinkElement(`prionumber-${idx}`);
 
-        if (!isInitialLoadRef.current) {
-          const msg = `Ticket Number ${ticket}, at Counter ${idx + 1}`;
-          voiceQueueRef.current.push(msg);
-          if (!isVoicePlayingRef.current && typeof window !== "undefined") {
-            window.dispatchEvent(new CustomEvent("playVoice"));
-          }
+        // Voice announcement for NEW tickets only
+        const ticketForVoice = ticket.split('').join(' ');
+        const msg = `Ticket ${ticketForVoice}, proceed to counter ${idx + 1}`;
+        
+        console.log(`[Voice] 📢 NEW TICKET - Queueing: "${msg}"`);
+        console.log(`[Voice] 📊 Queue length before: ${voiceQueueRef.current.length}`);
+        
+        voiceQueueRef.current.push(msg);
+        
+        console.log(`[Voice] 📊 Queue length after: ${voiceQueueRef.current.length}`);
+        
+        // Dispatch event
+        if (typeof window !== "undefined") {
+          console.log(`[Voice] 🚀 Dispatching playVoice event`);
+          window.dispatchEvent(new Event("playVoice"));
         }
       });
 
       await ackCalls(toAck);
-      isInitialLoadRef.current = false;
-    } catch {}
-  }, [counters]);
+    } catch (err) {
+      console.error("Failed to check calls:", err);
+    }
+  }, [counters, voiceQueueRef]);
 
   const updateDepartmentTable = useCallback(async () => {
     try {
@@ -226,15 +233,73 @@ export function useQueueDisplay() {
       });
       const data = await res.json();
       if (data.status === "success") setDepartmentTickets(data.tickets);
-    } catch {}
+    } catch (err) {
+      console.error("Failed to update department table:", err);
+    }
   }, []);
 
+  // Initialize volume and layout + listen for ticket calls
+  useEffect(() => {
+    const savedVolume = localStorage.getItem("videoVolume");
+    const savedLayout = localStorage.getItem("displayLayout");
+    const volumeToSet = savedVolume ? parseInt(savedVolume) : 70;
+    const layoutToSet = (savedLayout as DisplayLayout) || ("design1" as DisplayLayout);
+
+    setVideoVolume(volumeToSet);
+    setDisplayLayout(layoutToSet);
+
+    let fallbackInterval: NodeJS.Timeout | null = null;
+
+    try {
+      channelRef.current = new BroadcastChannel("video-volume");
+      channelRef.current.onmessage = (event) => {
+        if (event.data.type === "VOLUME_CHANGE") setVideoVolume(event.data.volume);
+        if (event.data.type === "LAYOUT_CHANGE") {
+          setDisplayLayout(event.data.layout as DisplayLayout);
+          videoTriggerRef.current += 1;
+        }
+      };
+
+      // Listen for instant ticket call notifications
+      ticketChannelRef.current = new BroadcastChannel("ticket-called");
+      ticketChannelRef.current.onmessage = (event) => {
+        if (event.data.type === "TICKET_CALLED") {
+          console.log("[Display] 🎟️ Instant ticket notification received");
+          checkCalls();
+        }
+      };
+    } catch {
+      fallbackInterval = setInterval(() => {
+        const v = localStorage.getItem("videoVolume");
+        const l = localStorage.getItem("displayLayout");
+        if (v) setVideoVolume((prev) => (prev !== parseInt(v) ? parseInt(v) : prev));
+        if (l && l !== displayLayout) {
+          setDisplayLayout(l as DisplayLayout);
+          videoTriggerRef.current += 1;
+        }
+      }, 500);
+    }
+
+    return () => {
+      if (fallbackInterval) clearInterval(fallbackInterval);
+      if (channelRef.current) channelRef.current.close();
+      if (ticketChannelRef.current) ticketChannelRef.current.close();
+    };
+  }, [displayLayout, checkCalls]);
+
+  // Setup intervals
   useEffect(() => {
     if (!counters.length) return;
+    
+    console.log("[Voice] 🔧 Setting up intervals with", counters.length, "counters");
+    
     checkCalls();
     updateDepartmentTable();
-    const callInterval = setInterval(checkCalls, 3000);
+    
+    // Fast polling for real-time updates
+    const callInterval = setInterval(checkCalls, 500);
     const deptInterval = setInterval(updateDepartmentTable, 1000);
+    
     return () => {
       clearInterval(callInterval);
       clearInterval(deptInterval);
@@ -253,6 +318,6 @@ export function useQueueDisplay() {
     displayLayout,
     voiceQueueRef,
     isVoicePlayingRef,
-    videoTriggerRef, // Return this so page can use it as key
+    videoTriggerRef,
   };
 }

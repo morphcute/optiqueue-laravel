@@ -4,6 +4,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/ui/theme-provider";
 import { SessionProvider } from "next-auth/react";
 import { auth } from "@/auth";
+import Script from "next/script"; // Import Script component
 
 export const metadata: Metadata = {
   title: "OptiQueue",
@@ -23,6 +24,7 @@ export default async function RootLayout({
         <SessionProvider session={session}>
           <ThemeProvider>{children}</ThemeProvider>
         </SessionProvider>
+        
       </body>
     </html>
   );

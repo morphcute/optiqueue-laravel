@@ -83,6 +83,18 @@ function CallWindowContent() {
 
   const hasRequiredIds = ids.usersID > 0 && ids.counterID > 0;
 
+  // 🚀 NEW: Notify display screens instantly
+  const notifyDisplays = useCallback(() => {
+    try {
+      const channel = new BroadcastChannel('ticket-called');
+      channel.postMessage({ type: 'TICKET_CALLED', timestamp: Date.now() });
+      channel.close();
+      console.log('[Counter] Ticket called event broadcasted to displays');
+    } catch (err) {
+      console.warn('[Counter] BroadcastChannel not supported:', err);
+    }
+  }, []);
+
   const ticketsPerMinute = useMemo(() => {
     if (sessionTime === 0) return 0;
     return Math.round((served / (sessionTime / 60)) * 10) / 10;
@@ -381,6 +393,9 @@ function CallWindowContent() {
         playSound('call');
         toast.success("Ticket called successfully!");
         
+        // 🚀 INSTANT NOTIFICATION TO DISPLAY
+        notifyDisplays();
+        
         if ((served + 1) % 10 === 0) {
           toast.success(`🎉 Milestone: ${served + 1} tickets served!`, { duration: 4000 });
         }
@@ -395,7 +410,7 @@ function CallWindowContent() {
       toast.error("Network error - please try again");
       playSound('error');
     }
-  }, [hasRequiredIds, ids.counterID, ids.usersID, selectedService, served, playSound]);
+  }, [hasRequiredIds, ids.counterID, ids.usersID, selectedService, served, playSound, notifyDisplays]);
 
   const markAsMissed = useCallback(async () => {
     if (!queueId) return;
@@ -473,6 +488,10 @@ function CallWindowContent() {
         setTimeout(() => setPulseAnimation(false), 600);
         playSound('recall');
         toast.success("Ticket recalled");
+        
+        // 🚀 INSTANT NOTIFICATION TO DISPLAY
+        notifyDisplays();
+        
         return;
       }
 
@@ -483,7 +502,7 @@ function CallWindowContent() {
       toast.error("Network error - please try again");
       playSound('error');
     }
-  }, [queueId, times, userid, counterid, markAsMissed, playSound]);
+  }, [queueId, times, userid, counterid, markAsMissed, playSound, notifyDisplays]);
 
   const handleNowServingTransfer = useCallback(async (serviceId: string) => {
     const match = nowServing.match(/^([A-Za-z]+)(\d+)$/);
@@ -628,7 +647,6 @@ function CallWindowContent() {
           isCallNextDisabled={isOnBreak}
         />
 
-        {/* Break Time Button with all required props */}
         {hasRequiredIds && (
           <BreakTimeButton
             counterId={ids.counterID}
