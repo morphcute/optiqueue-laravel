@@ -73,6 +73,9 @@ function CallWindowContent() {
   const [isOnBreak, setIsOnBreak] = useState(false);
   const [breakEndTime, setBreakEndTime] = useState<Date | null>(null);
 
+  // 🚀 NEW: Loading state for better UX
+  const [isCallingTicket, setIsCallingTicket] = useState(false);
+
   const ids = useMemo(
     () => ({
       usersID: userid ? Number(userid) : 0,
@@ -83,13 +86,21 @@ function CallWindowContent() {
 
   const hasRequiredIds = ids.usersID > 0 && ids.counterID > 0;
 
-  // 🚀 NEW: Notify display screens instantly
-  const notifyDisplays = useCallback(() => {
+  // 🚀 ENHANCED: Notify display screens instantly with ticket data
+  const notifyDisplays = useCallback((ticketData?: { 
+    counterID: number; 
+    ticketNumber: string; 
+    queueId: number;
+  }) => {
     try {
       const channel = new BroadcastChannel('ticket-called');
-      channel.postMessage({ type: 'TICKET_CALLED', timestamp: Date.now() });
+      channel.postMessage({ 
+        type: 'TICKET_CALLED', 
+        timestamp: Date.now(),
+        ...ticketData
+      });
       channel.close();
-      console.log('[Counter] Ticket called event broadcasted to displays');
+      console.log('[Counter] Ticket called event broadcasted to displays', ticketData);
     } catch (err) {
       console.warn('[Counter] BroadcastChannel not supported:', err);
     }
@@ -209,11 +220,11 @@ function CallWindowContent() {
         case ' ':
         case 'enter':
           e.preventDefault();
-          handleCallNext();
+          if (!isCallingTicket) handleCallNext();
           break;
         case 'r':
           e.preventDefault();
-          handleCallAgain();
+          if (!isCallingTicket) handleCallAgain();
           break;
         case 't':
           e.preventDefault();
@@ -240,7 +251,7 @@ function CallWindowContent() {
 
     window.addEventListener('keydown', handleKeyPress);
     return () => window.removeEventListener('keydown', handleKeyPress);
-  }, [nowServing, showStats]);
+  }, [nowServing, showStats, isCallingTicket]);
 
   // Fetch departments
   useEffect(() => {
@@ -342,6 +353,7 @@ function CallWindowContent() {
     return () => clearInterval(interval);
   }, [counterid]);
 
+  // 🚀 OPTIMIZED: Instant UI update with optimistic rendering
   const handleCallNext = useCallback(async () => {
     if (!hasRequiredIds) {
       toast.error("Missing user or counter ID");
@@ -349,7 +361,19 @@ function CallWindowContent() {
       return;
     }
 
+    if (isCallingTicket) return; // Prevent double-clicks
+
+    // 🚀 STEP 1: INSTANT UI UPDATE (Optimistic)
+    setIsCallingTicket(true);
+    setNowServing("Calling...");
+    setPulseAnimation(true);
+    playSound('call');
+
     try {
+      // 🚀 STEP 2: API Call with minimal timeout
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000); // 10s timeout
+
       const res = await fetch("/api/queue/call", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -358,59 +382,94 @@ function CallWindowContent() {
           counterid: ids.counterID,
           serviceid: selectedService ? Number(selectedService) : null,
         }),
+        signal: controller.signal,
       });
+
+      clearTimeout(timeoutId);
 
       const data = await res.json().catch(() => null);
 
       if (!res.ok) {
+        // Revert optimistic update
+        setNowServing("");
+        setPulseAnimation(false);
+        setIsCallingTicket(false);
         toast.error(data?.message || `Error calling ticket (${res.status})`);
         playSound('error');
         return;
       }
 
       if (data?.status === "empty") {
+        setNowServing("");
+        setPulseAnimation(false);
+        setIsCallingTicket(false);
         toast("No tickets in queue", { icon: "ℹ️" });
         return;
       }
 
       if (data?.status === "success") {
-        setQueueId(data.queueid);
-
+        // 🚀 STEP 3: Update with real data
         const full =
           data.FullTicketNumber ??
           (data.Prefix ? `${data.Prefix}${data.TicketNumber}` : data.TicketNumber);
 
+        setQueueId(data.queueid);
         setNowServing(full || "N/A");
         setTimes(3);
-        setPulseAnimation(true);
-        setTimeout(() => setPulseAnimation(false), 1000);
         
         setRecentTickets((prev) => [
           { number: full, time: 'just now', timestamp: Date.now() },
           ...prev.slice(0, 4)
         ]);
         
-        playSound('call');
         toast.success("Ticket called successfully!");
         
-        // 🚀 INSTANT NOTIFICATION TO DISPLAY
-        notifyDisplays();
+        // 🚀 STEP 4: INSTANT BROADCAST TO DISPLAYS with ticket data
+        notifyDisplays({
+          counterID: ids.counterID,
+          ticketNumber: full,
+          queueId: data.queueid
+        });
         
         if ((served + 1) % 10 === 0) {
           toast.success(`🎉 Milestone: ${served + 1} tickets served!`, { duration: 4000 });
         }
         
+        setIsCallingTicket(false);
         return;
       }
 
+      // Handle retry status
+      if (data?.status === "retry") {
+        toast.error(data.message || "Ticket was just taken. Retrying...");
+        setNowServing("");
+        setPulseAnimation(false);
+        setIsCallingTicket(false);
+        // Auto-retry once
+        setTimeout(() => handleCallNext(), 500);
+        return;
+      }
+
+      setNowServing("");
+      setPulseAnimation(false);
+      setIsCallingTicket(false);
       toast.error(data?.message || "Failed to call ticket");
       playSound('error');
-    } catch (err) {
-      console.error("Failed to call next:", err);
-      toast.error("Network error - please try again");
+    } catch (err: any) {
+      // Revert optimistic update
+      setNowServing("");
+      setPulseAnimation(false);
+      setIsCallingTicket(false);
+      
+      if (err.name === 'AbortError') {
+        toast.error("Request timeout - please try again");
+      } else {
+        console.error("Failed to call next:", err);
+        toast.error("Network error - please try again");
+      }
       playSound('error');
     }
-  }, [hasRequiredIds, ids.counterID, ids.usersID, selectedService, served, playSound, notifyDisplays]);
+  }, [hasRequiredIds, ids.counterID, ids.usersID, selectedService, served, playSound, notifyDisplays, isCallingTicket]);
 
   const markAsMissed = useCallback(async () => {
     if (!queueId) return;
@@ -440,6 +499,7 @@ function CallWindowContent() {
     }
   }, [queueId, handleCallNext, playSound]);
 
+  // 🚀 OPTIMIZED: Call again with instant feedback
   const handleCallAgain = useCallback(async () => {
     if (!queueId) {
       toast.error("No ticket is currently being served");
@@ -453,6 +513,10 @@ function CallWindowContent() {
       await markAsMissed();
       return;
     }
+
+    // 🚀 INSTANT FEEDBACK
+    setPulseAnimation(true);
+    playSound('recall');
 
     try {
       const payload = {
@@ -470,6 +534,7 @@ function CallWindowContent() {
       const data = await res.json().catch(() => null);
 
       if (!res.ok) {
+        setPulseAnimation(false);
         toast.error(data?.message || `Error recalling ticket (${res.status})`);
         playSound('error');
         return;
@@ -484,25 +549,29 @@ function CallWindowContent() {
 
         if (full) setNowServing(full);
 
-        setPulseAnimation(true);
         setTimeout(() => setPulseAnimation(false), 600);
-        playSound('recall');
         toast.success("Ticket recalled");
         
         // 🚀 INSTANT NOTIFICATION TO DISPLAY
-        notifyDisplays();
+        notifyDisplays({
+          counterID: ids.counterID,
+          ticketNumber: full,
+          queueId: queueId
+        });
         
         return;
       }
 
+      setPulseAnimation(false);
       toast.error(data?.message || "Failed to recall ticket");
       playSound('error');
     } catch (err) {
       console.error("Failed to call again:", err);
+      setPulseAnimation(false);
       toast.error("Network error - please try again");
       playSound('error');
     }
-  }, [queueId, times, userid, counterid, markAsMissed, playSound, notifyDisplays]);
+  }, [queueId, times, userid, counterid, markAsMissed, playSound, notifyDisplays, ids.counterID]);
 
   const handleNowServingTransfer = useCallback(async (serviceId: string) => {
     const match = nowServing.match(/^([A-Za-z]+)(\d+)$/);
@@ -642,9 +711,9 @@ function CallWindowContent() {
           onCallNext={handleCallNext}
           onCallAgain={handleCallAgain}
           onTransfer={() => setShowTransferModal(true)}
-          isCallAgainDisabled={!queueId || isOnBreak}
+          isCallAgainDisabled={!queueId || isOnBreak || isCallingTicket}
           isTransferDisabled={!nowServing || isOnBreak}
-          isCallNextDisabled={isOnBreak}
+          isCallNextDisabled={isOnBreak || isCallingTicket}
         />
 
         {hasRequiredIds && (

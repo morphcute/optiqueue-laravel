@@ -28,6 +28,7 @@ export default function QueueDisplayPage() {
     playbackMode,
     voiceQueueRef,
     isVoicePlayingRef,
+    refreshDisplayData, // 🚀 Get refresh function from hook
   } = useQueueDisplay();
 
   const {
@@ -49,6 +50,43 @@ export default function QueueDisplayPage() {
 
   useVoiceAnnouncement(audioRef, videoRef, voiceQueueRef, isVoicePlayingRef);
 
+  // 🚀 REAL-TIME LISTENER: Additional direct listener in page (backup/redundancy)
+  useEffect(() => {
+    let channel: BroadcastChannel;
+    let isSubscribed = true;
+
+    const handleTicketCalled = (event: MessageEvent) => {
+      if (!isSubscribed) return;
+      
+      if (event.data.type === 'TICKET_CALLED') {
+        const latency = Date.now() - (event.data.timestamp || Date.now());
+        console.log(`[Page] 🔥 INSTANT UPDATE - Ticket called (latency: ${latency}ms)`);
+        console.log('[Page] Ticket data:', event.data);
+        
+        // 🚀 INSTANT REFRESH via hook's exposed function
+        if (refreshDisplayData) {
+          refreshDisplayData();
+        }
+      }
+    };
+
+    try {
+      channel = new BroadcastChannel('ticket-called');
+      channel.onmessage = handleTicketCalled;
+      console.log('[Page] 🎯 Page-level real-time listener activated');
+    } catch (err) {
+      console.warn('[Page] BroadcastChannel not supported:', err);
+    }
+
+    return () => {
+      isSubscribed = false;
+      if (channel) {
+        channel.close();
+        console.log('[Page] Page-level listener deactivated');
+      }
+    };
+  }, [refreshDisplayData]);
+
   // Debug: Log playback mode and videos
   useEffect(() => {
     console.log("[Page] 🎬 Playback Mode:", playbackMode);
@@ -58,13 +96,13 @@ export default function QueueDisplayPage() {
   // Debug: Log when queue changes
   useEffect(() => {
     if (voiceQueueRef.current.length > 0) {
-      console.log("[Page] Voice queue updated:", voiceQueueRef.current);
+      console.log("[Page] 🔊 Voice queue updated:", voiceQueueRef.current);
     }
   }, [voiceQueueRef.current.length]);
 
   // Debug: Log when displayData changes
   useEffect(() => {
-    console.log("[Page] Display data updated:", displayData);
+    console.log("[Page] 📊 Display data updated:", displayData);
   }, [displayData]);
 
   const layoutProps = {

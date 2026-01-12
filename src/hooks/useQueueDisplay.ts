@@ -1,3 +1,4 @@
+//src/hooks/useQueueDisplay.ts
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -31,6 +32,10 @@ export function useQueueDisplay() {
   
   // Track initialization - only skip FIRST batch
   const firstLoadCompleteRef = useRef(false);
+  
+  // 🚀 NEW: Debouncing and concurrent request prevention
+  const lastFetchRef = useRef<number>(0);
+  const isFetchingRef = useRef(false);
 
   // Update current time
   useEffect(() => {
@@ -138,8 +143,28 @@ export function useQueueDisplay() {
 
   const normalize = (s: string) => s.replace(/\s/g, "").trim().toLowerCase();
 
+  // 🚀 OPTIMIZED: Debounced call checking with concurrent request prevention
   const checkCalls = useCallback(async () => {
+    const now = Date.now();
+    
+    // 🚀 Prevent too frequent fetches (max 1 per 200ms)
+    if (now - lastFetchRef.current < 200) {
+      console.log('[Display] 🛑 Fetch debounced - too soon');
+      return;
+    }
+
+    // 🚀 Prevent concurrent fetches
+    if (isFetchingRef.current) {
+      console.log('[Display] 🛑 Fetch already in progress');
+      return;
+    }
+
+    isFetchingRef.current = true;
+    lastFetchRef.current = now;
+
     try {
+      const startTime = Date.now();
+      
       const res = await fetch(`/api/queue/display-calls?t=${Date.now()}`, {
         cache: "no-store",
         headers: {
@@ -147,7 +172,11 @@ export function useQueueDisplay() {
           'Pragma': 'no-cache'
         }
       });
+      
       const data = await res.json();
+      const duration = Date.now() - startTime;
+      
+      console.log(`[Display] ⚡ Fetched calls in ${duration}ms`);
 
       if (data.status !== "success" || !data.calls) return;
 
@@ -226,6 +255,8 @@ export function useQueueDisplay() {
       await ackCalls(toAck);
     } catch (err) {
       console.error("Failed to check calls:", err);
+    } finally {
+      isFetchingRef.current = false;
     }
   }, [counters, voiceQueueRef]);
 
@@ -240,6 +271,12 @@ export function useQueueDisplay() {
       console.error("Failed to update department table:", err);
     }
   }, []);
+
+  // 🚀 NEW: Expose manual refresh function
+  const refreshDisplayData = useCallback(() => {
+    console.log('[Display] 🔄 Manual refresh triggered');
+    return checkCalls();
+  }, [checkCalls]);
 
   // Initialize volume, layout, and playback mode + listen for broadcasts
   useEffect(() => {
@@ -281,15 +318,23 @@ export function useQueueDisplay() {
         }
       };
 
-      // Listen for instant ticket call notifications
+      // 🚀 OPTIMIZED: Listen for instant ticket call notifications
       ticketChannelRef.current = new BroadcastChannel("ticket-called");
       ticketChannelRef.current.onmessage = (event) => {
         if (event.data.type === "TICKET_CALLED") {
-          console.log("[Display] 🎟️ Instant ticket notification received");
+          const latency = Date.now() - (event.data.timestamp || Date.now());
+          console.log(`[Display] 🎟️ INSTANT ticket notification (latency: ${latency}ms)`);
+          
+          // 🚀 INSTANT REFRESH - bypasses debouncing for user-triggered calls
+          lastFetchRef.current = 0; // Reset debounce timer
           checkCalls();
         }
       };
-    } catch {
+
+      console.log('[Display] 🎯 BroadcastChannel listeners activated');
+    } catch (err) {
+      console.warn('[Display] BroadcastChannel not supported, using fallback:', err);
+      
       // Fallback for browsers without BroadcastChannel
       fallbackInterval = setInterval(() => {
         const v = localStorage.getItem("videoVolume");
@@ -315,17 +360,17 @@ export function useQueueDisplay() {
     };
   }, [displayLayout, playbackMode, checkCalls]);
 
-  // Setup intervals
+  // 🚀 OPTIMIZED: Reduced polling frequency (backup only, since we have real-time)
   useEffect(() => {
     if (!counters.length) return;
     
-    console.log("[Voice] 🔧 Setting up intervals with", counters.length, "counters");
+    console.log("[Display] 🔧 Setting up intervals with", counters.length, "counters");
     
     checkCalls();
     updateDepartmentTable();
     
-    // Fast polling for real-time updates
-    const callInterval = setInterval(checkCalls, 500);
+    // 🚀 REDUCED POLLING: Changed from 500ms to 2000ms (backup only)
+    const callInterval = setInterval(checkCalls, 2000);
     const deptInterval = setInterval(updateDepartmentTable, 1000);
     
     return () => {
@@ -348,5 +393,6 @@ export function useQueueDisplay() {
     voiceQueueRef,
     isVoicePlayingRef,
     videoTriggerRef,
+    refreshDisplayData, // 🚀 NEW: Expose for manual refresh
   };
 }

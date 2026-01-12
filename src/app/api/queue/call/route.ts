@@ -1,31 +1,25 @@
+// src/app/api/queue/call/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getTodayPhilippineRange } from "@/lib/day-range"; // ✅ ADD THIS
+import { getTodayPhilippineRange } from "@/lib/day-range";
 
 export const dynamic = "force-dynamic";
 
-async function callNextFromParams(params: {
-  usersID: number;
-  counterid: number;
-  serviceid?: string | null;
-}) {
-  const { usersID, counterid, serviceid } = params;
+// 🚀 OPTIMIZATION: Cache frequently accessed data
+const serviceCache = new Map<number, { assignedServices: number[]; timestamp: number }>();
+const CACHE_TTL = 5000; // 5 seconds
 
-  if (!usersID || !counterid) {
-    return NextResponse.json(
-      { status: "error", message: "Missing required parameters" },
-      { status: 400 },
-    );
+async function getCounterServices(counterid: number): Promise<number[]> {
+  const cached = serviceCache.get(counterid);
+  const now = Date.now();
+
+  if (cached && (now - cached.timestamp) < CACHE_TTL) {
+    return cached.assignedServices;
   }
 
-  // ✅ USE MANILA TIMEZONE
-  const { start: startOfDay, end: endOfDay } = getTodayPhilippineRange();
-
-  // 1) Load counter and all assigned services
   const counter = await prisma.counter.findUnique({
     where: { CountersID: counterid },
     select: {
-      CountersID: true,
       AssignedService: true,
       AssignedService1: true,
       AssignedService2: true,
@@ -35,10 +29,7 @@ async function callNextFromParams(params: {
   });
 
   if (!counter) {
-    return NextResponse.json(
-      { status: "error", message: "Counter not found" },
-      { status: 404 },
-    );
+    throw new Error("Counter not found");
   }
 
   const assignedServiceIds: number[] = [
@@ -49,147 +40,224 @@ async function callNextFromParams(params: {
     counter.AssignedService4,
   ].filter((id) => typeof id === "number" && id > 0);
 
-  if (assignedServiceIds.length === 0) {
+  serviceCache.set(counterid, { assignedServices: assignedServiceIds, timestamp: now });
+
+  return assignedServiceIds;
+}
+
+async function callNextFromParams(params: {
+  usersID: number;
+  counterid: number;
+  serviceid?: string | null;
+}) {
+  const startTime = Date.now();
+  const { usersID, counterid, serviceid } = params;
+
+  if (!usersID || !counterid) {
     return NextResponse.json(
-      { status: "error", message: "Counter has no assigned services" },
+      { status: "error", message: "Missing required parameters" },
       { status: 400 },
     );
   }
 
-  // 2) Determine the target service filter
-  let targetServiceId: number | null = null;
+  try {
+    // 🚀 OPTIMIZATION: Get Manila timezone range once
+    const { start: startOfDay, end: endOfDay } = getTodayPhilippineRange();
 
-  if (serviceid) {
-    const selectedServiceId = parseInt(serviceid, 10);
-    if (!assignedServiceIds.includes(selectedServiceId)) {
+    // 🚀 OPTIMIZATION: Use cached services
+    const assignedServiceIds = await getCounterServices(counterid);
+
+    if (assignedServiceIds.length === 0) {
       return NextResponse.json(
-        { status: "error", message: "Counter not assigned to this service" },
-        { status: 403 },
+        { status: "error", message: "Counter has no assigned services" },
+        { status: 400 },
       );
     }
-    targetServiceId = selectedServiceId;
-  }
 
-  // transaction + race safety
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const result = await prisma.$transaction(async (tx) => {
-      const nextQueue = await tx.queue.findFirst({
-        where: {
-          AND: [
-            // ✅ NOW USES MANILA TIMEZONE
+    // 🚀 OPTIMIZATION: Determine target service early
+    let targetServiceId: number | null = null;
+
+    if (serviceid) {
+      const selectedServiceId = parseInt(serviceid, 10);
+      if (!assignedServiceIds.includes(selectedServiceId)) {
+        return NextResponse.json(
+          { status: "error", message: "Counter not assigned to this service" },
+          { status: 403 },
+        );
+      }
+      targetServiceId = selectedServiceId;
+    }
+
+    // 🚀 OPTIMIZATION: Single transaction attempt with optimized query
+    const result = await prisma.$transaction(
+      async (tx) => {
+        // 🚀 Build optimized WHERE clause
+        const whereClause: any = {
+          CreatedDateTime: {
+            gte: startOfDay,
+            lt: endOfDay,
+          },
+          Called: 0,
+          Missed: 0,
+          canceled_by_user: false,
+        };
+
+        // Add service filter
+        if (targetServiceId) {
+          whereClause.OR = [
             {
-              CreatedDateTime: {
-                gte: startOfDay,
-                lt: endOfDay,
-              },
+              TransferredTicket: 0,
+              ServiceID: targetServiceId,
             },
-            targetServiceId
-              ? {
-                  OR: [
-                    {
-                      TransferredTicket: 0,
-                      ServiceID: targetServiceId,
-                    },
-                    {
-                      TransferredTicket: 1,
-                      TransferredServiceID: targetServiceId,
-                    },
-                  ],
-                }
-              : {
-                  OR: [
-                    {
-                      TransferredTicket: 0,
-                      ServiceID: { in: assignedServiceIds },
-                    },
-                    {
-                      TransferredTicket: 1,
-                      TransferredServiceID: { in: assignedServiceIds },
-                    },
-                  ],
-                },
-            { Called: 0 },
-            { Missed: 0 },
-            { canceled_by_user: false },
-          ],
-        },
-        orderBy: { QueueID: "asc" },
-        select: {
-          QueueID: true,
-          TicketNumber: true,
-          PreferredPrefix: true,
-          ServiceID: true,
-          TransferredTicket: true,
-          TransferredServiceID: true,
-        },
-      });
+            {
+              TransferredTicket: 1,
+              TransferredServiceID: targetServiceId,
+            },
+          ];
+        } else {
+          whereClause.OR = [
+            {
+              TransferredTicket: 0,
+              ServiceID: { in: assignedServiceIds },
+            },
+            {
+              TransferredTicket: 1,
+              TransferredServiceID: { in: assignedServiceIds },
+            },
+          ];
+        }
 
-      if (!nextQueue) return { kind: "empty" as const };
+        // 🚀 Find and lock the next ticket in one query
+        const nextQueue = await tx.queue.findFirst({
+          where: whereClause,
+          orderBy: { QueueID: "asc" },
+          select: {
+            QueueID: true,
+            TicketNumber: true,
+            PreferredPrefix: true,
+            ServiceID: true,
+            TransferredTicket: true,
+            TransferredServiceID: true,
+          },
+        });
 
-      const updated = await tx.queue.updateMany({
-        where: { QueueID: nextQueue.QueueID, Called: 0 },
-        data: { Called: 1 },
-      });
+        if (!nextQueue) {
+          return { kind: "empty" as const };
+        }
 
-      if (updated.count !== 1) return { kind: "race" as const };
+        // 🚀 Update with WHERE condition to prevent race conditions
+        const updated = await tx.queue.updateMany({
+          where: {
+            QueueID: nextQueue.QueueID,
+            Called: 0, // Only update if still not called
+          },
+          data: {
+            Called: 1,
+          },
+        });
 
-      await tx.call.create({
-        data: {
-          QueueID: nextQueue.QueueID,
-          CountersID: counterid,
-          UsersID: usersID,
-          CalledDateTime: new Date(),
-        },
-        select: { CallID: true },
-      });
+        if (updated.count !== 1) {
+          return { kind: "race" as const };
+        }
 
-      const fullTicket = `${nextQueue.PreferredPrefix ?? ""}${
-        nextQueue.TicketNumber
-      }`;
+        // 🚀 Create call record
+        await tx.call.create({
+          data: {
+            QueueID: nextQueue.QueueID,
+            CountersID: counterid,
+            UsersID: usersID,
+            CalledDateTime: new Date(),
+          },
+          select: { CallID: true },
+        });
 
-      const effectiveServiceId =
-        nextQueue.TransferredTicket === 1 &&
-        nextQueue.TransferredServiceID !== null
-          ? nextQueue.TransferredServiceID
-          : nextQueue.ServiceID;
+        const fullTicket = `${nextQueue.PreferredPrefix ?? ""}${nextQueue.TicketNumber}`;
 
-      return {
-        kind: "success" as const,
-        queueid: nextQueue.QueueID,
-        TicketNumber: nextQueue.TicketNumber,
-        Prefix: nextQueue.PreferredPrefix,
-        FullTicketNumber: fullTicket,
-        EffectiveServiceID: effectiveServiceId,
-      };
-    });
+        const effectiveServiceId =
+          nextQueue.TransferredTicket === 1 && nextQueue.TransferredServiceID !== null
+            ? nextQueue.TransferredServiceID
+            : nextQueue.ServiceID;
+
+        return {
+          kind: "success" as const,
+          queueid: nextQueue.QueueID,
+          TicketNumber: nextQueue.TicketNumber,
+          Prefix: nextQueue.PreferredPrefix,
+          FullTicketNumber: fullTicket,
+          EffectiveServiceID: effectiveServiceId,
+        };
+      },
+      {
+        maxWait: 5000, // 5 second max wait
+        timeout: 10000, // 10 second timeout
+        isolationLevel: "ReadCommitted", // Faster than default
+      }
+    );
+
+    const duration = Date.now() - startTime;
+    console.log(`[PERFORMANCE] Call ticket took ${duration}ms`);
 
     if (result.kind === "success") {
-      return NextResponse.json({
-        status: "success",
-        queueid: result.queueid,
-        TicketNumber: result.TicketNumber,
-        Prefix: result.Prefix,
-        FullTicketNumber: result.FullTicketNumber,
-        EffectiveServiceID: result.EffectiveServiceID,
-        message: "Ticket called successfully",
-      });
+      return NextResponse.json(
+        {
+          status: "success",
+          queueid: result.queueid,
+          TicketNumber: result.TicketNumber,
+          Prefix: result.Prefix,
+          FullTicketNumber: result.FullTicketNumber,
+          EffectiveServiceID: result.EffectiveServiceID,
+          message: "Ticket called successfully",
+          _perf: duration, // Debug info
+        },
+        {
+          headers: {
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+          },
+        }
+      );
     }
 
     if (result.kind === "empty") {
       return NextResponse.json(
         { status: "empty", message: "No tickets in queue" },
-        { status: 200 },
+        { status: 200 }
       );
     }
-  }
 
-  return NextResponse.json(
-    {
-      status: "retry",
-      message: "Next ticket was just taken. Please try again.",
-    },
-    { status: 409 },
-  );
+    if (result.kind === "race") {
+      return NextResponse.json(
+        {
+          status: "retry",
+          message: "Ticket was just called by another counter. Please try again.",
+        },
+        { status: 409 }
+      );
+    }
+
+    return NextResponse.json(
+      { status: "error", message: "Unknown error occurred" },
+      { status: 500 }
+    );
+  } catch (error: any) {
+    const duration = Date.now() - startTime;
+    console.error(`[ERROR] Call ticket failed after ${duration}ms:`, error);
+
+    if (error.message === "Counter not found") {
+      return NextResponse.json(
+        { status: "error", message: "Counter not found" },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json(
+      {
+        status: "error",
+        message: "Failed to call ticket",
+        details: process.env.NODE_ENV === "development" ? error.message : undefined,
+      },
+      { status: 500 }
+    );
+  }
 }
 
 export async function GET(req: NextRequest) {
@@ -204,7 +272,7 @@ export async function GET(req: NextRequest) {
     console.error("Error calling ticket:", error);
     return NextResponse.json(
       { status: "error", message: "Failed to call ticket" },
-      { status: 500 },
+      { status: 500 }
     );
   }
 }
@@ -225,7 +293,7 @@ export async function POST(req: NextRequest) {
     console.error("Error calling ticket:", error);
     return NextResponse.json(
       { status: "error", message: "Failed to call ticket" },
-      { status: 500 },
+      { status: 500 }
     );
   }
 }
