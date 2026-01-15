@@ -1,6 +1,7 @@
 // src/app/api/queue/public-status/route.ts
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getManilaDayBounds, getManilaTimeString } from "@/utils/time";
 
 export const dynamic = "force-dynamic";
 
@@ -12,26 +13,14 @@ function formatTicketNumber(ticketNumber: string | number, prefix: string): stri
 
 export async function GET() {
   try {
-    // Today range
-    const now = new Date();
-    const startOfDay = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-      0,
-      0,
-      0,
-      0,
-    );
-    const endOfDay = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-      23,
-      59,
-      59,
-      999,
-    );
+    // Use Manila timezone day bounds
+    const { startOfDay, endOfDay } = getManilaDayBounds();
+
+    console.log("📅 Manila Day Bounds:", {
+      start: startOfDay.toISOString(),
+      end: endOfDay.toISOString(),
+      manilaTime: getManilaTimeString(),
+    });
 
     // Get all departments with their services
     const departments = await prisma.department.findMany({
@@ -206,7 +195,7 @@ export async function GET() {
       {
         status: "success",
         departments: departmentsWithQueues,
-        timestamp: new Date().toISOString(),
+        timestamp: getManilaTimeString(), // ✅ Now returns Manila time
       },
       {
         headers: {
