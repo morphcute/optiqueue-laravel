@@ -48,7 +48,7 @@ function CounterCardWithBreak({
   isBlinking: boolean;
   totalCounters: number;
 }) {
-  // 🔹 Text sizes based on how many counters exist
+  // Text sizes based on how many counters exist
   const counterNumSize =
     totalCounters <= 4 ? "text-3xl" : totalCounters <= 6 ? "text-2xl" : "text-xl";
 
@@ -61,7 +61,8 @@ function CounterCardWithBreak({
   const breakTitleSize =
     totalCounters <= 4 ? "text-2xl" : totalCounters <= 6 ? "text-xl" : "text-lg";
 
-  const outerPadding = totalCounters >= 7 ? "p-4" : "p-5";
+  // Keep padding constant so zoom scales uniformly
+  const outerPadding = "p-4";
 
   if (onBreak) {
     return (
@@ -70,7 +71,7 @@ function CounterCardWithBreak({
       >
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,_rgba(251,146,60,0.1)_1px,_transparent_1px)] bg-[length:20px_20px]" />
 
-        <div className="relative z-10 flex h-full flex-col justify-between">
+        <div className="relative z-10 flex h-full flex-col gap-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-white shadow-lg">
               <span className="text-xs font-bold uppercase tracking-wide">
@@ -81,7 +82,7 @@ function CounterCardWithBreak({
             <Coffee className="h-8 w-8 animate-coffee-blink text-orange-600" />
           </div>
 
-          <div className="mt-2 flex flex-col items-center justify-center rounded-xl border border-orange-300 bg-white/80 px-4 py-4 shadow-inner backdrop-blur-sm">
+          <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-orange-300 bg-white/80 px-4 py-4 shadow-inner backdrop-blur-sm">
             <p className={`${breakTitleSize} font-black uppercase tracking-wider text-orange-600`}>
               On Break
             </p>
@@ -93,7 +94,7 @@ function CounterCardWithBreak({
           </div>
 
           {timeRemaining && (
-            <div className="mt-2 flex items-center justify-center gap-2 rounded-lg border border-orange-300 bg-orange-200/70 px-4 py-2">
+            <div className="flex items-center justify-center gap-2 rounded-lg border border-orange-300 bg-orange-200/70 px-4 py-2">
               <Clock className="h-5 w-5 text-orange-700" />
               <div className="flex items-baseline gap-2">
                 <p className="text-xs font-bold uppercase text-orange-700">
@@ -262,37 +263,37 @@ export default function Design2Layout({
             </div>
 
             <div className="flex-1 overflow-hidden bg-slate-50/50 p-4">
-  <div
-    className={`grid h-full w-full gap-4 auto-rows-fr ${
-      totalCounters <= 2
-        ? "grid-cols-1"
-        : totalCounters <= 8
-        ? "grid-cols-2"   // 3–8 counters → 2 columns → 2,2,1 / 2,2,2 / 2,2,2,1 / 2,2,2,2
-        : "grid-cols-3"   // 9+ counters → 3 columns → 3,3,3,...
-    }`}
-  >
-    {counters.map((counter, index) => {
-      const service = displayData[index]?.service || "—";
-      const ticket = displayData[index]?.ticket || "";
-      const onBreak =
-        isCounterOnBreak?.(counter.CountersID) || false;
-      const breakInfo =
-        getCounterBreakInfo?.(counter.CountersID) || null;
-      const timeRemaining =
-        getBreakTimeRemaining?.(counter.CountersID) || "";
+              <div
+                className={`grid h-full w-full gap-4 auto-rows-fr ${
+                  totalCounters <= 2
+                    ? "grid-cols-1"
+                    : totalCounters <= 8
+                    ? "grid-cols-2" // 3–8 → 2 columns (2,2,1 / 2,2,2 / 2,2,2,1 / 2,2,2,2)
+                    : "grid-cols-3" // 9+ → 3 columns (3,3,3,…)
+                }`}
+              >
+                {counters.map((counter, index) => {
+                  const service = displayData[index]?.service || "—";
+                  const ticket = displayData[index]?.ticket || "";
+                  const onBreak =
+                    isCounterOnBreak?.(counter.CountersID) || false;
+                  const breakInfo =
+                    getCounterBreakInfo?.(counter.CountersID) || null;
+                  const timeRemaining =
+                    getBreakTimeRemaining?.(counter.CountersID) || "";
 
-      return (
-        <CounterCardWithBreak
-          key={counter.CountersID}
-          counter={counter}
-          index={index}
-          service={service}
-          ticket={ticket}
-          onBreak={onBreak}
-          breakInfo={breakInfo}
-          timeRemaining={timeRemaining}
-          isBlinking={!!blinkTickets[index]}
-          totalCounters={totalCounters}
+                  return (
+                    <CounterCardWithBreak
+                      key={counter.CountersID}
+                      counter={counter}
+                      index={index}
+                      service={service}
+                      ticket={ticket}
+                      onBreak={onBreak}
+                      breakInfo={breakInfo}
+                      timeRemaining={timeRemaining}
+                      isBlinking={!!blinkTickets[index]}
+                      totalCounters={totalCounters}
                     />
                   );
                 })}
