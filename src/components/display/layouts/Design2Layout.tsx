@@ -48,59 +48,57 @@ function CounterCardWithBreak({
   isBlinking: boolean;
   totalCounters: number;
 }) {
-  // Text sizes based on how many counters exist
   const counterNumSize =
-    totalCounters <= 4 ? "text-3xl" : totalCounters <= 6 ? "text-2xl" : "text-xl";
-
-  const ticketSize =
-    totalCounters <= 4 ? "text-4xl" : totalCounters <= 6 ? "text-3xl" : "text-2xl";
-
-  const serviceSize =
-    totalCounters <= 4 ? "text-base" : totalCounters <= 6 ? "text-sm" : "text-xs";
-
-  const breakTitleSize =
     totalCounters <= 4 ? "text-2xl" : totalCounters <= 6 ? "text-xl" : "text-lg";
 
-  // Keep padding constant so zoom scales uniformly
-  const outerPadding = "p-4";
+  const ticketSize =
+    totalCounters <= 4 ? "text-3xl" : totalCounters <= 6 ? "text-2xl" : "text-xl";
+
+  const serviceSize =
+    totalCounters <= 4 ? "text-sm" : totalCounters <= 6 ? "text-xs" : "text-[11px]";
+
+  const breakTitleSize =
+    totalCounters <= 4 ? "text-xl" : totalCounters <= 6 ? "text-lg" : "text-base";
+
+  const outerPadding = "p-3";
 
   if (onBreak) {
     return (
       <div
         className={`relative flex h-full flex-col justify-between overflow-hidden rounded-xl border-2 border-orange-400 bg-gradient-to-br from-orange-100 via-orange-50 to-orange-100 shadow-xl ${outerPadding}`}
       >
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,_rgba(251,146,60,0.1)_1px,_transparent_1px)] bg-[length:20px_20px]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,_rgba(251,146,60,0.08)_1px,_transparent_1px)] bg-[length:18px_18px]" />
 
-        <div className="relative z-10 flex h-full flex-col gap-3">
+        <div className="relative z-10 flex h-full flex-col gap-2">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-white shadow-lg">
-              <span className="text-xs font-bold uppercase tracking-wide">
+            <div className="flex items-center gap-2 rounded-lg bg-orange-500 px-3 py-1.5 text-white shadow-md">
+              <span className="text-[11px] font-bold uppercase tracking-wide">
                 Counter
               </span>
               <span className={`${counterNumSize} font-black`}>{index + 1}</span>
             </div>
-            <Coffee className="h-8 w-8 animate-coffee-blink text-orange-600" />
+            <Coffee className="h-6 w-6 animate-coffee-blink text-orange-600" />
           </div>
 
-          <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-orange-300 bg-white/80 px-4 py-4 shadow-inner backdrop-blur-sm">
+          <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-orange-300 bg-white/85 px-3 py-3 shadow-inner backdrop-blur-sm">
             <p className={`${breakTitleSize} font-black uppercase tracking-wider text-orange-600`}>
               On Break
             </p>
             {breakInfo?.breakReason && (
-              <p className="mt-1 w-full truncate text-center text-sm font-bold uppercase text-orange-700">
+              <p className="mt-1 w-full truncate text-center text-xs font-semibold uppercase text-orange-700">
                 {breakInfo.breakReason}
               </p>
             )}
           </div>
 
           {timeRemaining && (
-            <div className="flex items-center justify-center gap-2 rounded-lg border border-orange-300 bg-orange-200/70 px-4 py-2">
-              <Clock className="h-5 w-5 text-orange-700" />
-              <div className="flex items-baseline gap-2">
-                <p className="text-xs font-bold uppercase text-orange-700">
+            <div className="flex items-center justify-center gap-2 rounded-lg border border-orange-300 bg-orange-200/80 px-3 py-1.5">
+              <Clock className="h-4 w-4 text-orange-700" />
+              <div className="flex items-baseline gap-1.5">
+                <p className="text-[11px] font-bold uppercase text-orange-700">
                   Returns in
                 </p>
-                <p className="font-mono text-2xl font-black text-orange-900">
+                <p className="font-mono text-lg font-black text-orange-900">
                   {timeRemaining}
                 </p>
               </div>
@@ -115,10 +113,10 @@ function CounterCardWithBreak({
     <div
       className={`relative flex h-full flex-col justify-between overflow-hidden rounded-xl border-2 border-purple-400 bg-gradient-to-br from-purple-100 via-purple-50 to-indigo-50 shadow-xl ${outerPadding}`}
     >
-      <div className="relative z-10 flex h-full flex-col justify-between">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex-shrink-0 rounded-lg bg-gradient-to-br from-purple-600 to-indigo-600 px-4 py-2 shadow-lg">
-            <div className="mb-1 leading-none text-xs font-bold uppercase tracking-wide text-purple-100">
+      <div className="relative z-10 flex h-full flex-col justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex-shrink-0 rounded-lg bg-gradient-to-br from-purple-600 to-indigo-600 px-3 py-1.5 shadow-md">
+            <div className="mb-0.5 leading-none text-[11px] font-bold uppercase tracking-wide text-purple-100">
               Counter
             </div>
             <div
@@ -127,8 +125,8 @@ function CounterCardWithBreak({
               {index + 1}
             </div>
           </div>
-          <div className="min-w-0 flex-1 rounded-lg border border-purple-300 bg-white/70 px-3 py-2">
-            <div className="mb-1 leading-none text-xs font-bold uppercase tracking-wide text-purple-700">
+          <div className="min-w-0 flex-1 rounded-lg border border-purple-300 bg-white/75 px-3 py-1.5">
+            <div className="mb-0.5 leading-none text-[11px] font-bold uppercase tracking-wide text-purple-700">
               Service
             </div>
             <div className={`truncate ${serviceSize} font-bold text-purple-900`}>
@@ -138,14 +136,14 @@ function CounterCardWithBreak({
         </div>
 
         <div
-          className={`mt-3 flex flex-col items-center justify-center rounded-xl border-2 px-4 py-5 shadow-inner transition-all duration-300 ${
+          className={`flex flex-1 flex-col items-center justify-center rounded-xl border-2 px-3 py-3 shadow-inner transition-all duration-300 ${
             isBlinking
               ? "bg-purple-600 border-purple-700"
-              : "bg-white/80 border-purple-300"
+              : "bg-white/85 border-purple-300"
           }`}
         >
           <div
-            className={`mb-2 text-sm font-bold uppercase tracking-wide transition-colors ${
+            className={`mb-1 text-xs font-bold uppercase tracking-wide transition-colors ${
               isBlinking ? "text-purple-100" : "text-purple-600"
             }`}
           >
@@ -153,7 +151,7 @@ function CounterCardWithBreak({
           </div>
           <div
             id={`prionumber-${index}`}
-            className={`${ticketSize} font-black tracking-[0.2em] transition-all duration-300 ${
+            className={`${ticketSize} font-black tracking-[0.18em] transition-all duration-300 ${
               isBlinking
                 ? "scale-110 animate-ticket-blink text-white"
                 : "text-purple-900"
@@ -240,7 +238,7 @@ export default function Design2Layout({
 
       <div className="flex flex-1 gap-4 overflow-hidden p-4">
         {/* Left Column */}
-        <div className="flex h-full w-[40%] flex-col gap-4">
+        <div className="flex w-[40%] flex-col gap-4">
           <VideoPlayer
             videoRef={videoRef}
             videos={videos}
@@ -254,7 +252,7 @@ export default function Design2Layout({
         </div>
 
         {/* Right Column (Service Status Grid) */}
-        <div className="h-full w-[60%] overflow-hidden">
+        <div className="flex w-[60%] flex-col overflow-hidden">
           <div className="flex h-full flex-col overflow-hidden rounded-2xl border-4 border-purple-500 bg-white shadow-2xl">
             <div className="border-b-2 border-purple-100 bg-slate-50 px-4 py-2">
               <h2 className="text-center text-sm font-black uppercase tracking-[0.3em] text-purple-800">
@@ -262,14 +260,14 @@ export default function Design2Layout({
               </h2>
             </div>
 
-            <div className="flex-1 overflow-hidden bg-slate-50/50 p-4">
+            <div className="flex-1 bg-slate-50/50 p-4">
               <div
-                className={`grid h-full w-full gap-4 auto-rows-fr ${
+                className={`grid h-full w-full gap-3 ${
                   totalCounters <= 2
-                    ? "grid-cols-1"
+                    ? "grid-cols-1 auto-rows-fr"
                     : totalCounters <= 8
-                    ? "grid-cols-2" // 3–8 → 2 columns (2,2,1 / 2,2,2 / 2,2,2,1 / 2,2,2,2)
-                    : "grid-cols-3" // 9+ → 3 columns (3,3,3,…)
+                    ? "grid-cols-2 grid-rows-4"
+                    : "grid-cols-3 auto-rows-fr"
                 }`}
               >
                 {counters.map((counter, index) => {
