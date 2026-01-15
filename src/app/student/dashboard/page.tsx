@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { checkAndResetCredits } from "@/lib/reset-credits";
+import { CreditResetCountdown } from "@/components/credit-reset-countdown";
 import {
   Card,
   CardHeader,
@@ -19,19 +20,24 @@ import { ChatSupport } from "@/components/student/chat-support";
 import { auth } from "@/auth";
 import { StudentDashboardClient } from "./student-dashboard-client";
 
+
 export const metadata: Metadata = {
   title: "Student Dashboard | OptiQueue",
 };
 
+
 export const dynamic = "force-dynamic";
+
 
 // Get current user from NextAuth session
 async function getCurrentUser() {
   const session = await auth();
 
+
   if (!session?.user?.email) {
     redirect("/");
   }
+
 
   const user = await prisma.user.findFirst({
     where: {
@@ -40,17 +46,21 @@ async function getCurrentUser() {
     },
   });
 
+
   if (!user) {
     redirect("/");
   }
+
 
   const normalizedRole = user.Role.toUpperCase();
   if (normalizedRole !== "STUDENT") {
     redirect("/dashboard");
   }
 
+
   return user;
 }
+
 
 // Fetch recent tickets for this student (include queue for prefix)
 async function getStudentTickets(userId: number) {
@@ -68,8 +78,10 @@ async function getStudentTickets(userId: number) {
     take: 50,
   });
 
+
   return tickets;
 }
+
 
 // Get queue statistics for insights (weekly)
 async function getQueueInsights(userId: number) {
@@ -78,12 +90,14 @@ async function getQueueInsights(userId: number) {
   startOfWeek.setDate(now.getDate() - now.getDay());
   startOfWeek.setHours(0, 0, 0, 0);
 
+
   const weeklyTickets = await prisma.studentTicket.count({
     where: {
       userId,
       createdAt: { gte: startOfWeek },
     },
   });
+
 
   const departmentStats = await prisma.studentTicket.groupBy({
     by: ["departmentName"],
@@ -93,11 +107,13 @@ async function getQueueInsights(userId: number) {
     take: 1,
   });
 
+
   return {
     weeklyTickets,
     favoriteLocation: departmentStats[0]?.departmentName || "N/A",
   };
 }
+
 
 // Derive totals from student_tickets
 async function getStudentStats(userId: number) {
@@ -116,8 +132,10 @@ async function getStudentStats(userId: number) {
     }),
   ]);
 
+
   return { total, completed, noShows, canceled };
 }
+
 
 // Simple department load for student view
 async function getDepartmentLoads() {
@@ -130,12 +148,15 @@ async function getDepartmentLoads() {
     _count: { QueueID: true },
   });
 
+
   if (!rows.length) return [];
+
 
   const byService: Record<number, number> = {};
   for (const r of rows) {
     byService[r.ServiceID] = r._count.QueueID;
   }
+
 
   const services = await prisma.service.findMany({
     where: {
@@ -147,17 +168,21 @@ async function getDepartmentLoads() {
     },
   });
 
+
   type DeptAgg = {
     id: number;
     name: string;
     count: number;
   };
 
+
   const deptMap = new Map<number, DeptAgg>();
+
 
   for (const s of services) {
     const count = byService[s.ServiceID] ?? 0;
     if (!count) continue;
+
 
     const existing = deptMap.get(s.departmentId);
     if (existing) {
@@ -171,12 +196,15 @@ async function getDepartmentLoads() {
     }
   }
 
+
   const list = Array.from(deptMap.values()).sort(
     (a, b) => b.count - a.count,
   );
 
+
   const top = list.slice(0, 4);
   const max = top[0]?.count ?? 0;
+
 
   return top.map((d) => {
     let level: "low" | "medium" | "high" = "low";
@@ -192,10 +220,13 @@ async function getDepartmentLoads() {
   });
 }
 
+
 export default async function StudentDashboard() {
   const user = await getCurrentUser();
 
+
   const wasReset = await checkAndResetCredits(user.UserID);
+
 
   let currentUser = user;
   if (wasReset) {
@@ -205,6 +236,7 @@ export default async function StudentDashboard() {
     if (refreshedUser) currentUser = refreshedUser;
   }
 
+
   const [recentTicketsRaw, insights, stats, deptLoads] = await Promise.all([
     getStudentTickets(currentUser.UserID),
     getQueueInsights(currentUser.UserID),
@@ -212,10 +244,12 @@ export default async function StudentDashboard() {
     getDepartmentLoads(),
   ]);
 
+
   const recentTickets = recentTicketsRaw.map((t) => {
     const fullTicket = `${t.queue?.PreferredPrefix ?? ""}${
       t.queue?.TicketNumber ?? ""
     }`;
+
 
     return {
       id: t.id,
@@ -233,28 +267,21 @@ export default async function StudentDashboard() {
     };
   });
 
+
   const isSuspended =
     currentUser.is_suspended &&
     currentUser.suspended_until &&
     currentUser.suspended_until > new Date();
 
-  const now = new Date();
-  const tomorrow = new Date(now);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  tomorrow.setHours(0, 0, 0, 0);
-
-  const diffMs = tomorrow.getTime() - now.getTime();
-  const hoursUntilReset = Math.floor(diffMs / (1000 * 60 * 60));
-  const minutesUntilReset = Math.floor(
-    (diffMs % (1000 * 60 * 60)) / (1000 * 60),
-  );
 
   const hasUnreadNotifications = false;
+
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
       <Toaster position="top-center" />
       <ChatSupport />
+
 
       {/* Header */}
       <header className="sticky top-0 z-50 border-b border-slate-200/60 bg-white/80 backdrop-blur-2xl dark:border-slate-800/60 dark:bg-slate-950/80">
@@ -285,6 +312,7 @@ export default async function StudentDashboard() {
             </div>
           </div>
 
+
           <div className="flex items-center gap-2">
             <Button
               type="button"
@@ -307,7 +335,9 @@ export default async function StudentDashboard() {
               </svg>
             </Button>
 
+
             <ThemeToggle />
+
 
             <form
               action={async () => {
@@ -340,6 +370,7 @@ export default async function StudentDashboard() {
         </div>
       </header>
 
+
       {/* Main content */}
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         {/* Welcome Hero */}
@@ -359,31 +390,13 @@ export default async function StudentDashboard() {
               </p>
             </div>
 
+
             <div className="mt-2 flex flex-col gap-3 lg:mt-0">
-              <div className="flex items-center gap-3 rounded-2xl bg-white/10 px-4 py-3 text-xs backdrop-blur-md sm:text-sm">
-                <div className="flex items-center gap-2">
-                  <svg
-                    className="h-4 w-4 text-emerald-300"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                    />
-                  </svg>
-                  <span>Credits reset in</span>
-                </div>
-                <span className="text-lg font-semibold sm:text-xl">
-                  {hoursUntilReset}h {minutesUntilReset}m
-                </span>
-              </div>
+              <CreditResetCountdown />
             </div>
           </div>
         </section>
+
 
         {/* Suspension Warning */}
         {isSuspended && (
@@ -422,6 +435,7 @@ export default async function StudentDashboard() {
             </CardContent>
           </Card>
         )}
+
 
         {/* Main Grid */}
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] xl:gap-7">
@@ -479,6 +493,7 @@ export default async function StudentDashboard() {
                 </a>
               </CardContent>
             </Card>
+
 
             {/* Virtual Queue – no internal scroll */}
             {!isSuspended && currentUser.queue_credits > 0 ? (
@@ -568,6 +583,7 @@ export default async function StudentDashboard() {
               </Card>
             )}
 
+
             {/* Weekly Insights */}
             <Card className="overflow-hidden border-slate-200 bg-white shadow-lg dark:border-slate-800 dark:bg-slate-900">
               <CardHeader className="border-b border-slate-100 bg-gradient-to-r from-purple-50 to-pink-50 px-4 py-3 text-sm dark:border-slate-800 dark:from-purple-950/30 dark:to-pink-950/30">
@@ -618,6 +634,7 @@ export default async function StudentDashboard() {
               </CardContent>
             </Card>
           </div>
+
 
           {/* Right Column */}
           <div className="flex flex-col gap-6">
@@ -702,6 +719,7 @@ export default async function StudentDashboard() {
               </CardContent>
             </Card>
 
+
             {/* Stats */}
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <Card className="overflow-hidden border-emerald-200 bg-gradient-to-br from-emerald-50 to-green-50 dark:border-emerald-900/30 dark:from-emerald-950/30 dark:to-green-950/30">
@@ -715,6 +733,7 @@ export default async function StudentDashboard() {
                 </CardContent>
               </Card>
 
+
               <Card className="overflow-hidden border-blue-200 bg-gradient-to-br from-blue-50 to-sky-50 dark:border-blue-900/30 dark:from-blue-950/30 dark:to-sky-950/30">
                 <CardContent className="flex h-20 flex-col items-center justify-center gap-1 p-2">
                   <span className="text-[10px] font-bold uppercase tracking-wide text-blue-600 dark:text-blue-400">
@@ -725,6 +744,7 @@ export default async function StudentDashboard() {
                   </span>
                 </CardContent>
               </Card>
+
 
               <Card className="overflow-hidden border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50 dark:border-amber-900/30 dark:from-amber-950/30 dark:to-orange-950/30">
                 <CardContent className="flex h-20 flex-col items-center justify-center gap-1 p-2">
@@ -737,6 +757,7 @@ export default async function StudentDashboard() {
                 </CardContent>
               </Card>
 
+
               <Card className="overflow-hidden border-red-200 bg-gradient-to-br from-red-50 to-rose-50 dark:border-red-900/30 dark:from-red-950/30 dark:to-rose-950/30">
                 <CardContent className="flex h-20 flex-col items-center justify-center gap-1 p-2">
                   <span className="text-[10px] font-bold uppercase tracking-wide text-red-600 dark:text-red-400">
@@ -748,6 +769,7 @@ export default async function StudentDashboard() {
                 </CardContent>
               </Card>
             </div>
+
 
             {/* Department Load */}
             {deptLoads.length > 0 && (
@@ -784,6 +806,7 @@ export default async function StudentDashboard() {
                         ? "bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-200"
                         : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-200";
 
+
                     const dot =
                       d.level === "high"
                         ? "bg-red-500"
@@ -791,12 +814,14 @@ export default async function StudentDashboard() {
                         ? "bg-amber-500"
                         : "bg-emerald-500";
 
+
                     const label =
                       d.level === "high"
                         ? "High"
                         : d.level === "medium"
                         ? "Medium"
                         : "Low";
+
 
                     return (
                       <div
@@ -821,6 +846,7 @@ export default async function StudentDashboard() {
                 </CardContent>
               </Card>
             )}
+
 
             {/* How Credits Work */}
             <Card className="overflow-hidden border-slate-200 bg-white shadow-lg dark:border-slate-800 dark:bg-slate-900">
@@ -898,10 +924,10 @@ export default async function StudentDashboard() {
           </div>
         </div>
 
+
         {/* Recent Tickets – live via SWR */}
         <StudentDashboardClient initialTickets={recentTickets} />
       </main>
     </div>
   );
 }
-import React from "react";

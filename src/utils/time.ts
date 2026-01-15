@@ -1,4 +1,6 @@
-// utils/time.ts
+// ============================================
+// FILE 1: utils/time.ts (UPDATED - Add these functions)
+// ============================================
 
 export function formatManilaTime(date: Date) {
   return date.toLocaleTimeString("en-US", {
@@ -98,4 +100,55 @@ export function debugManilaDayBounds() {
   console.log('===============================');
   
   return { startOfDay, endOfDay, manilaDateString };
+}
+
+// ============================================
+// ADD THESE NEW FUNCTIONS TO utils/time.ts
+// ============================================
+
+/**
+ * Calculate time remaining until next Manila midnight
+ * Returns object with hours, minutes, seconds until credit reset
+ */
+export function getTimeUntilManilaMidnight() {
+  const now = new Date();
+  
+  // Get current Manila date
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+
+  const parts = formatter.formatToParts(now);
+  const year = parts.find(p => p.type === 'year')?.value;
+  const month = parts.find(p => p.type === 'month')?.value;
+  const day = parts.find(p => p.type === 'day')?.value;
+
+  // Create Manila midnight (00:00:00 next day)
+  const midnightManila = new Date(`${year}-${month}-${day}T23:59:59.999+08:00`);
+  midnightManila.setMilliseconds(midnightManila.getMilliseconds() + 1);
+
+  // Calculate difference
+  const diff = midnightManila.getTime() - now.getTime();
+
+  if (diff <= 0) {
+    return { hours: 0, minutes: 0, seconds: 0, totalMs: 0 };
+  }
+
+  const hours = Math.floor(diff / (1000 * 60 * 60));
+  const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+  const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+  return { hours, minutes, seconds, totalMs: diff };
+}
+
+/**
+ * Format time remaining as string
+ * Example: "7h 51m" or "23h 45m"
+ */
+export function formatTimeUntilMidnight() {
+  const { hours, minutes } = getTimeUntilManilaMidnight();
+  return `${hours}h ${minutes}m`;
 }
