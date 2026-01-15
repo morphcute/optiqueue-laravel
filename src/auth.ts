@@ -1,4 +1,6 @@
-// src/auth.ts
+// ============================================
+// FILE 1: src/auth.ts (Fixed - No More Server Exceptions)
+// ============================================
 export const runtime = "nodejs";
 
 import NextAuth from "next-auth";
@@ -29,11 +31,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   },
   pages: {
     signIn: "/",
-    error: "/?error=not_registered",
+    error: "/?error=AuthenticationError",
   },
   trustHost: true,
 
-  // Session cookie config
   cookies: {
     sessionToken: {
       name: `${cookiePrefix}next-auth.session-token`,
@@ -51,15 +52,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       clientId: process.env.GOOGLE_CLIENT_ID!,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
       allowDangerousEmailAccountLinking: true,
-      profile(profile) {
-        return {
-          id: profile.sub,
-          email: profile.email,
-          name: profile.name,
-          image: profile.picture,
-          role: "Student",
-        };
-      },
     }),
 
     Credentials({
@@ -70,14 +62,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       },
       async authorize(credentials) {
         try {
-          console.log("🔵 AUTHORIZE ENTRY - Function called");
-          console.log("🔵 AUTHORIZE START:", {
-            email: credentials?.email,
-          });
-
           if (!credentials?.email || !credentials?.password) {
-            console.log("❌ Missing email or password");
-            throw new Error("Invalid credentials");
+            return null;
           }
 
           const user = await prisma.user.findFirst({
@@ -87,13 +73,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             },
           });
 
-          console.log("🔵 USER FOUND:", !!user, {
-            email: credentials.email,
-          });
-
           if (!user || !user.Password) {
-            console.log("❌ No user or password in DB");
-            throw new Error("Invalid credentials");
+            return null;
           }
 
           const isCorrectPassword = await bcrypt.compare(
@@ -101,14 +82,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             user.Password,
           );
 
-          console.log("🔵 PASSWORD VALID:", isCorrectPassword);
-
           if (!isCorrectPassword) {
-            console.log("❌ Password mismatch");
-            throw new Error("Invalid credentials");
+            return null;
           }
-
-          console.log("✅ LOGIN SUCCESS:", user.Email);
 
           return {
             id: String(user.UserID),
@@ -116,13 +92,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             name: user.Name,
             role: user.Role,
           };
-        } catch (err: any) {
-          console.error("💥 AUTHORIZE CRASHED:", {
-            message: err?.message,
-            stack: err?.stack,
-            name: err?.name,
-          });
-          throw new Error("Invalid credentials");
+        } catch (err) {
+          console.error("Authorization error:", err);
+          return null;
         }
       },
     }),
@@ -130,9 +102,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
   callbacks: {
     async signIn({ user, account }) {
-      if (!user.email) return false;
+      try {
+        if (!user.email) return false;
 
-      if (account?.provider === "google") {
+        // Check if user exists in main User table
         const existingUser = await prisma.user.findFirst({
           where: {
             Email: user.email,
@@ -141,38 +114,51 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         });
 
         if (!existingUser) {
+          console.log("User not registered:", user.email);
           return false;
         }
 
-        try {
-          await prisma.authUser.upsert({
-            where: { email: user.email },
-            update: {
-              name: existingUser.Name,
-              role: existingUser.Role,
-            },
-            create: {
-              id: user.id,
-              email: existingUser.Email,
-              name: existingUser.Name,
-              role: existingUser.Role,
-              emailVerified: new Date(),
-            },
-          });
-        } catch (error) {
-          console.error("Error syncing user data:", error);
+        // Sync with AuthUser table for OAuth
+        if (account?.provider === "google") {
+          try {
+            await prisma.authUser.upsert({
+              where: { email: user.email },
+              update: {
+                name: existingUser.Name,
+                role: existingUser.Role,
+              },
+              create: {
+                id: user.id,
+                email: existingUser.Email,
+                name: existingUser.Name,
+                role: existingUser.Role,
+                emailVerified: new Date(),
+              },
+            });
+          } catch (error) {
+            console.error("Error syncing user:", error);
+            // Don't block login if sync fails
+          }
         }
-      }
 
-      return true;
+        return true;
+      } catch (error) {
+        console.error("SignIn callback error:", error);
+        return false;
+      }
     },
 
     async jwt({ token, user, account }) {
-      if (user) {
-        if (account?.provider === "credentials") {
-          token.id = (user as any).id || "";
-          token.role = (user as any).role;
-        } else {
+      try {
+        if (user) {
+          // For credentials login
+          if (account?.provider === "credentials") {
+            token.id = String(user.id);
+            token.role = (user as any).role;
+            return token;
+          }
+
+          // For OAuth - always fetch from User table
           const legacyUser = await prisma.user.findFirst({
             where: {
               Email: user.email!,
@@ -184,21 +170,29 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             token.id = String(legacyUser.UserID);
             token.role = legacyUser.Role;
           } else {
-            token.id = (user as any).id || "";
-            token.role = (user as any).role || "Student";
+            token.id = String(user.id);
+            token.role = "Student";
           }
         }
-      }
 
-      return token;
+        return token;
+      } catch (error) {
+        console.error("JWT callback error:", error);
+        return token;
+      }
     },
 
     async session({ session, token }) {
-      if (session.user) {
-        (session.user as any).id = token.id as string;
-        (session.user as any).role = token.role as string;
+      try {
+        if (session.user) {
+          (session.user as any).id = token.id as string;
+          (session.user as any).role = token.role as string;
+        }
+        return session;
+      } catch (error) {
+        console.error("Session callback error:", error);
+        return session;
       }
-      return session;
     },
   },
 });
