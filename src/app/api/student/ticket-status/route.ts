@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getManilaDayBounds } from "@/utils/time";
 
 export const dynamic = "force-dynamic";
 
@@ -32,29 +33,14 @@ export async function GET(req: Request) {
     const queue = ticket.queue;
 
     // Full ticket number from queue (respects PreferredPrefix)
-    const fullTicketNumber =
-      `${queue.PreferredPrefix ?? ""}${queue.TicketNumber}`;
+    const fullTicketNumber = `${queue.PreferredPrefix ?? ""}${queue.TicketNumber}`;
 
-    // Manila "today" bounds (local date; OK if everything stored in UTC)
-    const now = new Date();
-    const startOfDay = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-      0,
-      0,
-      0,
-      0,
-    );
-    const endOfDay = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-      23,
-      59,
-      59,
-      999,
-    );
+    // 🔹 Manila "today" bounds (UTC dates for PH midnight–23:59:59.999)
+    const { startOfDay, endOfDay } = getManilaDayBounds();
+
+    // 🔹 Determine if this ticket is from a previous Manila day
+    const ticketDate = new Date(queue.CreatedDateTime);
+    const isFromPreviousDay = ticketDate < startOfDay;
 
     // Effective service: original vs transferred
     const effectiveServiceId =
@@ -62,7 +48,7 @@ export async function GET(req: Request) {
         ? queue.TransferredServiceID
         : queue.ServiceID;
 
-    // Latest called ticket for this effective service today
+    // Latest called ticket for this effective service today (Manila day)
     const latestCalled = await prisma.queue.findFirst({
       where: {
         CreatedDateTime: {
@@ -97,28 +83,21 @@ export async function GET(req: Request) {
     let ticketStatus = ticket.status;
     const called = queue.Called;
 
-    const ticketDate = new Date(queue.CreatedDateTime);
-    const isFromPreviousDay = ticketDate < startOfDay;
-
     if (isFromPreviousDay) {
-      // For old tickets, ALWAYS check the Called field from queue table
-      // Don't trust the existing status - it might be stale
-      
+      // 🔹 For old tickets (before today's Manila start):
       if (queue.canceled_by_user) {
-        // User explicitly canceled
         ticketStatus = "canceled";
       } else if (queue.Missed === 1 || queue.was_no_show) {
-        // Marked as no-show
         ticketStatus = "no_show";
       } else if (queue.Called === 0) {
-        // Called = 0 means never called → mark as canceled
-        ticketStatus = "canceled";
+        // Never called yesterday → treat as no_show instead of leaving as "serving"
+        ticketStatus = "no_show";
       } else {
-        // Called = 1 means it was called and served → mark as completed
+        // Called at least once yesterday → treat as completed
         ticketStatus = "completed";
       }
     } else {
-      // For today's tickets, use existing logic
+      // 🔹 For today's tickets, use your existing same‑day logic
       if (queue.canceled_by_user) {
         ticketStatus = "canceled";
       } else if (queue.Missed === 1 || queue.was_no_show) {
@@ -133,11 +112,9 @@ export async function GET(req: Request) {
         latestCalled &&
         queue.CreatedDateTime < latestCalled.CreatedDateTime
       ) {
-        // Check if this ticket was actually called before marking as completed
         if (queue.Called === 1) {
           ticketStatus = "completed";
         } else {
-          // Ticket exists but wasn't called yet, still waiting
           ticketStatus = "waiting";
         }
       } else {
@@ -145,7 +122,7 @@ export async function GET(req: Request) {
       }
     }
 
-    // Persist status on student_ticket if it changed
+    // 🔹 Persist status on student_ticket if it changed
     if (ticketStatus !== ticket.status) {
       await prisma.studentTicket.update({
         where: { id: Number(ticketId) },
@@ -159,7 +136,7 @@ export async function GET(req: Request) {
       });
     }
 
-    // Total waiting for this effective service today
+    // 🔹 Total waiting for this effective service today (Manila day)
     const totalWaiting = await prisma.queue.count({
       where: {
         CreatedDateTime: {
@@ -183,7 +160,7 @@ export async function GET(req: Request) {
       },
     });
 
-    // Position & waitingAhead
+    // 🔹 Position & waitingAhead (only for today's tickets)
     let position = 0;
     let waitingAhead = 0;
 
@@ -229,7 +206,7 @@ export async function GET(req: Request) {
     return NextResponse.json({
       status: "success",
       ticketId: ticket.id,
-      ticketNumber: fullTicketNumber, // prefixed queue ticket
+      ticketNumber: fullTicketNumber,
       departmentName: ticket.departmentName,
       serviceName: ticket.serviceName,
       ticketStatus,
