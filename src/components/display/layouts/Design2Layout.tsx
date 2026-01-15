@@ -261,37 +261,39 @@ export default function Design2Layout({
             </div>
 
             <div className="flex-1 bg-slate-50/50 p-4">
-              <div
-                className={`grid h-full w-full gap-3 ${
-                  totalCounters <= 2
-                    ? "grid-cols-1 auto-rows-fr"
-                    : totalCounters <= 8
-                    ? "grid-cols-2 grid-rows-4"
-                    : "grid-cols-3 auto-rows-fr"
-                }`}
-              >
-                {counters.map((counter, index) => {
-                  const service = displayData[index]?.service || "—";
-                  const ticket = displayData[index]?.ticket || "";
-                  const onBreak =
-                    isCounterOnBreak?.(counter.CountersID) || false;
-                  const breakInfo =
-                    getCounterBreakInfo?.(counter.CountersID) || null;
-                  const timeRemaining =
-                    getBreakTimeRemaining?.(counter.CountersID) || "";
+  <div
+    className={`grid h-full w-full gap-3 ${
+      totalCounters <= 2
+        ? "grid-cols-1 auto-rows-fr"
+        : totalCounters <= 4
+        ? "grid-cols-2 auto-rows-fr"      // 3–4 → 2 columns, rows stretch
+        : totalCounters <= 6
+        ? "grid-cols-2 auto-rows-fr"      // 5–6 → 2 columns, rows stretch (2–2–1 or 2–2–2)
+        : totalCounters <= 8
+        ? "grid-cols-2 grid-rows-4"       // 7–8 → fixed 4 rows, 2–2–2–1 / 2–2–2–2
+        : "grid-cols-3 auto-rows-fr"      // 9+ → 3 columns
+    }`}
+  >
+    {counters.map((counter, index) => {
+      const service = displayData[index]?.service || "—";
+      const ticket = displayData[index]?.ticket || "";
+      const onBreak = isCounterOnBreak?.(counter.CountersID) || false;
+      const breakInfo = getCounterBreakInfo?.(counter.CountersID) || null;
+      const timeRemaining =
+        getBreakTimeRemaining?.(counter.CountersID) || "";
 
-                  return (
-                    <CounterCardWithBreak
-                      key={counter.CountersID}
-                      counter={counter}
-                      index={index}
-                      service={service}
-                      ticket={ticket}
-                      onBreak={onBreak}
-                      breakInfo={breakInfo}
-                      timeRemaining={timeRemaining}
-                      isBlinking={!!blinkTickets[index]}
-                      totalCounters={totalCounters}
+      return (
+        <CounterCardWithBreak
+          key={counter.CountersID}
+          counter={counter}
+          index={index}
+          service={service}
+          ticket={ticket}
+          onBreak={onBreak}
+          breakInfo={breakInfo}
+          timeRemaining={timeRemaining}
+          isBlinking={!!blinkTickets[index]}
+          totalCounters={totalCounters}
                     />
                   );
                 })}
