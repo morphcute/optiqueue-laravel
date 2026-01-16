@@ -1,4 +1,6 @@
-// src/app/api/queue/call/route.ts
+// ========================================
+// 1. FULL CODE: src/app/api/queue/call/route.ts
+// ========================================
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getManilaDayBounds } from "@/utils/time";
@@ -164,6 +166,14 @@ async function callNextFromParams(params: {
             CalledDateTime: new Date(),
           },
           select: { CallID: true },
+        });
+
+        // ✅ NEW: Update student_tickets status to "called"
+        await tx.studentTicket.updateMany({
+          where: { queueId: nextQueue.QueueID },
+          data: {
+            status: "called",
+          },
         });
 
         const fullTicket = `${nextQueue.PreferredPrefix ?? ""}${nextQueue.TicketNumber}`;
