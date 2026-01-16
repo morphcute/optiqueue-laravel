@@ -1,6 +1,4 @@
-// ============================================
-// FILE 1: src/auth.ts (Fixed - No More Server Exceptions)
-// ============================================
+// src/auth.ts (Updated Credentials Provider)
 export const runtime = "nodejs";
 
 import NextAuth from "next-auth";
@@ -57,18 +55,28 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     Credentials({
       name: "credentials",
       credentials: {
-        email: { label: "Email", type: "email" },
+        identifier: { label: "Email or Username", type: "text" },
         password: { label: "Password", type: "password" },
+        loginType: { label: "Login Type", type: "text" },
       },
       async authorize(credentials) {
         try {
-          if (!credentials?.email || !credentials?.password) {
+          if (!credentials?.identifier || !credentials?.password) {
             return null;
           }
 
+          const loginType = credentials.loginType as string;
+          const identifier = credentials.identifier as string;
+
+          // Build the where clause based on login type
+          const whereClause =
+            loginType === "username"
+              ? { Username: identifier }
+              : { Email: identifier };
+
           const user = await prisma.user.findFirst({
             where: {
-              Email: credentials.email as string,
+              ...whereClause,
               status: "Active",
             },
           });

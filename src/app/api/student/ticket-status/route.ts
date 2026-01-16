@@ -1,3 +1,4 @@
+// src/app/api/student/ticket-status/route.ts
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getManilaDayBounds } from "@/utils/time";
@@ -16,6 +17,7 @@ export async function GET(req: Request) {
       );
     }
 
+    // Fetch the student ticket with its associated queue
     const ticket = await prisma.studentTicket.findUnique({
       where: { id: Number(ticketId) },
       include: {
@@ -35,21 +37,22 @@ export async function GET(req: Request) {
     // Full ticket number from queue (respects PreferredPrefix)
     const fullTicketNumber = `${queue.PreferredPrefix ?? ""}${queue.TicketNumber}`;
 
-    // 🔹 Manila "today" bounds (UTC dates for PH midnight–23:59:59.999)
+    // Get Manila timezone day bounds
     const { startOfDay, endOfDay } = getManilaDayBounds();
 
-    // 🔹 Determine if this ticket is from a previous Manila day
+    // Determine if this ticket is from a previous Manila day
     const ticketDate = new Date(queue.CreatedDateTime);
     const isFromPreviousDay = ticketDate < startOfDay;
 
-    // Effective service: original vs transferred
+    // Determine the effective service ID (original or transferred)
     const effectiveServiceId =
       queue.TransferredTicket === 1 && queue.TransferredServiceID !== null
         ? queue.TransferredServiceID
         : queue.ServiceID;
 
-    // Latest called ticket for this effective service today (Manila day)
-    const latestCalled = await prisma.queue.findFirst({
+    // Get the latest called ticket for THIS SPECIFIC SERVICE today
+    // We need to find the queue with the most recent call
+    const latestCalledForThisService = await prisma.queue.findFirst({
       where: {
         CreatedDateTime: {
           gte: startOfDay,
@@ -68,75 +71,133 @@ export async function GET(req: Request) {
           },
         ],
       },
+      include: {
+        calls: {
+          orderBy: {
+            CalledDateTime: "desc",
+          },
+          take: 1,
+        },
+      },
       orderBy: {
         CreatedDateTime: "desc",
       },
-      select: {
-        QueueID: true,
-        TicketNumber: true,
-        PreferredPrefix: true,
-        CreatedDateTime: true,
+    });
+
+    // Find the actual latest called ticket by checking the Call records
+    const queuesWithCalls = await prisma.queue.findMany({
+      where: {
+        CreatedDateTime: {
+          gte: startOfDay,
+          lte: endOfDay,
+        },
+        Called: 1,
+        Missed: 0,
+        OR: [
+          {
+            TransferredTicket: 0,
+            ServiceID: effectiveServiceId,
+          },
+          {
+            TransferredTicket: 1,
+            TransferredServiceID: effectiveServiceId,
+          },
+        ],
+      },
+      include: {
+        calls: {
+          orderBy: {
+            CalledDateTime: "desc",
+          },
+          take: 1,
+        },
       },
     });
 
+    // Sort by the most recent call time
+    const sortedByCallTime = queuesWithCalls
+      .filter((q) => q.calls.length > 0)
+      .sort((a, b) => {
+        const aCallTime = a.calls[0]?.CalledDateTime || new Date(0);
+        const bCallTime = b.calls[0]?.CalledDateTime || new Date(0);
+        return bCallTime.getTime() - aCallTime.getTime();
+      });
+
+    const actualLatestCalled = sortedByCallTime[0] || null;
+
     // ---- STATUS DERIVATION ----
     let ticketStatus = ticket.status;
-    const called = queue.Called;
 
-    if (isFromPreviousDay) {
-      // 🔹 For old tickets (before today's Manila start):
-      if (queue.canceled_by_user) {
-        ticketStatus = "canceled";
-      } else if (queue.Missed === 1 || queue.was_no_show) {
-        ticketStatus = "no_show";
-      } else if (queue.Called === 0) {
-        // Never called yesterday → treat as no_show instead of leaving as "serving"
+    // 🔹 HIGHEST PRIORITY: Check student_tickets completedAt field
+    // If completedAt exists, the ticket has been completed (regardless of queue state)
+    if (ticket.completedAt) {
+      ticketStatus = "completed";
+    } 
+    // 🔹 Check for explicit flags in queue table
+    else if (queue.canceled_by_user) {
+      ticketStatus = "canceled";
+    } else if (queue.Missed === 1 || queue.was_no_show) {
+      ticketStatus = "no_show";
+    }
+    // 🔹 Only recalculate for tickets without completedAt
+    else if (isFromPreviousDay) {
+      // 🔹 PREVIOUS DAY TICKETS (before today's Manila midnight)
+      if (queue.Called === 0) {
+        // Never called yesterday → treat as no_show
         ticketStatus = "no_show";
       } else {
         // Called at least once yesterday → treat as completed
         ticketStatus = "completed";
       }
     } else {
-      // 🔹 For today's tickets, use your existing same‑day logic
+      // 🔹 TODAY'S TICKETS (within today's Manila day)
+      
+      // First, check explicit states
       if (queue.canceled_by_user) {
         ticketStatus = "canceled";
       } else if (queue.Missed === 1 || queue.was_no_show) {
         ticketStatus = "no_show";
-      } else if (
-        queue.Called === 1 &&
-        latestCalled &&
-        queue.QueueID === latestCalled.QueueID
-      ) {
-        ticketStatus = "serving";
-      } else if (
-        latestCalled &&
-        queue.CreatedDateTime < latestCalled.CreatedDateTime
-      ) {
-        if (queue.Called === 1) {
-          ticketStatus = "completed";
+      } else if (queue.Called === 1) {
+        // This ticket has been called at least once
+        
+        if (actualLatestCalled && queue.QueueID === actualLatestCalled.QueueID) {
+          // This IS the latest called ticket for this service
+          ticketStatus = "serving";
         } else {
-          ticketStatus = "waiting";
+          // This was called earlier but is NOT the latest called ticket
+          // Therefore, it has been completed (or skipped)
+          ticketStatus = "completed";
         }
       } else {
-        ticketStatus = "waiting";
+        // Called === 0, ticket has not been called yet
+        
+        if (actualLatestCalled && queue.CreatedDateTime < actualLatestCalled.CreatedDateTime) {
+          // There's a newer ticket that was already called, but this one wasn't
+          // This could mean it was skipped or completed without being explicitly called
+          ticketStatus = "completed";
+        } else {
+          // Still waiting in queue
+          ticketStatus = "waiting";
+        }
       }
     }
 
-    // 🔹 Persist status on student_ticket if it changed
-    if (ticketStatus !== ticket.status) {
+    // Persist status changes to student_ticket table
+    // Only update if status changed AND ticket doesn't already have completedAt
+    if (ticketStatus !== ticket.status && !ticket.completedAt) {
       await prisma.studentTicket.update({
         where: { id: Number(ticketId) },
         data: {
           status: ticketStatus,
           completedAt:
-            ticketStatus === "completed" && !ticket.completedAt
+            ticketStatus === "completed"
               ? new Date()
-              : ticket.completedAt,
+              : null,
         },
       });
     }
 
-    // 🔹 Total waiting for this effective service today (Manila day)
+    // Count total waiting tickets for this service TODAY (Manila day)
     const totalWaiting = await prisma.queue.count({
       where: {
         CreatedDateTime: {
@@ -160,11 +221,12 @@ export async function GET(req: Request) {
       },
     });
 
-    // 🔹 Position & waitingAhead (only for today's tickets)
+    // Calculate position and waitingAhead (only for today's waiting tickets)
     let position = 0;
     let waitingAhead = 0;
 
-    if (!isFromPreviousDay) {
+    if (!isFromPreviousDay && ticketStatus === "waiting") {
+      // Get all waiting tickets for this service in order
       const serviceQueues = await prisma.queue.findMany({
         where: {
           CreatedDateTime: {
@@ -197,10 +259,15 @@ export async function GET(req: Request) {
       const idx = serviceQueues.findIndex((q) => q.QueueID === queue.QueueID);
       position = idx === -1 ? 0 : idx + 1;
       waitingAhead = Math.max(0, position - 1);
+    } else if (ticketStatus === "serving") {
+      // If serving, you're at position 0 with 0 ahead
+      position = 0;
+      waitingAhead = 0;
     }
 
-    const currentServingTicketNumber = latestCalled
-      ? `${latestCalled.PreferredPrefix ?? ""}${latestCalled.TicketNumber}`
+    // Get the current serving ticket number for this service
+    const currentServingTicketNumber = actualLatestCalled
+      ? `${actualLatestCalled.PreferredPrefix ?? ""}${actualLatestCalled.TicketNumber}`
       : null;
 
     return NextResponse.json({
@@ -210,7 +277,7 @@ export async function GET(req: Request) {
       departmentName: ticket.departmentName,
       serviceName: ticket.serviceName,
       ticketStatus,
-      called,
+      called: queue.Called,
       currentServingTicketNumber,
       totalWaiting,
       position,
