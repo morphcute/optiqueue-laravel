@@ -1,3 +1,4 @@
+// src/components/student/student-ticket-dialog.tsx
 "use client";
 
 import { useEffect, useState } from "react";
@@ -12,9 +13,13 @@ import {
   Users,
   Clock,
   AlertCircle,
-  Building2,
   Sparkles,
-  X,
+  Package,
+  Zap,
+  TrendingUp,
+  CheckCircle2,
+  XCircle,
+  Bell,
 } from "lucide-react";
 
 interface StudentTicketDialogProps {
@@ -91,215 +96,307 @@ export function StudentTicketDialog({
   const isCompleted = !!status && status.status === "completed";
   const isCanceled = !!status && status.status === "canceled";
   const isNoShow = !!status && status.status === "no_show";
+  const isCalled = !!status && status.status === "called";
   const isNearTurn =
     !!status &&
     !isYourTurn &&
     !isCompleted &&
     !isCanceled &&
     !isNoShow &&
+    !isCalled &&
     status.waitingAhead <= 3 &&
     status.waitingAhead > 0;
 
-  const waitingText = !status
-    ? ""
-    : isCompleted
-    ? "Your ticket has been completed"
-    : isCanceled
-    ? "This ticket was canceled"
-    : isNoShow
-    ? "Marked as no-show"
-    : isYourTurn
-    ? "You are now being served"
-    : `${status.waitingAhead} ${
-        status.waitingAhead === 1 ? "person" : "people"
-      } waiting ahead.`;
+  const getStatusConfig = () => {
+    if (isCompleted) {
+      return {
+        gradient: "from-emerald-500 via-teal-500 to-cyan-500 dark:from-emerald-600 dark:via-teal-600 dark:to-cyan-600",
+        icon: CheckCircle2,
+        message: "Ticket Completed Successfully",
+        iconBg: "bg-emerald-500/20 dark:bg-emerald-500/30",
+        iconColor: "text-emerald-600 dark:text-emerald-400",
+      };
+    }
+    if (isCanceled) {
+      return {
+        gradient: "from-slate-500 via-slate-600 to-slate-700 dark:from-slate-600 dark:via-slate-700 dark:to-slate-800",
+        icon: XCircle,
+        message: "Ticket Canceled",
+        iconBg: "bg-slate-500/20 dark:bg-slate-500/30",
+        iconColor: "text-slate-600 dark:text-slate-400",
+      };
+    }
+    if (isNoShow) {
+      return {
+        gradient: "from-red-500 via-rose-500 to-pink-500 dark:from-red-600 dark:via-rose-600 dark:to-pink-600",
+        icon: AlertCircle,
+        message: "Marked as No-Show",
+        iconBg: "bg-red-500/20 dark:bg-red-500/30",
+        iconColor: "text-red-600 dark:text-red-400",
+      };
+    }
+    if (isYourTurn) {
+      return {
+        gradient: "from-emerald-500 via-green-500 to-teal-500 dark:from-emerald-600 dark:via-green-600 dark:to-teal-600",
+        icon: Sparkles,
+        message: "You're Being Served Now!",
+        iconBg: "bg-emerald-500/20 dark:bg-emerald-500/30",
+        iconColor: "text-emerald-600 dark:text-emerald-400",
+      };
+    }
+    if (isCalled) {
+      return {
+        gradient: "from-purple-500 via-violet-500 to-indigo-500 dark:from-purple-600 dark:via-violet-600 dark:to-indigo-600",
+        icon: Bell,
+        message: "You've Been Called!",
+        iconBg: "bg-purple-500/20 dark:bg-purple-500/30",
+        iconColor: "text-purple-600 dark:text-purple-400",
+      };
+    }
+    return {
+      gradient: "from-blue-500 via-indigo-500 to-purple-500 dark:from-blue-600 dark:via-indigo-600 dark:to-purple-600",
+      icon: Clock,
+      message: "Waiting in Queue",
+      iconBg: "bg-blue-500/20 dark:bg-blue-500/30",
+      iconColor: "text-blue-600 dark:text-blue-400",
+    };
+  };
+
+  const statusConfig = getStatusConfig();
+  const StatusIcon = statusConfig.icon;
 
   return (
     <Dialog open={open} onOpenChange={closeDialog}>
-      {/* smaller, responsive dialog: near-full width on mobile, max-w-md on larger screens [web:90][web:93] */}
-      <DialogContent className="w-full max-w-[calc(100%-2rem)] rounded-2xl border border-slate-200 bg-white p-0 sm:max-w-md dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex max-h-[85vh] flex-col overflow-hidden">
-          {/* Header */}
-          <DialogHeader className="relative flex-shrink-0 border-b border-slate-200 bg-gradient-to-br from-indigo-600 via-indigo-500 to-purple-600 px-4 py-5 text-center dark:border-slate-800">
-            
-            <div className="flex flex-col items-center gap-2">
-              <div
-                className={`flex h-12 w-12 items-center justify-center rounded-xl ${
-                  isYourTurn
-                    ? "bg-emerald-500"
-                    : isCompleted
-                    ? "bg-sky-500"
-                    : "bg-purple-500"
-                }`}
-              >
-                <Sparkles className="h-6 w-6 text-white" />
+      <DialogContent className="w-full max-w-[calc(100%-2rem)] sm:max-w-md p-0 border-0 bg-transparent shadow-none overflow-hidden">
+        <div className="relative rounded-2xl overflow-hidden bg-background border border-border shadow-2xl">
+          {/* Animated gradient background */}
+          <div className="absolute inset-0 opacity-30 dark:opacity-20" style={{
+            backgroundImage: 'repeating-linear-gradient(0deg, transparent, transparent 19px, rgba(100,100,100,0.1) 19px, rgba(100,100,100,0.1) 20px), repeating-linear-gradient(90deg, transparent, transparent 19px, rgba(100,100,100,0.1) 19px, rgba(100,100,100,0.1) 20px)'
+          }} />
+          
+          <div className="flex max-h-[85vh] flex-col relative">
+            {/* Header with premium gradient */}
+            <DialogHeader className={`relative flex-shrink-0 border-b border-white/20 dark:border-white/10 bg-gradient-to-br ${statusConfig.gradient} px-6 py-8 text-center overflow-hidden`}>
+              {/* Animated orbs */}
+              <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-3xl" />
+              <div className="absolute bottom-0 left-0 w-40 h-40 bg-white/10 rounded-full blur-3xl" />
+              
+              <div className="relative flex flex-col items-center gap-3">
+                <div className="relative">
+                  <div className={`flex h-16 w-16 items-center justify-center rounded-2xl ${statusConfig.iconBg} backdrop-blur-xl border border-white/20 shadow-xl`}>
+                    <StatusIcon className="h-8 w-8 text-white" />
+                  </div>
+                  {(isYourTurn || isCalled) && (
+                    <div className="absolute inset-0 flex h-16 w-16 items-center justify-center">
+                      <div className="absolute h-16 w-16 rounded-2xl bg-white/50 animate-ping" />
+                    </div>
+                  )}
+                </div>
+                
+                <DialogTitle className="text-2xl font-black text-white drop-shadow-lg">
+                  {statusConfig.message}
+                </DialogTitle>
+                
+                <DialogDescription className="flex items-center gap-2 text-sm text-white/90 font-medium">
+                  <span className="relative flex h-2.5 w-2.5">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/75 opacity-75" />
+                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-white shadow-lg" />
+                  </span>
+                  Live updates every 5 seconds
+                </DialogDescription>
               </div>
-              <DialogTitle className="text-lg font-bold text-white">
-                Your Ticket
-              </DialogTitle>
-              <DialogDescription className="flex items-center gap-2 text-xs text-indigo-100">
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-75" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-                </span>
-                Live updates every 5 seconds
-              </DialogDescription>
-            </div>
-          </DialogHeader>
+            </DialogHeader>
 
-          {/* Content */}
-          <div className="flex-1 overflow-y-auto px-4 py-4 text-sm scrollbar-thin scrollbar-track-slate-100 scrollbar-thumb-slate-300 dark:scrollbar-track-slate-800 dark:scrollbar-thumb-slate-600">
-            {loading && !status ? (
-              <div className="flex flex-col items-center justify-center py-10">
-                <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-indigo-500 dark:border-slate-700 dark:border-t-indigo-400" />
-                <p className="mt-4 text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Loading your ticket...
-                </p>
-              </div>
-            ) : !status ? (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center dark:border-slate-800 dark:bg-slate-800/50">
-                <AlertCircle className="mx-auto mb-3 h-8 w-8 text-slate-400" />
-                <p className="mb-1 text-sm font-semibold text-slate-900 dark:text-slate-50">
-                  Ticket not available
-                </p>
-                <p className="text-xs text-slate-600 dark:text-slate-400">
-                  This ticket may have expired or been removed.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {/* Ticket number */}
-                <div className="rounded-xl border border-indigo-200 bg-gradient-to-br from-indigo-50 via-purple-50 to-white px-4 py-5 text-center dark:border-indigo-900/40 dark:from-indigo-950/40 dark:via-purple-950/30 dark:to-slate-900">
-                  <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-indigo-600 dark:text-indigo-300">
-                    Ticket Number
-                  </p>
-                  <p className="font-mono text-4xl font-black tracking-[0.18em] text-indigo-700 dark:text-indigo-200">
-                    {status.ticketNumber}
+            {/* Content */}
+            <div className="flex-1 overflow-y-auto p-6 bg-background/95 backdrop-blur-sm">
+              {loading && !status ? (
+                <div className="flex flex-col items-center justify-center py-16">
+                  <div className="relative">
+                    <div className="h-16 w-16 rounded-full border-4 border-muted animate-spin border-t-primary" />
+                    <div className="absolute inset-0 h-16 w-16 rounded-full border-4 border-transparent border-t-purple-600 animate-spin" style={{animationDirection: 'reverse', animationDuration: '1s'}} />
+                  </div>
+                  <p className="mt-5 text-sm font-bold text-muted-foreground animate-pulse">
+                    Loading your ticket...
                   </p>
                 </div>
-
-                {/* Basic stats */}
-                <div className="grid grid-cols-3 gap-3">
-                  <div className="rounded-lg border border-slate-200 bg-white p-3 text-center text-xs shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                    <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                      Position
-                    </p>
-                    <p className="text-xl font-bold text-slate-900 dark:text-slate-50">
-                      #{status.position || 0}
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-slate-200 bg-white p-3 text-center text-xs shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                    <p className="mb-1 flex items-center justify-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                      <Users className="h-3 w-3" />
-                      Ahead
-                    </p>
-                    <p
-                      className={`text-xl font-bold ${
-                        status.waitingAhead === 0
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-slate-900 dark:text-slate-50"
-                      }`}
-                    >
-                      {status.waitingAhead}
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-slate-200 bg-white p-3 text-center text-xs shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                    <p className="mb-1 flex items-center justify-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                      <Users className="h-3 w-3" />
-                      Total
-                    </p>
-                    <p className="text-xl font-bold text-slate-900 dark:text-slate-50">
-                      {status.totalWaiting}
-                    </p>
-                  </div>
+              ) : !status ? (
+                <div className="rounded-2xl border-2 border-dashed border-border bg-muted/30 p-12 text-center">
+                  <AlertCircle className="mx-auto mb-4 h-16 w-16 text-muted-foreground/50" />
+                  <p className="mb-2 text-lg font-bold text-foreground">
+                    Ticket Not Available
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    This ticket may have expired or been removed.
+                  </p>
                 </div>
+              ) : (
+                <div className="space-y-5">
+                  {/* Ticket Number - Ultra Premium */}
+                  <div className="relative group">
+                    <div className="absolute inset-0 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 dark:from-blue-600 dark:via-purple-600 dark:to-pink-600 rounded-2xl blur-xl opacity-50 group-hover:opacity-75 transition-opacity duration-500 animate-pulse" />
+                    <div className="relative rounded-2xl border-2 border-white/20 dark:border-white/10 bg-gradient-to-br from-white/90 to-white/70 dark:from-slate-900/90 dark:to-slate-900/70 backdrop-blur-xl p-8 shadow-2xl text-center">
+                      <p className="mb-3 text-xs font-black uppercase tracking-[0.25em] text-primary flex items-center justify-center gap-2">
+                        <Zap className="h-3.5 w-3.5" />
+                        Ticket Number
+                        <Zap className="h-3.5 w-3.5" />
+                      </p>
+                      <p className="font-mono text-6xl font-black tracking-wider bg-gradient-to-br from-blue-600 via-purple-600 to-pink-600 dark:from-blue-400 dark:via-purple-400 dark:to-pink-400 bg-clip-text text-transparent drop-shadow-lg">
+                        {status.ticketNumber}
+                      </p>
+                    </div>
+                  </div>
 
-                {/* Waiting text */}
-                <div
-                  className={`rounded-lg border px-3 py-3 text-center text-xs ${
-                    isCompleted || isCanceled || isNoShow
-                      ? "border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/50"
+                  {/* Stats Grid - Enhanced */}
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 dark:from-blue-600 dark:to-cyan-600 p-[2px] shadow-lg hover:shadow-xl transition-all duration-300 group">
+                      <div className="rounded-xl bg-background p-4 text-center h-full">
+                        <div className="flex items-center justify-center gap-1 mb-2">
+                          <TrendingUp className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                          <p className="text-[10px] font-black uppercase tracking-wide text-blue-600 dark:text-blue-400">
+                            Position
+                          </p>
+                        </div>
+                        <p className="text-3xl font-black bg-gradient-to-r from-blue-600 to-cyan-600 dark:from-blue-400 dark:to-cyan-400 bg-clip-text text-transparent">
+                          #{status.position || 0}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 dark:from-orange-600 dark:to-amber-600 p-[2px] shadow-lg hover:shadow-xl transition-all duration-300 group">
+                      <div className="rounded-xl bg-background p-4 text-center h-full">
+                        <div className="flex items-center justify-center gap-1 mb-2">
+                          <Users className="h-3.5 w-3.5 text-orange-600 dark:text-orange-400" />
+                          <p className="text-[10px] font-black uppercase tracking-wide text-orange-600 dark:text-orange-400">
+                            Ahead
+                          </p>
+                        </div>
+                        <p className={`text-3xl font-black ${
+                          status.waitingAhead === 0
+                            ? "bg-gradient-to-r from-emerald-600 to-green-600 dark:from-emerald-400 dark:to-green-400 bg-clip-text text-transparent"
+                            : "bg-gradient-to-r from-orange-600 to-amber-600 dark:from-orange-400 dark:to-amber-400 bg-clip-text text-transparent"
+                        }`}>
+                          {status.waitingAhead}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 dark:from-purple-600 dark:to-pink-600 p-[2px] shadow-lg hover:shadow-xl transition-all duration-300 group">
+                      <div className="rounded-xl bg-background p-4 text-center h-full">
+                        <div className="flex items-center justify-center gap-1 mb-2">
+                          <Users className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+                          <p className="text-[10px] font-black uppercase tracking-wide text-purple-600 dark:text-purple-400">
+                            Total
+                          </p>
+                        </div>
+                        <p className="text-3xl font-black bg-gradient-to-r from-purple-600 to-pink-600 dark:from-purple-400 dark:to-pink-400 bg-clip-text text-transparent">
+                          {status.totalWaiting}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Status Message */}
+                  <div className={`rounded-xl border-2 p-4 text-center font-bold ${
+                    isCompleted
+                      ? "border-emerald-200 dark:border-emerald-800 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-teal-950/40 text-emerald-700 dark:text-emerald-300"
+                      : isCanceled
+                      ? "border-slate-200 dark:border-slate-800 bg-gradient-to-r from-slate-50 to-slate-100 dark:from-slate-950/40 dark:to-slate-900/40 text-slate-700 dark:text-slate-300"
+                      : isNoShow
+                      ? "border-red-200 dark:border-red-800 bg-gradient-to-r from-red-50 to-rose-50 dark:from-red-950/40 dark:to-rose-950/40 text-red-700 dark:text-red-300"
+                      : isYourTurn || isCalled
+                      ? "border-emerald-200 dark:border-emerald-800 bg-gradient-to-r from-emerald-50 to-green-50 dark:from-emerald-950/40 dark:to-green-950/40 text-emerald-700 dark:text-emerald-300 shadow-lg shadow-emerald-500/20"
+                      : "border-blue-200 dark:border-blue-800 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/40 text-blue-700 dark:text-blue-300"
+                  }`}>
+                    {status.waitingAhead === 0 && !isCompleted && !isCanceled && !isNoShow && !isYourTurn && !isCalled
+                      ? "🎯 You're next in line!"
                       : isYourTurn
-                      ? "border-emerald-200 bg-emerald-50 dark:border-emerald-900/40 dark:bg-emerald-950/40"
-                      : "border-blue-200 bg-blue-50 dark:border-blue-900/40 dark:bg-blue-950/40"
-                  }`}
-                >
-                  <p
-                    className={`font-medium ${
-                      isCompleted || isCanceled || isNoShow
-                        ? "text-slate-700 dark:text-slate-300"
-                        : isYourTurn
-                        ? "text-emerald-700 dark:text-emerald-300"
-                        : "text-blue-700 dark:text-blue-300"
-                    }`}
-                  >
-                    {waitingText}
-                  </p>
-                </div>
+                      ? "✨ Please proceed to the counter"
+                      : isCalled
+                      ? "🔔 Please head to the counter now"
+                      : isCompleted
+                      ? "✅ Thank you for your patience"
+                      : isCanceled
+                      ? "❌ Contact staff for assistance"
+                      : isNoShow
+                      ? "⚠️ You missed your turn"
+                      : `${status.waitingAhead} ${status.waitingAhead === 1 ? "person" : "people"} waiting ahead of you`
+                    }
+                  </div>
 
-                {/* Near turn warning */}
-                {isNearTurn && !isCompleted && !isCanceled && !isNoShow && (
-                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs dark:border-amber-900/40 dark:bg-amber-950/40">
-                    <div className="flex items-start gap-3">
-                      <div className="mt-[2px] flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md bg-amber-100 dark:bg-amber-900/40">
-                        <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                      </div>
-                      <div>
-                        <p className="mb-1 text-xs font-semibold text-amber-900 dark:text-amber-100">
-                          {status.waitingAhead === 1
-                            ? "You're next in line!"
-                            : "Almost your turn"}
-                        </p>
-                        <p className="leading-snug text-[11px] text-amber-800 dark:text-amber-200">
-                          Please stay near the counter area. Your turn is coming
-                          soon and you&apos;ll be called shortly.
-                        </p>
+                  {/* Near Turn Warning */}
+                  {isNearTurn && (
+                    <div className="relative overflow-hidden rounded-xl border-2 border-yellow-500/30 dark:border-yellow-600/30 bg-gradient-to-r from-yellow-500/20 via-orange-500/20 to-red-500/20 dark:from-yellow-600/20 dark:via-orange-600/20 dark:to-red-600/20 p-5 shadow-lg animate-pulse">
+                      <div className="flex items-start gap-4">
+                        <div className="relative">
+                          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-yellow-100 dark:bg-yellow-900/40 shadow-md">
+                            <Clock className="h-5 w-5 text-yellow-600 dark:text-yellow-400" />
+                          </div>
+                          <div className="absolute inset-0 animate-ping">
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-yellow-500/50" />
+                          </div>
+                        </div>
+                        <div className="flex-1">
+                          <p className="mb-1.5 text-base font-black text-yellow-900 dark:text-yellow-100">
+                            {status.waitingAhead === 1
+                              ? "🔥 You're Next!"
+                              : "⚡ Almost Your Turn"}
+                          </p>
+                          <p className="text-sm leading-relaxed text-yellow-800 dark:text-yellow-200 font-medium">
+                            Please stay near the counter area. You'll be called very soon.
+                          </p>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {/* Service details */}
-                <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs dark:border-slate-800 dark:bg-slate-800/50">
-                  <div className="flex items-center gap-2 border-b border-slate-200 pb-3 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:border-slate-700 dark:text-slate-300">
-                    <Building2 className="h-4 w-4" />
-                    Service Details
-                  </div>
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-slate-600 dark:text-slate-400">
-                        Department
-                      </span>
-                      <span className="max-w-[60%] truncate text-right font-semibold text-slate-900 dark:text-slate-50">
-                        {status.departmentName}
+                  {/* Service Details - Glass morphism */}
+                  <div className="relative overflow-hidden rounded-xl border border-border bg-gradient-to-br from-muted/50 to-muted/30 backdrop-blur-xl p-5 shadow-lg">
+                    <div className="flex items-center gap-2 border-b border-border pb-3 mb-4">
+                      <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                        <Package className="h-4 w-4 text-primary" />
+                      </div>
+                      <span className="text-sm font-black uppercase tracking-wide text-foreground">
+                        Service Details
                       </span>
                     </div>
-                    <div className="h-px bg-slate-200 dark:bg-slate-700" />
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-slate-600 dark:text-slate-400">
-                        Service
-                      </span>
-                      <span className="max-w-[60%] truncate text-right font-semibold text-slate-900 dark:text-slate-50">
-                        {status.serviceName}
-                      </span>
-                    </div>
-                    <div className="h-px bg-slate-200 dark:bg-slate-700" />
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="flex items-center gap-1 text-slate-600 dark:text-slate-400">
-                        <Clock className="h-3.5 w-3.5" />
-                        Joined
-                      </span>
-                      <span className="text-[11px] text-slate-600 dark:text-slate-400">
-                        {new Date(status.createdAt).toLocaleString()}
-                      </span>
+                    
+                    <div className="space-y-3 text-sm">
+                      <div className="flex items-center justify-between gap-3 group">
+                        <span className="text-muted-foreground font-medium">Department</span>
+                        <span className="max-w-[65%] truncate text-right font-bold text-foreground group-hover:text-primary transition-colors">
+                          {status.departmentName}
+                        </span>
+                      </div>
+                      
+                      <div className="h-px bg-gradient-to-r from-transparent via-border to-transparent" />
+                      
+                      <div className="flex items-center justify-between gap-3 group">
+                        <span className="text-muted-foreground font-medium">Service</span>
+                        <span className="max-w-[65%] truncate text-right font-bold text-foreground group-hover:text-primary transition-colors">
+                          {status.serviceName}
+                        </span>
+                      </div>
+                      
+                      <div className="h-px bg-gradient-to-r from-transparent via-border to-transparent" />
+                      
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="flex items-center gap-1.5 text-muted-foreground font-medium">
+                          <Clock className="h-3.5 w-3.5" />
+                          Joined
+                        </span>
+                        <span className="text-xs font-bold text-muted-foreground">
+                          {new Date(status.createdAt).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
-
-          {/* Optional footer close button removed to avoid redundancy */}
         </div>
       </DialogContent>
     </Dialog>

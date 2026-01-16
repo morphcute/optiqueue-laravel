@@ -1,16 +1,9 @@
 // src/components/student/virtual-queue.tsx
 "use client";
-
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, X, Search } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { ArrowLeft, X, Search, Sparkles, Users, Clock, Zap, TrendingUp } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import toast from "react-hot-toast";
 
 interface Department {
@@ -52,11 +45,8 @@ interface DepartmentGroup {
 export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
   const [step, setStep] = useState<"departments" | "confirm">("departments");
   const [departments, setDepartments] = useState<Department[]>([]);
-  const [groupedDepartments, setGroupedDepartments] = useState<
-    DepartmentGroup[]
-  >([]);
-  const [selectedDepartment, setSelectedDepartment] =
-    useState<Department | null>(null);
+  const [groupedDepartments, setGroupedDepartments] = useState<DepartmentGroup[]>([]);
+  const [selectedDepartment, setSelectedDepartment] = useState<Department | null>(null);
   const [selectedService, setSelectedService] = useState<Service | null>(null);
   const [loading, setLoading] = useState(false);
   const [activeTicket, setActiveTicket] = useState<ActiveTicket | null>(null);
@@ -74,8 +64,7 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
     try {
       const res = await fetch("/api/departments");
       const data = await res.json();
-      const depts = data.departments || [];
-      setDepartments(depts);
+      setDepartments(data.departments || []);
     } catch (error) {
       console.error("Failed to load departments:", error);
       toast.error("Failed to load departments");
@@ -87,12 +76,9 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
   useEffect(() => {
     const loadAllServices = async () => {
       if (departments.length === 0) return;
-
       try {
         const servicePromises = departments.map(async (dept) => {
-          const res = await fetch(
-            `/api/services?departmentId=${dept.departmentId}`,
-          );
+          const res = await fetch(`/api/services?departmentId=${dept.departmentId}`);
           const data = await res.json();
           return {
             departmentId: dept.departmentId,
@@ -100,14 +86,12 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
             services: data.services || [],
           };
         });
-
         const results = await Promise.all(servicePromises);
         setGroupedDepartments(results);
       } catch (error) {
         console.error("Failed to load services:", error);
       }
     };
-
     loadAllServices();
   }, [departments]);
 
@@ -128,10 +112,8 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
 
   const handleJoinQueue = async () => {
     if (!selectedService || !selectedDepartment) return;
-
     setJoining(true);
     setLoading(true);
-
     try {
       const res = await fetch("/api/queue/generate-ticket", {
         method: "POST",
@@ -141,18 +123,12 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
           userId: userId,
         }),
       });
-
       const data = await res.json();
-
       if (data.status === "success") {
         const waitingAhead = Math.max(0, data.waiting - 1);
-
         setActiveTicket({
           ticketNumber: data.ticketNumber,
-          preferredPrefix:
-            data.preferredPrefix ||
-            selectedService.PreferredPrefix ||
-            selectedService.Prefix,
+          preferredPrefix: data.preferredPrefix || selectedService.PreferredPrefix || selectedService.Prefix,
           serviceName: selectedService.Name,
           departmentName: selectedDepartment.name,
           position: data.waiting,
@@ -160,21 +136,12 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
           queueId: data.queueId,
           createdAt: new Date().toISOString(),
         });
-
         setShowSuccessDialog(true);
-        toast.success("✅ Successfully joined queue!");
-
-        // Trigger SWR refresh in StudentDashboardClient so Recent Tickets updates
-        if (
-          typeof window !== "undefined" &&
-          (window as any).refreshRecentTickets
-        ) {
+        toast.success("✨ Successfully joined queue!");
+        
+        if (typeof window !== "undefined" && (window as any).refreshRecentTickets) {
           (window as any).refreshRecentTickets();
         }
-
-        setTimeout(() => {
-          resetFlow();
-        }, 10000);
       } else {
         toast.error(data.message || "Failed to join queue");
       }
@@ -207,440 +174,404 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
     return service.PreferredPrefix || service.Prefix;
   };
 
-  const filteredDepartments = groupedDepartments
-    .map((dept) => ({
-      ...dept,
-      services: dept.services.filter(
-        (service) =>
-          service.Name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          dept.departmentName.toLowerCase().includes(searchTerm.toLowerCase()),
-      ),
-    }))
-    .filter((dept) => dept.services.length > 0);
+  const filteredDepartments = useMemo(() => {
+    return groupedDepartments
+      .map((dept) => ({
+        ...dept,
+        services: dept.services.filter(
+          (service) =>
+            service.Name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            dept.departmentName.toLowerCase().includes(searchTerm.toLowerCase())
+        ),
+      }))
+      .filter((dept) => dept.services.length > 0);
+  }, [groupedDepartments, searchTerm]);
 
-  // SUCCESS DIALOG
+  // SUCCESS DIALOG - Enhanced with animations and gradients
   if (showSuccessDialog && activeTicket) {
-    const isNearTurn = activeTicket.waiting <= 3;
     const fullTicketNumber = `${activeTicket.preferredPrefix}${activeTicket.ticketNumber}`;
-
+    const isNearTurn = activeTicket.waiting <= 3;
+    
     return (
-      <Dialog open={showSuccessDialog} onOpenChange={setShowSuccessDialog}>
-        <DialogContent className="w-full max-w-[calc(100%-2rem)] rounded-2xl border border-slate-200 bg-card p-0 text-foreground sm:max-w-md dark:border-slate-800">
-          <DialogHeader className="relative border-b border-slate-200 bg-gradient-to-br from-emerald-500 via-emerald-500 to-emerald-600 px-4 py-5 text-center text-white dark:border-slate-800">
-            <button
-              onClick={resetFlow}
-              className="absolute right-2 top-2 rounded-md p-1 text-emerald-100 hover:bg-emerald-600/60 hover:text-white"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-            <div className="flex flex-col items-center gap-2">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10">
-                <svg
-                  className="h-7 w-7"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
+      <Dialog open={showSuccessDialog} onOpenChange={(open) => !open && resetFlow()}>
+        <DialogContent className="sm:max-w-lg border-0 bg-gradient-to-br from-emerald-50 via-white to-blue-50 dark:from-emerald-950/40 dark:via-background dark:to-blue-950/40 overflow-hidden">
+          {/* Animated background decoration */}
+          <div className="absolute inset-0 bg-grid-slate-100 dark:bg-grid-slate-800/20 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.6))] dark:[mask-image:linear-gradient(0deg,rgba(255,255,255,0.1),rgba(255,255,255,0.05))]" style={{backgroundSize: '20px 20px'}} />
+          <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-emerald-400/20 to-blue-400/20 dark:from-emerald-600/10 dark:to-blue-600/10 rounded-full blur-3xl -z-10" />
+          
+          <DialogHeader className="relative">
+            <DialogTitle className="flex items-center gap-3 text-2xl">
+              <div className="relative">
+                <Sparkles className="h-7 w-7 text-emerald-600 dark:text-emerald-400 animate-pulse" />
+                <div className="absolute inset-0 h-7 w-7 text-emerald-600 dark:text-emerald-400 animate-ping opacity-20">
+                  <Sparkles className="h-7 w-7" />
+                </div>
               </div>
-              <DialogTitle className="text-base font-semibold">
+              <span className="bg-gradient-to-r from-emerald-600 to-blue-600 dark:from-emerald-400 dark:to-blue-400 bg-clip-text text-transparent font-bold">
                 Queue Joined Successfully
-              </DialogTitle>
-              <DialogDescription className="text-xs text-emerald-100">
-                Your virtual ticket has been generated.
-              </DialogDescription>
-            </div>
+              </span>
+            </DialogTitle>
           </DialogHeader>
-
-          <div className="space-y-4 px-4 pb-4 pt-4 text-sm">
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-5 text-center dark:border-emerald-900/50 dark:bg-emerald-950/40">
-              <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-300">
-                Ticket Number
-              </p>
-              <p className="font-mono text-3xl font-black tracking-[0.22em] text-emerald-800 dark:text-emerald-100">
-                {fullTicketNumber}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 text-center text-xs">
-              <div className="rounded-xl bg-muted px-3 py-3 dark:bg-slate-800">
-                <p className="mb-1 text-[10px] font-medium text-muted-foreground">
-                  Position
-                </p>
-                <p className="text-xl font-bold text-foreground">
-                  #{activeTicket.position}
-                </p>
-              </div>
-              <div className="rounded-xl bg-muted px-3 py-3 dark:bg-slate-800">
-                <p className="mb-1 text-[10px] font-medium text-muted-foreground">
-                  Ahead of you
-                </p>
-                <p className="text-xl font-bold text-foreground">
-                  {activeTicket.waiting}
-                </p>
+          
+          <div className="space-y-6 py-6 relative">
+            {/* Ticket Number - Ultra Premium Display */}
+            <div className="relative group">
+              <div className="absolute inset-0 bg-gradient-to-r from-emerald-500 via-blue-500 to-purple-500 dark:from-emerald-600 dark:via-blue-600 dark:to-purple-600 rounded-2xl blur-xl opacity-50 group-hover:opacity-75 transition-opacity duration-500 animate-pulse" />
+              <div className="relative flex flex-col items-center justify-center rounded-2xl border-2 border-white/20 dark:border-white/10 bg-gradient-to-br from-white/90 to-white/70 dark:from-slate-900/90 dark:to-slate-900/70 backdrop-blur-xl p-10 shadow-2xl">
+                <div className="text-sm font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-3 flex items-center gap-2">
+                  <Zap className="h-4 w-4" />
+                  Your Ticket
+                  <Zap className="h-4 w-4" />
+                </div>
+                <div className="text-7xl font-black tracking-tighter bg-gradient-to-br from-emerald-600 via-blue-600 to-purple-600 dark:from-emerald-400 dark:via-blue-400 dark:to-purple-400 bg-clip-text text-transparent drop-shadow-lg">
+                  {fullTicketNumber}
+                </div>
+                <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
+                  <div className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
+                  Active in queue
+                </div>
               </div>
             </div>
 
-            <div className="rounded-lg bg-blue-50 px-3 py-2 text-center text-xs dark:bg-blue-950/30">
-              {activeTicket.waiting === 0
-                ? "You're next in line!"
-                : `${activeTicket.waiting} ${
-                    activeTicket.waiting === 1 ? "person" : "people"
-                  } waiting ahead.`}
+            {/* Queue Status - Dynamic Cards */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="relative group overflow-hidden rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 dark:from-blue-600 dark:to-cyan-600 p-[1px] shadow-lg hover:shadow-2xl transition-all duration-300">
+                <div className="rounded-xl bg-white dark:bg-slate-900 p-5 h-full">
+                  <div className="text-sm font-semibold text-blue-600 dark:text-blue-400 mb-2 flex items-center gap-2">
+                    <TrendingUp className="h-4 w-4" />
+                    Position
+                  </div>
+                  <div className="text-4xl font-black bg-gradient-to-r from-blue-600 to-cyan-600 dark:from-blue-400 dark:to-cyan-400 bg-clip-text text-transparent">
+                    #{activeTicket.position}
+                  </div>
+                </div>
+              </div>
+              
+              <div className="relative group overflow-hidden rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 dark:from-orange-600 dark:to-amber-600 p-[1px] shadow-lg hover:shadow-2xl transition-all duration-300">
+                <div className="rounded-xl bg-white dark:bg-slate-900 p-5 h-full">
+                  <div className="text-sm font-semibold text-orange-600 dark:text-orange-400 mb-2 flex items-center gap-2">
+                    <Users className="h-4 w-4" />
+                    Waiting
+                  </div>
+                  <div className="text-4xl font-black bg-gradient-to-r from-orange-600 to-amber-600 dark:from-orange-400 dark:to-amber-400 bg-clip-text text-transparent">
+                    {activeTicket.waiting}
+                  </div>
+                </div>
+              </div>
             </div>
 
-            {isNearTurn && (
-              <div className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-3 text-xs dark:border-amber-900/40 dark:bg-amber-950/40">
-                <svg
-                  className="mt-[2px] h-4 w-4 flex-shrink-0 text-amber-600 dark:text-amber-400"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-                <p className="leading-snug text-amber-900 dark:text-amber-100">
-                  Your turn is coming soon. Please be ready at the counter and
-                  stay in the area.
-                </p>
+            {/* Status Message */}
+            {isNearTurn ? (
+              <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-yellow-500/20 via-orange-500/20 to-red-500/20 dark:from-yellow-600/20 dark:via-orange-600/20 dark:to-red-600/20 border-2 border-yellow-500/30 dark:border-yellow-600/30 p-5 shadow-lg animate-pulse">
+                <div className="flex gap-4">
+                  <div className="relative">
+                    <Clock className="h-6 w-6 text-yellow-600 dark:text-yellow-400" />
+                    <div className="absolute inset-0 animate-ping">
+                      <Clock className="h-6 w-6 text-yellow-600 dark:text-yellow-400 opacity-50" />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="font-bold text-yellow-900 dark:text-yellow-100 text-base mb-1">
+                      🔥 Almost Your Turn!
+                    </div>
+                    <div className="text-sm text-yellow-800 dark:text-yellow-200">
+                      Please stay near the counter and be ready to proceed.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl bg-gradient-to-r from-blue-50 to-cyan-50 dark:from-blue-950/30 dark:to-cyan-950/30 border border-blue-200 dark:border-blue-800 p-4">
+                <div className="text-sm text-blue-900 dark:text-blue-100 text-center">
+                  {activeTicket.waiting === 0 ? (
+                    <span className="font-semibold">🎯 You're next in line!</span>
+                  ) : (
+                    <span>
+                      <span className="font-semibold">{activeTicket.waiting}</span>{" "}
+                      {activeTicket.waiting === 1 ? "person" : "people"} ahead of you
+                    </span>
+                  )}
+                </div>
               </div>
             )}
 
-            <div className="space-y-2 border-t border-slate-200 pt-3 text-xs dark:border-slate-800">
-              <div className="flex justify-between gap-3">
-                <span className="text-muted-foreground">Department</span>
-                <span className="max-w-[60%] truncate text-right font-semibold">
-                  {activeTicket.departmentName}
-                </span>
+            {/* Details - Glass morphism */}
+            <div className="space-y-3 rounded-xl border border-white/20 dark:border-white/10 bg-white/50 dark:bg-slate-900/50 backdrop-blur-xl p-5 shadow-xl">
+              <div className="flex justify-between items-center pb-3 border-b border-black/5 dark:border-white/5">
+                <span className="text-sm font-medium text-muted-foreground">Department</span>
+                <span className="font-bold text-foreground">{activeTicket.departmentName}</span>
               </div>
-              <div className="flex justify-between gap-3">
-                <span className="text-muted-foreground">Service</span>
-                <span className="max-w-[60%] truncate text-right font-semibold">
-                  {activeTicket.serviceName}
-                </span>
+              <div className="flex justify-between items-center pb-3 border-b border-black/5 dark:border-white/5">
+                <span className="text-sm font-medium text-muted-foreground">Service</span>
+                <span className="font-bold text-foreground">{activeTicket.serviceName}</span>
               </div>
-              <div className="flex justify-between gap-3">
-                <span className="text-muted-foreground">Joined</span>
-                <span className="text-[11px] text-muted-foreground">
-                  {new Date(activeTicket.createdAt).toLocaleString()}
+              <div className="flex justify-between items-center">
+                <span className="text-sm font-medium text-muted-foreground">Joined</span>
+                <span className="font-bold text-foreground">
+                  {new Date(activeTicket.createdAt).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit'
+                  })}
                 </span>
               </div>
             </div>
-
-            <Button
-              onClick={resetFlow}
-              className="mt-1 w-full rounded-xl bg-emerald-600 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700"
-            >
-              Done
-            </Button>
           </div>
         </DialogContent>
       </Dialog>
     );
   }
 
-  // CONFIRM STEP
+  // CONFIRM STEP - Enhanced with gradients
   if (step === "confirm" && selectedService && selectedDepartment) {
     return (
-      <div className="space-y-4">
-        <button
-          onClick={goBack}
-          className="flex items-center gap-2 text-xs text-muted-foreground transition hover:text-foreground"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to queues
-        </button>
-
-        <div className="space-y-4 rounded-xl border border-slate-200 bg-card p-4 text-sm dark:border-slate-800">
+      <div className="space-y-6">
+        <div className="flex items-center gap-4">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={goBack}
+            className="h-10 w-10 p-0 rounded-full hover:bg-primary/10 hover:text-primary transition-all duration-200 hover:scale-110"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
           <div>
-            <h3 className="text-sm font-bold">Confirm Queue Join</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Review your selection before joining the queue.
-            </p>
+            <h3 className="text-xl font-bold bg-gradient-to-r from-primary to-purple-600 dark:from-primary dark:to-purple-400 bg-clip-text text-transparent">
+              Confirm Queue Entry
+            </h3>
+            <p className="text-sm text-muted-foreground mt-0.5">Review your selection carefully</p>
           </div>
+        </div>
 
-          <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
-            <div>
-              <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-card via-card to-card/50 shadow-xl">
+          {/* Animated gradient overlay */}
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 animate-gradient" />
+          
+          <div className="p-6 space-y-5">
+            <div className="group">
+              <div className="text-xs font-bold uppercase tracking-widest text-primary mb-2 flex items-center gap-2">
+                <div className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
                 Department
-              </p>
-              <p className="text-sm font-semibold text-foreground">
+              </div>
+              <div className="text-lg font-bold text-foreground group-hover:text-primary transition-colors">
                 {selectedDepartment.name}
-              </p>
+              </div>
             </div>
-            <div className="border-t border-primary/20 pt-3">
-              <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+
+            <div className="h-px bg-gradient-to-r from-transparent via-border to-transparent" />
+
+            <div className="group">
+              <div className="text-xs font-bold uppercase tracking-widest text-primary mb-2 flex items-center gap-2">
+                <div className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
                 Service
-              </p>
-              <p className="text-sm font-semibold text-foreground">
+              </div>
+              <div className="text-lg font-bold text-foreground group-hover:text-primary transition-colors">
                 {selectedService.Name}
-              </p>
+              </div>
+            </div>
 
-              {selectedService.Instructions && (
-                <div className="mt-2 rounded-lg bg-muted/60 p-3 text-xs">
-                  <p className="mb-1 font-semibold text-foreground">
+            {selectedService.Instructions && (
+              <>
+                <div className="h-px bg-gradient-to-r from-transparent via-border to-transparent" />
+                <div>
+                  <div className="text-xs font-bold uppercase tracking-widest text-primary mb-3 flex items-center gap-2">
+                    <Sparkles className="h-3.5 w-3.5" />
                     Instructions
-                  </p>
-                  <p className="text-muted-foreground">
+                  </div>
+                  <div className="text-sm text-muted-foreground leading-relaxed bg-muted/50 rounded-lg p-4">
                     {selectedService.Instructions}
-                  </p>
+                  </div>
                 </div>
-              )}
-            </div>
+              </>
+            )}
           </div>
 
-          <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-900/40 dark:bg-amber-950/40">
-            <div className="flex items-start gap-3">
-              <div className="mt-[2px] flex h-7 w-7 items-center justify-center rounded-lg bg-amber-100 dark:bg-amber-900/40">
-                <svg
-                  className="h-4 w-4 text-amber-700 dark:text-amber-400"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
+          <div className="bg-gradient-to-r from-primary/5 via-purple-500/5 to-primary/5 px-6 py-5 border-t border-border">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-sm font-bold text-foreground">Credit Usage</div>
+                <div className="text-xs text-muted-foreground mt-0.5">
+                  {availableCredits} credits remaining today
+                </div>
               </div>
-              <div className="text-amber-900 dark:text-amber-100">
-                <p className="mb-1 text-xs font-semibold">Credit usage</p>
-                <p>
-                  This will use <strong>1 credit</strong>. You have{" "}
-                  <strong>{availableCredits} credits</strong> remaining today.
-                </p>
+              <div className="text-right">
+                <div className="text-3xl font-black bg-gradient-to-r from-primary to-purple-600 dark:from-primary dark:to-purple-400 bg-clip-text text-transparent">
+                  1
+                </div>
+                <div className="text-xs text-muted-foreground">credit</div>
               </div>
             </div>
           </div>
+        </div>
 
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              onClick={goBack}
-              className="flex-1 rounded-lg border-slate-200 bg-background text-xs hover:bg-muted dark:border-slate-800"
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleJoinQueue}
-              disabled={loading || joining || availableCredits <= 0}
-              className="flex-1 rounded-lg bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
-            >
-              {loading || joining ? (
-                <span className="flex items-center justify-center gap-1.5">
-                  <svg
-                    className="h-3.5 w-3.5 animate-spin"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      className="opacity-25"
-                    />
-                    <path
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-                    />
-                  </svg>
-                  Joining...
-                </span>
-              ) : (
-                "Join Queue"
-              )}
-            </Button>
-          </div>
+        <div className="flex gap-3">
+          <Button
+            variant="outline"
+            onClick={goBack}
+            disabled={loading || joining}
+            className="flex-1 h-12 font-semibold hover:scale-105 transition-transform"
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={handleJoinQueue}
+            disabled={loading || joining || availableCredits <= 0}
+            className="flex-1 h-12 font-semibold bg-gradient-to-r from-primary to-purple-600 hover:from-primary/90 hover:to-purple-600/90 shadow-lg hover:shadow-xl hover:scale-105 transition-all duration-200"
+          >
+            {loading || joining ? (
+              <>
+                <div className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
+                Joining...
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-4 w-4 mr-2" />
+                Join Queue
+              </>
+            )}
+          </Button>
         </div>
       </div>
     );
   }
 
-  // MAIN VIEW (no internal scroll; parent card controls height)
+  // MAIN VIEW - Maximum visual impact
   return (
-    <div className="space-y-4 text-sm">
-      {/* Search */}
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <input
-          type="text"
-          placeholder="Search departments or services..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full rounded-xl border border-input bg-background py-2.5 pl-9 pr-8 text-xs text-foreground placeholder:text-muted-foreground shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-        />
-        {searchTerm && (
-          <button
-            onClick={() => setSearchTerm("")}
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        )}
+    <div className="space-y-5">
+      {/* Search with glow effect */}
+      <div className="relative group">
+        <div className="absolute inset-0 bg-gradient-to-r from-primary/20 to-purple-600/20 rounded-xl blur-lg opacity-0 group-focus-within:opacity-100 transition-opacity duration-500" />
+        <div className="relative">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+          <input
+            type="text"
+            placeholder="Search departments or services..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full rounded-xl border-2 border-border bg-background/50 backdrop-blur-sm py-3.5 pl-12 pr-12 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/20 transition-all duration-200"
+          />
+          {searchTerm && (
+            <button
+              onClick={() => setSearchTerm("")}
+              className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-full p-1 transition-all duration-200 hover:scale-110"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Content */}
       {loading ? (
-        <div className="flex items-center justify-center py-10">
-          <div className="text-center text-xs">
-            <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-muted border-t-primary" />
-            <p className="mt-3 text-muted-foreground">Loading queues...</p>
+        <div className="flex flex-col items-center justify-center py-16">
+          <div className="relative">
+            <div className="h-16 w-16 rounded-full border-4 border-muted animate-spin border-t-primary" />
+            <div className="absolute inset-0 h-16 w-16 rounded-full border-4 border-transparent border-t-purple-600 animate-spin" style={{animationDirection: 'reverse', animationDuration: '1s'}} />
+          </div>
+          <div className="text-sm font-semibold text-muted-foreground mt-4 animate-pulse">
+            Loading queues...
           </div>
         </div>
       ) : filteredDepartments.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-card px-6 py-8 text-center text-xs dark:border-slate-800">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-muted">
-            <svg
-              className="h-6 w-6 text-muted-foreground"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
-              />
-            </svg>
+        <div className="rounded-2xl border-2 border-dashed border-border bg-gradient-to-br from-muted/30 to-muted/10 p-16 text-center">
+          <div className="text-muted-foreground mb-4 inline-block">
+            <Users className="h-16 w-16 opacity-20" />
           </div>
-          <p className="mt-3 font-medium text-foreground">
-            {searchTerm
-              ? "No queues match your search"
-              : "No departments available"}
-          </p>
+          <div className="text-lg font-bold text-foreground mb-2">
+            {searchTerm ? "No matches found" : "No departments available"}
+          </div>
           {searchTerm && (
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              Try a different search term.
-            </p>
+            <div className="text-sm text-muted-foreground">
+              Try adjusting your search terms
+            </div>
           )}
         </div>
       ) : (
-        <div className="space-y-3 text-xs">
+        <div className="space-y-3">
           {filteredDepartments.map((dept) => {
             const isExpanded = expandedDepts.has(dept.departmentId);
-
             return (
               <div
                 key={dept.departmentId}
-                className="overflow-hidden rounded-xl border border-slate-200 bg-card transition hover:border-primary/40 dark:border-slate-800"
+                className="group relative overflow-hidden rounded-xl border border-border bg-card shadow-md hover:shadow-xl transition-all duration-300"
               >
+                {/* Gradient border animation on hover */}
+                <div className="absolute inset-0 bg-gradient-to-r from-primary/0 via-primary/5 to-purple-600/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                
                 <button
                   onClick={() => toggleDepartment(dept.departmentId)}
-                  className="flex w-full items-center justify-between px-4 py-3 text-left"
+                  className="relative flex w-full items-center justify-between px-6 py-5 text-left transition-colors"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
-                      <svg
-                        className="h-4 w-4 text-primary"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
-                        />
-                      </svg>
+                  <div className="flex items-center gap-4">
+                    <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-primary to-purple-600 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-300">
+                      <span className="text-xl font-black text-white">
+                        {dept.departmentName.charAt(0)}
+                      </span>
                     </div>
                     <div>
-                      <h3 className="text-xs font-semibold">
+                      <div className="font-bold text-lg text-foreground group-hover:text-primary transition-colors">
                         {dept.departmentName}
-                      </h3>
-                      <p className="mt-0.5 text-[11px] text-muted-foreground">
-                        {dept.services.length} service
-                        {dept.services.length !== 1 ? "s" : ""} available
-                      </p>
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
+                        <div className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse" />
+                        {dept.services.length} service{dept.services.length !== 1 ? "s" : ""} available
+                      </div>
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-2">
-                    {isExpanded && (
-                      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                        Open
-                      </span>
-                    )}
-                    <svg
-                      className={`h-4 w-4 text-muted-foreground transition-transform ${
-                        isExpanded ? "rotate-180" : ""
-                      }`}
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M19 9l-7 7-7-7"
-                      />
+                  <div
+                    className={`text-muted-foreground transition-all duration-300 ${
+                      isExpanded ? "rotate-90 text-primary" : ""
+                    }`}
+                  >
+                    <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
                     </svg>
                   </div>
                 </button>
 
                 {isExpanded && (
-                  <div className="border-t border-slate-200 bg-muted/40 dark:border-slate-800">
-                    <div className="space-y-1 p-3">
-                      {dept.services.map((service) => (
-                        <div
-                          key={service.ServiceID}
-                          className="flex items-center justify-between rounded-lg bg-background px-3 py-2.5 hover:bg-muted"
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-muted">
-                              <span className="text-[11px] font-bold text-muted-foreground">
+                  <div className="relative border-t border-border bg-gradient-to-br from-muted/30 to-muted/10 px-6 py-4 space-y-3">
+                    {dept.services.map((service, idx) => (
+                      <div
+                        key={service.ServiceID}
+                        className="group/service relative overflow-hidden rounded-xl bg-card border border-border p-5 hover:border-primary/50 hover:shadow-lg transition-all duration-300"
+                        style={{
+                          animationDelay: `${idx * 50}ms`,
+                          animation: 'slideIn 0.3s ease-out forwards',
+                        }}
+                      >
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-3 mb-2">
+                              <span className="inline-flex items-center justify-center h-7 px-3 rounded-lg bg-gradient-to-r from-primary to-purple-600 text-white text-xs font-black shadow-md">
                                 {getDisplayPrefix(service)}
                               </span>
-                            </div>
-                            <div className="flex-1">
-                              <p className="text-xs font-semibold">
+                              <span className="font-bold text-base text-foreground truncate group-hover/service:text-primary transition-colors">
                                 {service.Name}
-                              </p>
-                              {service.Instructions && (
-                                <p className="mt-1 text-[11px] text-muted-foreground/80">
-                                  {service.Instructions}
-                                </p>
-                              )}
+                              </span>
                             </div>
+                            {service.Instructions && (
+                              <p className="text-xs text-muted-foreground mt-2 line-clamp-2 leading-relaxed">
+                                {service.Instructions}
+                              </p>
+                            )}
                           </div>
-
                           <Button
                             onClick={() =>
                               handleServiceSelect(
                                 service,
-                                departments.find(
-                                  (d) =>
-                                    d.departmentId === dept.departmentId,
-                                )!,
+                                departments.find((d) => d.departmentId === dept.departmentId)!
                               )
                             }
                             disabled={availableCredits <= 0}
                             size="sm"
-                            className="ml-2 h-7 rounded-lg px-3 text-[11px] font-semibold"
+                            className="shrink-0 h-9 px-5 text-xs font-bold bg-gradient-to-r from-primary to-purple-600 hover:from-primary/90 hover:to-purple-600/90 shadow-md hover:shadow-lg hover:scale-105 transition-all duration-200"
                           >
+                            <Sparkles className="h-3.5 w-3.5 mr-1.5" />
                             Join
                           </Button>
                         </div>
-                      ))}
-                    </div>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
@@ -649,47 +580,67 @@ export function VirtualQueue({ userId, availableCredits }: VirtualQueueProps) {
         </div>
       )}
 
-      {/* Credits summary */}
-      <div className="flex items-center justify-between rounded-xl border border-primary/25 bg-primary/5 px-4 py-3 text-xs">
-        <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15">
-            <svg
-              className="h-4 w-4 text-primary"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-              />
-            </svg>
+      {/* Credits Footer - Premium design */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-primary via-purple-600 to-primary p-[1px] shadow-xl">
+        <div className="rounded-2xl bg-card p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-base font-bold text-foreground flex items-center gap-2">
+                <Zap className="h-5 w-5 text-primary" />
+                Credits Available
+              </div>
+              <div className="text-xs text-muted-foreground mt-1">
+                Resets daily at midnight
+              </div>
+            </div>
+            <div className="text-right">
+              <div className="text-4xl font-black bg-gradient-to-r from-primary to-purple-600 dark:from-primary dark:to-purple-400 bg-clip-text text-transparent">
+                {availableCredits}
+              </div>
+              <div className="text-xs text-muted-foreground font-semibold">
+                / 10 credits
+              </div>
+            </div>
           </div>
-          <div>
-            <p className="text-xs font-semibold text-foreground">
-              Credits Available
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              1 credit per queue join
-            </p>
+          
+          {/* Progress bar */}
+          <div className="mt-4 h-2 bg-muted rounded-full overflow-hidden">
+            <div
+              className="h-full bg-gradient-to-r from-primary to-purple-600 rounded-full transition-all duration-500"
+              style={{ width: `${(availableCredits / 10) * 100}%` }}
+            />
           </div>
-        </div>
-        <div className="text-right">
-          <p className="text-xl font-bold text-primary">
-            {availableCredits}
-            <span className="text-xs font-normal text-muted-foreground">
-              {" "}
-              / 10
-            </span>
-          </p>
-          <p className="text-[10px] text-muted-foreground">
-            Resets daily at midnight
-          </p>
         </div>
       </div>
+
+      <style jsx>{`
+        @keyframes slideIn {
+          from {
+            opacity: 0;
+            transform: translateY(10px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        
+        @keyframes gradient {
+          0%, 100% {
+            background-position: 0% 50%;
+          }
+          50% {
+            background-position: 100% 50%;
+          }
+        }
+        
+        .animate-gradient {
+          background-size: 200% 200%;
+          animation: gradient 3s ease infinite;
+        }
+      `}</style>
     </div>
   );
 }
+
 export default VirtualQueue;
