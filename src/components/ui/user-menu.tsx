@@ -13,7 +13,7 @@ interface UserMenuProps {
   userId?: number;
   role?: string;
 }
-
+ 
 export function UserMenu({ 
   userName = "Administrator", 
   counterName = "Counter 1",
