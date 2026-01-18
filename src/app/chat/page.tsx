@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCurrentQueueUser } from "@/lib/auth";
-import { StaffChatPage } from "@/components/chat/staff-chat-page";
+import { StaffChatPage } from "@/components/chat/staff-chat-page"; // Fixed import
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +18,6 @@ export default async function ChatPage() {
 
   const role = user.Role.toUpperCase();
   
-  // Only Staff and Administrators can access this page
   if (role !== "STAFF" && role !== "ADMINISTRATOR") {
     redirect("/dashboard");
   }

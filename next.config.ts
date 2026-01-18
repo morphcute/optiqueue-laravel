@@ -25,13 +25,23 @@ const nextConfig = {
   },
 
   // Prevent caching on API routes (important for queue systems)
+  // FIXED: Exclude SSE endpoints from JSON content-type header
   async headers() {
     return [
       {
-        source: "/api/:path*",
+        // Match all API routes EXCEPT call-events (SSE endpoint)
+        source: "/api/((?!.*/call-events).*)",
         headers: [
           { key: "Cache-Control", value: "no-store, no-cache, must-revalidate" },
           { key: "Content-Type", value: "application/json" },
+        ],
+      },
+      {
+        // SSE endpoints should have no-cache but NOT force JSON content-type
+        source: "/api/:path*/call-events",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-transform" },
+          { key: "X-Accel-Buffering", value: "no" },
         ],
       },
     ];

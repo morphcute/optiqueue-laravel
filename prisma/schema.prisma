@@ -6,7 +6,7 @@ generator client {
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")  // ✅ ADDED: For migrations with PgBouncer
+  directUrl = env("DIRECT_URL")
 }
 
 // ============================================
@@ -41,13 +41,14 @@ model User {
   abuseLogs      AbuseLog[]
   sessions       Session[]
   studentTickets StudentTicket[] @relation("StudentTickets")
+  callerLogs     CallLog[]       @relation("CallerLogs")
 
   // Chat relations
   studentChats     ChatConversation[] @relation("StudentChats")
   sentMessages     ChatMessage[]      @relation("SentMessages")
   chatParticipants ChatParticipant[]  @relation("ChatParticipants")
 
-  @@index([last_credit_reset])  // ✅ ADDED: Fast credit reset queries
+  @@index([last_credit_reset])
   @@map("users")
 }
 
@@ -147,8 +148,8 @@ model Queue {
   @@index([ServiceID])
   @@index([TransferredServiceID])
   @@index([CustomerID])
-  @@index([ServiceID, Called, Missed])  // ✅ ADDED: Fast active queue queries
-  @@index([user_id, CreatedDateTime])   // ✅ ADDED: Fast user history queries
+  @@index([ServiceID, Called, Missed])
+  @@index([user_id, CreatedDateTime])
   @@map("queues")
 }
 
@@ -231,35 +232,22 @@ model LoginSettings {
   description     String   @default("Sign in to manage queues, counters, and analytics.")
   backgroundUrl   String   @default("https://images.pexels.com/photos/1181400/pexels-photo-1181400.jpeg")
   bannerText      String   @default("Smart, real-time queuing for modern schools.")
-
-  // Login page specific
   loginHeading    String   @default("Sign In")
   loginSubtext    String   @default("Access your OptiQueue account to manage queues and services")
-
-  // Feature cards
   feature1Title   String   @default("Real-Time Tracking")
   feature1Desc    String   @default("Monitor queue positions and wait times instantly across all service counters")
   feature1Icon    String   @default("clock")
-
   feature2Title   String   @default("Multi-Counter Management")
   feature2Desc    String   @default("Coordinate registrar, cashier, accounting, and other service counters efficiently")
   feature2Icon    String   @default("clipboard")
-
   feature3Title   String   @default("Data & Analytics")
   feature3Desc    String   @default("Track peak hours, average wait times, and service efficiency metrics")
   feature3Icon    String   @default("chart")
-
-  // Register page specific
   registerHeading String   @default("Student Registration")
   registerSubtext String   @default("Join OptiQueue and say goodbye to long waiting lines at school service counters")
-
-  // Footer
   footerText      String   @default("© 2026 OptiQueue. All rights reserved.")
-
-  // Brand colors
   primaryColor    String   @default("#3b82f6")
   accentColor     String   @default("#10b981")
-
   updatedAt       DateTime @updatedAt
 
   @@map("login_settings")
@@ -286,7 +274,7 @@ model StudentTicket {
 }
 
 // ============================================
-// NEXTAUTH MODELS (OAUTH/SOCIAL LOGIN)
+// NEXTAUTH MODELS
 // ============================================
 
 model AuthAccount {
@@ -329,9 +317,8 @@ model AuthUser {
   role          String    @default("student")
   accounts      AuthAccount[]
   sessions      AuthSession[]
-
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
   @@map("auth_users")
 }
@@ -361,20 +348,21 @@ model PasswordResetToken {
 // ============================================
 
 model ChatConversation {
-  id          Int      @id @default(autoincrement())
-  studentId   Int
-  serviceId   Int
-  subject     String?
-  status      String   @default("open") // open, closed, resolved
-  priority    String   @default("normal") // low, normal, high, urgent
+  id            Int      @id @default(autoincrement())
+  studentId     Int
+  serviceId     Int
+  subject       String?
+  status        String   @default("open")
+  priority      String   @default("normal")
   lastMessageAt DateTime @default(now())
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
-  student  User            @relation("StudentChats", fields: [studentId], references: [UserID], onDelete: Cascade)
-  service  Service         @relation("ServiceChats", fields: [serviceId], references: [ServiceID], onDelete: Cascade)
-  messages ChatMessage[]
+  student      User                @relation("StudentChats", fields: [studentId], references: [UserID], onDelete: Cascade)
+  service      Service             @relation("ServiceChats", fields: [serviceId], references: [ServiceID], onDelete: Cascade)
+  messages     ChatMessage[]
   participants ChatParticipant[]
+  callLogs     CallLog[]
 
   @@index([studentId])
   @@index([serviceId])
@@ -386,7 +374,7 @@ model ChatMessage {
   id             Int      @id @default(autoincrement())
   conversationId Int
   senderId       Int
-  senderType     String   // "student" or "staff"
+  senderType     String
   message        String   @db.Text
   isRead         Boolean  @default(false)
   readAt         DateTime?
@@ -398,8 +386,8 @@ model ChatMessage {
   @@index([conversationId])
   @@index([senderId])
   @@index([isRead])
-  @@index([conversationId, isRead])  // ✅ ADDED: Fast unread message queries
-  @@index([createdAt])               // ✅ ADDED: Fast recent message queries
+  @@index([conversationId, isRead])
+  @@index([createdAt])
   @@map("chat_messages")
 }
 
@@ -429,8 +417,8 @@ model StudentList {
   id          Int      @id @default(autoincrement())
   fullName    String   @map("full_name")
   birthday    DateTime
-  aid         String   @unique // Academic ID
-  status      String   @default("active") // active, inactive, graduated
+  aid         String   @unique
+  status      String   @default("active")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
@@ -444,15 +432,41 @@ model PendingUser {
   name            String
   email           String    @unique
   username        String    @unique
-  password        String    // hashed password
-  birthday        DateTime? // Make optional temporarily
-  aid             String?   // Make optional temporarily
-  status          String    @default("pending") // pending, approved, rejected
+  password        String
+  birthday        DateTime?
+  aid             String?
+  status          String    @default("pending")
   rejectionReason String?
   createdAt       DateTime  @default(now())
   reviewedAt      DateTime?
-  reviewedBy      Int?      // UserID of admin who reviewed
+  reviewedBy      Int?
 
   @@index([aid])
   @@map("pending_users")
+}
+
+// ============================================
+// CALL SYSTEM MODELS
+// ============================================
+
+model CallLog {
+  id              Int      @id @default(autoincrement())
+  conversationId  Int
+  callerId        Int
+  callerType      String
+  roomName        String   @unique
+  status          String   @default("calling")
+  duration        Int?
+  startedAt       DateTime @default(now())
+  answeredAt      DateTime?
+  endedAt         DateTime?
+
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  caller       User             @relation("CallerLogs", fields: [callerId], references: [UserID], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@index([callerId])
+  @@index([roomName])
+  @@index([status])
+  @@map("call_logs")
 }
