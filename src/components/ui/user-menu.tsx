@@ -38,7 +38,7 @@ export function UserMenu({
 
   const handleLogout = async () => {
     if (!userId) {
-      console.error("User ID not available");
+      console.error("User ID is not available");
       return;
     }
     
