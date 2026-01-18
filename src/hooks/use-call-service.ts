@@ -25,155 +25,521 @@ export function useCallService(
   const [incomingCall, setIncomingCall] = useState<CallData | null>(null);
   const [isMuted, setIsMuted] = useState(false);
   const [isSpeakerOn, setIsSpeakerOn] = useState(false);
-
-  const jitsiApiRef = useRef<any>(null);
+  const [jitsiApi, setJitsiApi] = useState<any>(null);
   const jitsiContainer = useRef<HTMLDivElement>(null);
   const eventSourceRef = useRef<EventSource | null>(null);
+  const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const reconnectAttemptsRef = useRef(0);
+  const outgoingCallRoomNameRef = useRef<string | null>(null);
+  const callTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  const outgoingRoomRef = useRef<string | null>(null);
-  const isEndingRef = useRef(false);
-
-  /* ===================== SSE ===================== */
+  // Listen for incoming calls
   useEffect(() => {
     if (!conversationId) return;
 
-    const es = new EventSource(
-      `/api/chat/conversations/${conversationId}/call-events`
-    );
-
-    eventSourceRef.current = es;
-
-    es.onmessage = (event) => {
-      const data = JSON.parse(event.data);
-
-      if (data.type === "incoming-call" && data.callerType !== userType) {
-        setIncomingCall(data);
-        setCallStatus("incoming");
-        new Audio("/sounds/incoming-call.mp3").play().catch(() => {});
+    console.log(`Setting up call events for conversation ${conversationId}`);
+    
+    const connectEventSource = () => {
+      // Clean up existing connection
+      if (eventSourceRef.current) {
+        eventSourceRef.current.close();
+        eventSourceRef.current = null;
       }
 
-      if (data.type === "call-answered" && outgoingRoomRef.current) {
-        initJitsi(outgoingRoomRef.current);
-        outgoingRoomRef.current = null;
-      }
+      const url = `/api/chat/conversations/${conversationId}/call-events`;
+      console.log("Connecting to:", url);
+      
+      const eventSource = new EventSource(url);
+      eventSourceRef.current = eventSource;
 
-      if (data.type === "call-ended") {
-        forceEndCall();
-      }
+      eventSource.onopen = () => {
+        console.log("✓ Call events connected successfully");
+        reconnectAttemptsRef.current = 0;
+      };
+
+      eventSource.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          console.log("Call event received:", data);
+
+          if (data.type === "connected") {
+            console.log("✓ Server confirmed connection");
+            return;
+          }
+
+          if (data.type === "error") {
+            console.error("Server error:", data.message);
+            if (data.message === "Unauthorized") {
+              toast.error("Authentication required. Please refresh the page.");
+            }
+            return;
+          }
+
+          if (data.type === "incoming-call" && data.callerType !== userType) {
+            // Incoming call from other party
+            setIncomingCall({
+              conversationId: data.conversationId,
+              callLogId: data.callLogId,
+              callerId: data.callerId,
+              callerName: data.callerName,
+              callerType: data.callerType,
+              roomName: data.roomName,
+              status: data.status,
+            });
+            setCallStatus("incoming");
+
+            // Play incoming call sound
+            if (typeof window !== "undefined") {
+              const audio = new Audio("/sounds/incoming-call.mp3");
+              audio.play().catch(() => {
+                // Ignore if autoplay blocked
+              });
+            }
+          }
+
+          if (data.type === "call-ended") {
+            // Call was ended by other party
+            console.log("Call ended by other party");
+            if (callStatus !== "idle") {
+              endCall(false);
+            }
+          }
+
+          if (data.type === "call-declined") {
+            // Call was declined by other party
+            console.log("Call declined by other party");
+            toast.error("Call declined");
+            endCall(false);
+          }
+
+          if (data.type === "call-answered") {
+            // Our outgoing call was answered, now join the room
+            console.log("Call was answered, joining room");
+            console.log("Room name from event:", data.roomName);
+            console.log("Stored room name:", outgoingCallRoomNameRef.current);
+            
+            // Clear the call timeout
+            if (callTimerRef.current) {
+              clearTimeout(callTimerRef.current);
+              callTimerRef.current = null;
+            }
+            
+            const roomName = data.roomName || outgoingCallRoomNameRef.current;
+            if (roomName) {
+              console.log("Initiating Jitsi with room:", roomName);
+              initJitsi(roomName);
+              outgoingCallRoomNameRef.current = null;
+            } else {
+              console.error("No room name available to join!");
+              toast.error("Failed to connect call");
+              setCallStatus("idle");
+            }
+          }
+        } catch (error) {
+          console.error("Error parsing call event:", error);
+        }
+      };
+
+      eventSource.onerror = (error) => {
+        console.error("EventSource error:", error);
+        console.error("EventSource readyState:", eventSource.readyState);
+        console.error("EventSource URL:", eventSource.url);
+        
+        eventSource.close();
+        
+        // Exponential backoff for reconnection
+        const maxAttempts = 5;
+        if (reconnectAttemptsRef.current < maxAttempts) {
+          const delay = Math.min(1000 * Math.pow(2, reconnectAttemptsRef.current), 30000);
+          reconnectAttemptsRef.current++;
+          
+          console.log(`Attempting to reconnect in ${delay}ms (attempt ${reconnectAttemptsRef.current}/${maxAttempts})...`);
+          
+          reconnectTimeoutRef.current = setTimeout(() => {
+            if (conversationId) {
+              connectEventSource();
+            }
+          }, delay);
+        } else {
+          console.error("Max reconnection attempts reached. Please refresh the page.");
+          toast.error("Call connection lost. Please refresh the page.");
+        }
+      };
     };
 
-    es.onerror = () => {
-      es.close();
-    };
+    connectEventSource();
 
     return () => {
-      es.close();
+      console.log("Cleaning up call events connection");
+      if (reconnectTimeoutRef.current) {
+        clearTimeout(reconnectTimeoutRef.current);
+      }
+      if (callTimerRef.current) {
+        clearTimeout(callTimerRef.current);
+      }
+      if (eventSourceRef.current) {
+        eventSourceRef.current.close();
+        eventSourceRef.current = null;
+      }
     };
   }, [conversationId, userType]);
 
-  /* ===================== JITSI ===================== */
+  // Initialize Jitsi
   const initJitsi = (roomName: string) => {
-    if (!jitsiContainer.current) return;
+    console.log("initJitsi called with room:", roomName);
+    
+    if (!jitsiContainer.current) {
+      console.error("Jitsi container ref is null");
+      toast.error("Unable to initialize call");
+      setCallStatus("idle");
+      return;
+    }
 
-    const api = new (window as any).JitsiMeetExternalAPI("meet.jit.si", {
-      roomName,
-      parentNode: jitsiContainer.current,
-      width: "100%",
-      height: "100%",
-      configOverwrite: {
-        startWithAudioMuted: false,
-        startWithVideoMuted: true,
-        prejoinPageEnabled: false,
-      },
-      interfaceConfigOverwrite: {
-        TOOLBAR_BUTTONS: ["microphone", "hangup"],
-      },
-      userInfo: { displayName: userName },
-    });
+    // Check if Jitsi script is loaded
+    if (typeof window === "undefined" || !(window as any).JitsiMeetExternalAPI) {
+      console.error("JitsiMeetExternalAPI not available");
+      toast.error("Call system not ready. Please refresh the page.");
+      setCallStatus("idle");
+      return;
+    }
 
-    api.addEventListener("videoConferenceLeft", () => {
-      endCall(); // ALWAYS notify server
-    });
+    try {
+      console.log("Creating Jitsi instance...");
+      const domain = "meet.jit.si";
+      const options = {
+        roomName: roomName,
+        width: "100%",
+        height: "100%",
+        parentNode: jitsiContainer.current,
+        configOverwrite: {
+          startWithAudioMuted: false,
+          startWithVideoMuted: true,
+          enableWelcomePage: false,
+          prejoinPageEnabled: false,
+          disableDeepLinking: true,
+          disableAudioLevels: false,
+          enableNoAudioDetection: true,
+          // Force audio to work
+          constraints: {
+            audio: true,
+            video: false,
+          },
+        },
+        interfaceConfigOverwrite: {
+          TOOLBAR_BUTTONS: [
+            "microphone",
+            "hangup",
+            "chat",
+            "settings",
+            "filmstrip",
+          ],
+          SHOW_JITSI_WATERMARK: false,
+          SHOW_WATERMARK_FOR_GUESTS: false,
+          DEFAULT_BACKGROUND: "#000000",
+        },
+        userInfo: {
+          displayName: userName,
+        },
+      };
 
-    api.addEventListener("readyToClose", () => {
-      endCall();
-    });
+      const api = new (window as any).JitsiMeetExternalAPI(domain, options);
+      console.log("Jitsi instance created successfully");
 
-    jitsiApiRef.current = api;
-    setCallStatus("active");
+      // Request microphone permission explicitly
+      api.addEventListener("videoConferenceJoined", () => {
+        console.log("✓ Joined video conference");
+        setCallStatus("active");
+        
+        // Wait a bit for Jitsi to fully initialize
+        setTimeout(() => {
+          // Check and unmute microphone
+          api.isAudioMuted().then((muted: boolean) => {
+            console.log("Initial audio mute state:", muted);
+            
+            if (muted) {
+              console.log("Unmuting microphone...");
+              api.executeCommand("toggleAudio");
+              setIsMuted(false);
+            }
+          }).catch((error: any) => {
+            console.error("Error checking audio mute state:", error);
+          });
+          
+          // Check audio output
+          console.log("Checking audio output...");
+          api.getAvailableDevices().then((devices: any) => {
+            console.log("Available devices:", devices);
+            
+            // Ensure audio output is enabled
+            if (devices.audioOutput && devices.audioOutput.length > 0) {
+              console.log("Audio output devices available:", devices.audioOutput.length);
+              setIsSpeakerOn(true);
+            }
+          }).catch((error: any) => {
+            console.error("Error getting devices:", error);
+          });
+        }, 1000);
+      });
+
+      api.addEventListener("videoConferenceLeft", () => {
+        console.log("User left video conference");
+        endCall(true);
+      });
+
+      api.addEventListener("audioMuteStatusChanged", (event: any) => {
+        console.log("Audio mute status changed:", event.muted);
+        setIsMuted(event.muted);
+      });
+
+      api.addEventListener("readyToClose", () => {
+        console.log("Jitsi ready to close");
+        endCall(true);
+      });
+
+      // Listen for participant events to debug audio issues
+      api.addEventListener("participantJoined", (participant: any) => {
+        console.log("Participant joined:", participant);
+      });
+
+      api.addEventListener("audioAvailabilityChanged", (event: any) => {
+        console.log("Audio availability changed:", event);
+      });
+
+      setJitsiApi(api);
+      console.log("Jitsi API stored, waiting for conference join event...");
+    } catch (error) {
+      console.error("Error initializing Jitsi:", error);
+      toast.error("Failed to start call");
+      setCallStatus("idle");
+    }
   };
 
-  /* ===================== ACTIONS ===================== */
+  // Start a call
   const startCall = async () => {
-    setCallStatus("calling");
+    if (!conversationId) {
+      toast.error("No active conversation");
+      return;
+    }
 
-    const res = await fetch(
-      `/api/chat/conversations/${conversationId}/call`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "start", callerName: userName }),
+    try {
+      setCallStatus("calling");
+
+      // Notify server and get room name
+      const response = await fetch(
+        `/api/chat/conversations/${conversationId}/call`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "start",
+            callerName: userName,
+          }),
+        }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ error: "Unknown error" }));
+        console.error("Call API error:", response.status, errorData);
+        throw new Error(errorData.error || "Failed to start call");
       }
-    );
 
-    const data = await res.json();
-    outgoingRoomRef.current = data.roomName;
+      const data = await response.json();
+      console.log("Call started successfully:", data);
+      
+      // Store room name but don't join yet - wait for answer
+      outgoingCallRoomNameRef.current = data.roomName;
+      toast.success("Calling...", { duration: 2000 });
+
+      // Set a timeout for no answer (30 seconds)
+      callTimerRef.current = setTimeout(() => {
+        if (callStatus === "calling") {
+          console.log("Call timeout - no answer");
+          toast.error("No answer");
+          endCall(true);
+        }
+      }, 30000);
+
+    } catch (error) {
+      console.error("Error starting call:", error);
+      toast.error(error instanceof Error ? error.message : "Failed to start call");
+      setCallStatus("idle");
+      outgoingCallRoomNameRef.current = null;
+    }
   };
 
+  // Answer incoming call
   const answerCall = async () => {
     if (!incomingCall) return;
 
-    await fetch(`/api/chat/conversations/${conversationId}/call`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "answer" }),
-    });
+    console.log("Answering call, room:", incomingCall.roomName);
 
-    initJitsi(incomingCall.roomName);
-    setIncomingCall(null);
+    try {
+      // Notify server that call was answered
+      const response = await fetch(`/api/chat/conversations/${conversationId}/call`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "answer",
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to answer call");
+      }
+
+      console.log("Server notified, joining Jitsi room");
+      initJitsi(incomingCall.roomName);
+      setIncomingCall(null);
+      toast.success("Connecting...");
+    } catch (error) {
+      console.error("Error answering call:", error);
+      toast.error("Failed to answer call");
+      setCallStatus("idle");
+    }
   };
 
+  // Decline incoming call
   const declineCall = async () => {
-    await fetch(`/api/chat/conversations/${conversationId}/call`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "decline" }),
-    });
-
-    setIncomingCall(null);
-    setCallStatus("idle");
-  };
-
-  const endCall = async () => {
-    if (isEndingRef.current) return;
-    isEndingRef.current = true;
+    if (!incomingCall) return;
 
     try {
       await fetch(`/api/chat/conversations/${conversationId}/call`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "end" }),
+        body: JSON.stringify({
+          action: "decline",
+        }),
       });
-    } catch {}
 
-    forceEndCall();
+      setIncomingCall(null);
+      setCallStatus("idle");
+      toast("Call declined");
+    } catch (error) {
+      console.error("Error declining call:", error);
+      setIncomingCall(null);
+      setCallStatus("idle");
+    }
   };
 
-  const forceEndCall = () => {
-    if (jitsiApiRef.current) {
-      jitsiApiRef.current.dispose();
-      jitsiApiRef.current = null;
+  // End call
+  const endCall = async (notifyServer = true) => {
+    console.log("endCall called, notifyServer:", notifyServer);
+    
+    // Clear any pending outgoing call
+    outgoingCallRoomNameRef.current = null;
+    
+    // Clear call timer
+    if (callTimerRef.current) {
+      clearTimeout(callTimerRef.current);
+      callTimerRef.current = null;
+    }
+    
+    if (jitsiApi) {
+      try {
+        console.log("Disposing Jitsi API");
+        jitsiApi.dispose();
+      } catch (error) {
+        console.error("Error disposing Jitsi:", error);
+      }
+      setJitsiApi(null);
     }
 
-    outgoingRoomRef.current = null;
-    setIncomingCall(null);
-    setCallStatus("ended");
+    if (notifyServer && conversationId) {
+      try {
+        console.log("Notifying server of call end");
+        await fetch(`/api/chat/conversations/${conversationId}/call`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "end",
+          }),
+        });
+      } catch (error) {
+        console.error("Error notifying server of call end:", error);
+      }
+    }
 
+    setCallStatus("ended");
+    setIncomingCall(null);
     setTimeout(() => {
+      console.log("Resetting call status to idle");
       setCallStatus("idle");
-      isEndingRef.current = false;
-    }, 500);
+    }, 1000);
   };
+
+  // Toggle mute
+  const toggleMute = () => {
+    if (jitsiApi) {
+      jitsiApi.executeCommand("toggleAudio");
+    }
+  };
+
+  // Toggle speaker - This adjusts audio output in Jitsi
+  const toggleSpeaker = () => {
+    if (!jitsiApi) {
+      toast.error("Call not active");
+      return;
+    }
+
+    try {
+      // Try to get and set audio output volume
+      if (typeof jitsiApi.getAudioOutputVolume === 'function') {
+        jitsiApi.getAudioOutputVolume().then((currentVolume: number) => {
+          console.log("Current audio volume:", currentVolume);
+          
+          if (isSpeakerOn) {
+            // Mute audio output
+            jitsiApi.setAudioOutputVolume(0);
+            setIsSpeakerOn(false);
+            toast("Speaker off", { duration: 1000 });
+          } else {
+            // Unmute audio output (set to full volume)
+            jitsiApi.setAudioOutputVolume(1);
+            setIsSpeakerOn(true);
+            toast("Speaker on", { duration: 1000 });
+          }
+        }).catch((error: any) => {
+          console.error("Error getting volume:", error);
+          // Fallback: just toggle the state
+          setIsSpeakerOn((prev) => !prev);
+          toast(isSpeakerOn ? "Speaker off" : "Speaker on", { duration: 1000 });
+        });
+      } else {
+        // API doesn't support volume control, just toggle state
+        setIsSpeakerOn((prev) => !prev);
+        toast(isSpeakerOn ? "Speaker off" : "Speaker on", { duration: 1000 });
+      }
+    } catch (error) {
+      console.error("Error toggling speaker:", error);
+      // Fallback: just toggle the state
+      setIsSpeakerOn((prev) => !prev);
+      toast(isSpeakerOn ? "Speaker off" : "Speaker on", { duration: 1000 });
+    }
+  };
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      console.log("Component unmounting, cleaning up");
+      if (jitsiApi) {
+        try {
+          jitsiApi.dispose();
+        } catch (error) {
+          console.error("Error disposing Jitsi on unmount:", error);
+        }
+      }
+      if (eventSourceRef.current) {
+        eventSourceRef.current.close();
+      }
+      if (reconnectTimeoutRef.current) {
+        clearTimeout(reconnectTimeoutRef.current);
+      }
+      if (callTimerRef.current) {
+        clearTimeout(callTimerRef.current);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return {
     callStatus,
@@ -184,8 +550,8 @@ export function useCallService(
     startCall,
     answerCall,
     declineCall,
-    endCall,
-    toggleMute: () => jitsiApiRef.current?.executeCommand("toggleAudio"),
-    toggleSpeaker: () => setIsSpeakerOn((v) => !v),
+    endCall: () => endCall(true),
+    toggleMute,
+    toggleSpeaker,
   };
 }
