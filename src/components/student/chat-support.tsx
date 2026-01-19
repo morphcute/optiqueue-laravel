@@ -65,21 +65,16 @@ export function ChatSupport() {
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [filteredConversations, setFilteredConversations] =
-    useState<Conversation[]>([]);
+  const [filteredConversations, setFilteredConversations] = useState<Conversation[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeConversation, setActiveConversation] = useState<number | null>(
-    null,
-  );
+  const [activeConversation, setActiveConversation] = useState<number | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
 
   const [showNewChat, setShowNewChat] = useState(false);
   const [departments, setDepartments] = useState<Department[]>([]);
-  const [selectedDepartment, setSelectedDepartment] = useState<number | null>(
-    null,
-  );
+  const [selectedDepartment, setSelectedDepartment] = useState<number | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [selectedService, setSelectedService] = useState<number | null>(null);
   const [subject, setSubject] = useState("");
@@ -89,10 +84,17 @@ export function ChatSupport() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // IMPORTANT: Calculate these BEFORE useCallService
+  const totalUnread = conversations.reduce((sum, conv) => sum + conv._count.messages, 0);
+  const activeConv = conversations.find((c) => c.id === activeConversation);
+  const isConversationClosed = activeConv?.status === "resolved" || activeConv?.status === "closed";
+
+
   // Call service integration
-  const {
+ const {
     callStatus,
     incomingCall,
+    currentCallPartyName,
     isMuted,
     isSpeakerOn,
     jitsiContainer,
@@ -105,7 +107,8 @@ export function ChatSupport() {
   } = useCallService(
     activeConversation || 0,
     session?.user?.name || "Student",
-    "student"
+    "student",
+    activeConv?.service.Name || "Support Staff"
   );
 
   // Effects remain the same as your original code
@@ -336,14 +339,6 @@ export function ChatSupport() {
     return msgDate.toLocaleDateString();
   };
 
-  const totalUnread = conversations.reduce(
-    (sum, conv) => sum + conv._count.messages,
-    0,
-  );
-  const activeConv = conversations.find((c) => c.id === activeConversation);
-  const isConversationClosed =
-    activeConv?.status === "resolved" || activeConv?.status === "closed";
-
 
     // Floating Action Button
   if (!isOpen) {
@@ -374,26 +369,13 @@ export function ChatSupport() {
 
   return (
     <>
-      {/* Jitsi Script */}
-      <Script
-        src="https://meet.jit.si/external_api.js"
-        strategy="lazyOnload"
-      />
+      <Script src="https://meet.jit.si/external_api.js" strategy="lazyOnload" />
 
-      {/* Call Modal */}
       <CallModal
         isOpen={callStatus !== "idle"}
         callStatus={callStatus}
-        callerName={
-          callStatus === "incoming"
-            ? incomingCall?.callerName || "Unknown"
-            : activeConv?.service.Name || "Support Staff"
-        }
-        callerInitial={
-          callStatus === "incoming"
-            ? incomingCall?.callerName.charAt(0) || "?"
-            : activeConv?.service.Prefix || "?"
-        }
+        callerName={currentCallPartyName || "Support Staff"}
+        callerInitial={currentCallPartyName ? currentCallPartyName.charAt(0).toUpperCase() : "?"}
         onAnswer={answerCall}
         onDecline={declineCall}
         onEnd={endCall}

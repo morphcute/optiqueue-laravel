@@ -53,6 +53,7 @@ export async function GET(req: Request, { params }: any) {
           callerName: call.caller.Name,
           callerType: call.callerType,
           roomName: call.roomName,
+          startedAt: call.startedAt,
         })}\n\n`)
       );
     }
@@ -66,6 +67,9 @@ export async function GET(req: Request, { params }: any) {
         encoder.encode(`data: ${JSON.stringify({
           type: "call-answered",
           roomName: call.roomName,
+          callerId: call.callerId,
+          callerName: call.caller.Name,
+          callerType: call.callerType,
         })}\n\n`)
       );
     }

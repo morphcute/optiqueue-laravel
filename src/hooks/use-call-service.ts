@@ -19,10 +19,12 @@ interface CallData {
 export function useCallService(
   conversationId: number,
   userName: string,
-  userType: "student" | "staff"
+  userType: "student" | "staff",
+  otherPartyName: string = "User" // Add parameter for other party's name
 ) {
   const [callStatus, setCallStatus] = useState<CallStatus>("idle");
   const [incomingCall, setIncomingCall] = useState<CallData | null>(null);
+  const [currentCallPartyName, setCurrentCallPartyName] = useState<string>("");
   const [isMuted, setIsMuted] = useState(false);
   const [isSpeakerOn, setIsSpeakerOn] = useState(false);
   const [jitsiApi, setJitsiApi] = useState<any>(null);
@@ -32,6 +34,40 @@ export function useCallService(
   const reconnectAttemptsRef = useRef(0);
   const outgoingCallRoomNameRef = useRef<string | null>(null);
   const callTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const callStartTimeRef = useRef<number | null>(null);
+
+  // Check for stale calls on mount and cleanup old calls
+  useEffect(() => {
+    const checkAndCleanupStaleCalls = async () => {
+      if (!conversationId) return;
+
+      try {
+        const res = await fetch(`/api/chat/conversations/${conversationId}/call`);
+        if (res.ok) {
+          const data = await res.json();
+          
+          if (data.active && data.callInfo) {
+            const callAge = Date.now() - new Date(data.callInfo.startedAt).getTime();
+            const MAX_CALL_AGE = 60000; // 60 seconds
+            
+            // If call is older than 60 seconds and still in "calling" state, end it
+            if (callAge > MAX_CALL_AGE && data.callInfo.status === "calling") {
+              console.log("Found stale call, cleaning up...");
+              await fetch(`/api/chat/conversations/${conversationId}/call`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "end" }),
+              });
+            }
+          }
+        }
+      } catch (error) {
+        console.error("Error checking for stale calls:", error);
+      }
+    };
+
+    checkAndCleanupStaleCalls();
+  }, [conversationId]);
 
   // Listen for incoming calls
   useEffect(() => {
@@ -76,6 +112,13 @@ export function useCallService(
           }
 
           if (data.type === "incoming-call" && data.callerType !== userType) {
+            // Check if call is stale (older than 60 seconds)
+            const callAge = Date.now() - new Date(data.startedAt || Date.now()).getTime();
+            if (callAge > 60000) {
+              console.log("Ignoring stale incoming call");
+              return;
+            }
+
             // Incoming call from other party
             setIncomingCall({
               conversationId: data.conversationId,
@@ -86,6 +129,7 @@ export function useCallService(
               roomName: data.roomName,
               status: data.status,
             });
+            setCurrentCallPartyName(data.callerName);
             setCallStatus("incoming");
 
             // Play incoming call sound
@@ -115,8 +159,6 @@ export function useCallService(
           if (data.type === "call-answered") {
             // Our outgoing call was answered, now join the room
             console.log("Call was answered, joining room");
-            console.log("Room name from event:", data.roomName);
-            console.log("Stored room name:", outgoingCallRoomNameRef.current);
             
             // Clear the call timeout
             if (callTimerRef.current) {
@@ -142,9 +184,6 @@ export function useCallService(
 
       eventSource.onerror = (error) => {
         console.error("EventSource error:", error);
-        console.error("EventSource readyState:", eventSource.readyState);
-        console.error("EventSource URL:", eventSource.url);
-        
         eventSource.close();
         
         // Exponential backoff for reconnection
@@ -182,7 +221,23 @@ export function useCallService(
         eventSourceRef.current = null;
       }
     };
-  }, [conversationId, userType]);
+  }, [conversationId, userType, callStatus]);
+
+  // Monitor call duration and auto-end if no answer after 60 seconds
+  useEffect(() => {
+    if (callStatus === "calling" && callStartTimeRef.current) {
+      const checkInterval = setInterval(() => {
+        const elapsed = Date.now() - (callStartTimeRef.current || 0);
+        if (elapsed > 60000) {
+          console.log("Call timeout - 60 seconds with no answer");
+          toast.error("No answer");
+          endCall(true);
+        }
+      }, 1000);
+
+      return () => clearInterval(checkInterval);
+    }
+  }, [callStatus]);
 
   // Initialize Jitsi
   const initJitsi = (roomName: string) => {
@@ -195,7 +250,6 @@ export function useCallService(
       return;
     }
 
-    // Check if Jitsi script is loaded
     if (typeof window === "undefined" || !(window as any).JitsiMeetExternalAPI) {
       console.error("JitsiMeetExternalAPI not available");
       toast.error("Call system not ready. Please refresh the page.");
@@ -219,7 +273,6 @@ export function useCallService(
           disableDeepLinking: true,
           disableAudioLevels: false,
           enableNoAudioDetection: true,
-          // Force audio to work
           constraints: {
             audio: true,
             video: false,
@@ -245,14 +298,12 @@ export function useCallService(
       const api = new (window as any).JitsiMeetExternalAPI(domain, options);
       console.log("Jitsi instance created successfully");
 
-      // Request microphone permission explicitly
       api.addEventListener("videoConferenceJoined", () => {
         console.log("✓ Joined video conference");
         setCallStatus("active");
+        callStartTimeRef.current = null; // Clear start time once active
         
-        // Wait a bit for Jitsi to fully initialize
         setTimeout(() => {
-          // Check and unmute microphone
           api.isAudioMuted().then((muted: boolean) => {
             console.log("Initial audio mute state:", muted);
             
@@ -265,12 +316,10 @@ export function useCallService(
             console.error("Error checking audio mute state:", error);
           });
           
-          // Check audio output
           console.log("Checking audio output...");
           api.getAvailableDevices().then((devices: any) => {
             console.log("Available devices:", devices);
             
-            // Ensure audio output is enabled
             if (devices.audioOutput && devices.audioOutput.length > 0) {
               console.log("Audio output devices available:", devices.audioOutput.length);
               setIsSpeakerOn(true);
@@ -296,7 +345,6 @@ export function useCallService(
         endCall(true);
       });
 
-      // Listen for participant events to debug audio issues
       api.addEventListener("participantJoined", (participant: any) => {
         console.log("Participant joined:", participant);
       });
@@ -323,8 +371,9 @@ export function useCallService(
 
     try {
       setCallStatus("calling");
+      setCurrentCallPartyName(otherPartyName);
+      callStartTimeRef.current = Date.now();
 
-      // Notify server and get room name
       const response = await fetch(
         `/api/chat/conversations/${conversationId}/call`,
         {
@@ -346,23 +395,24 @@ export function useCallService(
       const data = await response.json();
       console.log("Call started successfully:", data);
       
-      // Store room name but don't join yet - wait for answer
       outgoingCallRoomNameRef.current = data.roomName;
       toast.success("Calling...", { duration: 2000 });
 
-      // Set a timeout for no answer (30 seconds)
+      // Set a timeout for no answer (60 seconds)
       callTimerRef.current = setTimeout(() => {
         if (callStatus === "calling") {
           console.log("Call timeout - no answer");
           toast.error("No answer");
           endCall(true);
         }
-      }, 30000);
+      }, 60000);
 
     } catch (error) {
       console.error("Error starting call:", error);
       toast.error(error instanceof Error ? error.message : "Failed to start call");
       setCallStatus("idle");
+      setCurrentCallPartyName("");
+      callStartTimeRef.current = null;
       outgoingCallRoomNameRef.current = null;
     }
   };
@@ -374,7 +424,6 @@ export function useCallService(
     console.log("Answering call, room:", incomingCall.roomName);
 
     try {
-      // Notify server that call was answered
       const response = await fetch(`/api/chat/conversations/${conversationId}/call`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -412,11 +461,13 @@ export function useCallService(
       });
 
       setIncomingCall(null);
+      setCurrentCallPartyName("");
       setCallStatus("idle");
       toast("Call declined");
     } catch (error) {
       console.error("Error declining call:", error);
       setIncomingCall(null);
+      setCurrentCallPartyName("");
       setCallStatus("idle");
     }
   };
@@ -425,10 +476,9 @@ export function useCallService(
   const endCall = async (notifyServer = true) => {
     console.log("endCall called, notifyServer:", notifyServer);
     
-    // Clear any pending outgoing call
     outgoingCallRoomNameRef.current = null;
+    callStartTimeRef.current = null;
     
-    // Clear call timer
     if (callTimerRef.current) {
       clearTimeout(callTimerRef.current);
       callTimerRef.current = null;
@@ -464,6 +514,7 @@ export function useCallService(
     setTimeout(() => {
       console.log("Resetting call status to idle");
       setCallStatus("idle");
+      setCurrentCallPartyName("");
     }, 1000);
   };
 
@@ -474,7 +525,7 @@ export function useCallService(
     }
   };
 
-  // Toggle speaker - This adjusts audio output in Jitsi
+  // Toggle speaker
   const toggleSpeaker = () => {
     if (!jitsiApi) {
       toast.error("Call not active");
@@ -482,36 +533,30 @@ export function useCallService(
     }
 
     try {
-      // Try to get and set audio output volume
       if (typeof jitsiApi.getAudioOutputVolume === 'function') {
         jitsiApi.getAudioOutputVolume().then((currentVolume: number) => {
           console.log("Current audio volume:", currentVolume);
           
           if (isSpeakerOn) {
-            // Mute audio output
             jitsiApi.setAudioOutputVolume(0);
             setIsSpeakerOn(false);
             toast("Speaker off", { duration: 1000 });
           } else {
-            // Unmute audio output (set to full volume)
             jitsiApi.setAudioOutputVolume(1);
             setIsSpeakerOn(true);
             toast("Speaker on", { duration: 1000 });
           }
         }).catch((error: any) => {
           console.error("Error getting volume:", error);
-          // Fallback: just toggle the state
           setIsSpeakerOn((prev) => !prev);
           toast(isSpeakerOn ? "Speaker off" : "Speaker on", { duration: 1000 });
         });
       } else {
-        // API doesn't support volume control, just toggle state
         setIsSpeakerOn((prev) => !prev);
         toast(isSpeakerOn ? "Speaker off" : "Speaker on", { duration: 1000 });
       }
     } catch (error) {
       console.error("Error toggling speaker:", error);
-      // Fallback: just toggle the state
       setIsSpeakerOn((prev) => !prev);
       toast(isSpeakerOn ? "Speaker off" : "Speaker on", { duration: 1000 });
     }
@@ -538,12 +583,12 @@ export function useCallService(
         clearTimeout(callTimerRef.current);
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return {
     callStatus,
     incomingCall,
+    currentCallPartyName,
     isMuted,
     isSpeakerOn,
     jitsiContainer,

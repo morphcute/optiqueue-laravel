@@ -13,13 +13,16 @@ export async function POST(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    // Parse user ID - session.user.id is String(User.UserID)
+    const userId = parseInt(session.user.id);
+    
     const params = await context.params;
     const conversationId = parseInt(params.id);
     const { action, callerName } = await req.json();
 
-    // Determine user role once at the top
+    // Determine user role
     const userRole = session.user.role?.toUpperCase();
-    const isStaffOrAdmin = userRole === "STAFF" || userRole === "ADMINISTRATOR";
+    const isStaffOrAdmin = userRole === "STAFF" || userRole === "ADMINISTRATOR" || userRole === "ADMIN";
 
     // Build where clause based on role
     const whereClause = isStaffOrAdmin
@@ -27,10 +30,10 @@ export async function POST(
       : {
           id: conversationId,
           OR: [
-            { studentId: parseInt(session.user.id) },
+            { studentId: userId },
             {
               participants: {
-                some: { userId: parseInt(session.user.id) },
+                some: { userId: userId },
               },
             },
           ],
@@ -62,7 +65,7 @@ export async function POST(
 
     switch (action) {
       case "start": {
-        console.log(`User ${session.user.id} starting call for conversation ${conversationId}`);
+        console.log(`User ${userId} starting call for conversation ${conversationId}`);
         
         // Create call log
         const roomName = `support-conv-${conversationId}-${Date.now()}`;
@@ -70,7 +73,7 @@ export async function POST(
         const callLog = await prisma.callLog.create({
           data: {
             conversationId,
-            callerId: parseInt(session.user.id),
+            callerId: userId,
             callerType,
             roomName,
             status: "calling",
@@ -87,7 +90,7 @@ export async function POST(
       }
 
       case "answer": {
-        console.log(`User ${session.user.id} answering call for conversation ${conversationId}`);
+        console.log(`User ${userId} answering call for conversation ${conversationId}`);
         
         // Update call log to active
         const activeCall = await prisma.callLog.findFirst({
@@ -118,7 +121,7 @@ export async function POST(
       }
 
       case "decline": {
-        console.log(`User ${session.user.id} declining call for conversation ${conversationId}`);
+        console.log(`User ${userId} declining call for conversation ${conversationId}`);
         
         // Mark call as declined
         const callingCall = await prisma.callLog.findFirst({
@@ -147,7 +150,7 @@ export async function POST(
       }
 
       case "end": {
-        console.log(`User ${session.user.id} ending call for conversation ${conversationId}`);
+        console.log(`User ${userId} ending call for conversation ${conversationId}`);
         
         // End active call
         const activeCall = await prisma.callLog.findFirst({

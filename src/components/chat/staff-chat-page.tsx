@@ -59,14 +59,10 @@ export function StaffChatPage() {
   const { data: session } = useSession();
   
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [filteredConversations, setFilteredConversations] = useState<
-    Conversation[]
-  >([]);
+  const [filteredConversations, setFilteredConversations] = useState<Conversation[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [activeConversation, setActiveConversation] = useState<number | null>(
-    null,
-  );
+  const [activeConversation, setActiveConversation] = useState<number | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -77,10 +73,15 @@ export function StaffChatPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // IMPORTANT: Calculate these BEFORE useCallService
+  const totalUnread = conversations.reduce((sum, conv) => sum + conv._count.messages, 0);
+  const activeConv = conversations.find((c) => c.id === activeConversation);
+
   // Call service integration
   const {
     callStatus,
     incomingCall,
+    currentCallPartyName,
     isMuted,
     isSpeakerOn,
     jitsiContainer,
@@ -93,7 +94,8 @@ export function StaffChatPage() {
   } = useCallService(
     activeConversation || 0,
     session?.user?.name || "Staff",
-    "staff"
+    "staff",
+    activeConv?.student.Name || "Student"
   );
 
   useEffect(() => {
@@ -268,12 +270,6 @@ export function StaffChatPage() {
     }
   };
 
-  const totalUnread = conversations.reduce(
-    (sum, conv) => sum + conv._count.messages,
-    0,
-  );
-  const activeConv = conversations.find((c) => c.id === activeConversation);
-
   const handleBackToDashboard = () => router.push("/dashboard");
   const handleBackToList = () => {
     setActiveConversation(null);
@@ -283,26 +279,13 @@ export function StaffChatPage() {
 
    return (
     <>
-      {/* Jitsi Script */}
-      <Script
-        src="https://meet.jit.si/external_api.js"
-        strategy="lazyOnload"
-      />
+      <Script src="https://meet.jit.si/external_api.js" strategy="lazyOnload" />
 
-      {/* Call Modal */}
       <CallModal
         isOpen={callStatus !== "idle"}
         callStatus={callStatus}
-        callerName={
-          callStatus === "incoming"
-            ? incomingCall?.callerName || "Unknown"
-            : activeConv?.student.Name || "Student"
-        }
-        callerInitial={
-          callStatus === "incoming"
-            ? incomingCall?.callerName.charAt(0) || "?"
-            : activeConv?.student.Name.charAt(0) || "?"
-        }
+        callerName={currentCallPartyName || "Student"}
+        callerInitial={currentCallPartyName ? currentCallPartyName.charAt(0).toUpperCase() : "?"}
         onAnswer={answerCall}
         onDecline={declineCall}
         onEnd={endCall}
