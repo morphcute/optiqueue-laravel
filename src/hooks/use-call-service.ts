@@ -20,7 +20,7 @@ export function useCallService(
   conversationId: number,
   userName: string,
   userType: "student" | "staff",
-  otherPartyName: string = "User" // Add parameter for other party's name
+  otherPartyName: string = "User"
 ) {
   const [callStatus, setCallStatus] = useState<CallStatus>("idle");
   const [incomingCall, setIncomingCall] = useState<CallData | null>(null);
@@ -35,6 +35,7 @@ export function useCallService(
   const outgoingCallRoomNameRef = useRef<string | null>(null);
   const callTimerRef = useRef<NodeJS.Timeout | null>(null);
   const callStartTimeRef = useRef<number | null>(null);
+  const hasJoinedConferenceRef = useRef(false); // NEW: Track if we've actually joined
 
   // Check for stale calls on mount and cleanup old calls
   useEffect(() => {
@@ -48,9 +49,8 @@ export function useCallService(
           
           if (data.active && data.callInfo) {
             const callAge = Date.now() - new Date(data.callInfo.startedAt).getTime();
-            const MAX_CALL_AGE = 60000; // 60 seconds
+            const MAX_CALL_AGE = 60000;
             
-            // If call is older than 60 seconds and still in "calling" state, end it
             if (callAge > MAX_CALL_AGE && data.callInfo.status === "calling") {
               console.log("Found stale call, cleaning up...");
               await fetch(`/api/chat/conversations/${conversationId}/call`, {
@@ -76,7 +76,6 @@ export function useCallService(
     console.log(`Setting up call events for conversation ${conversationId}`);
     
     const connectEventSource = () => {
-      // Clean up existing connection
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
         eventSourceRef.current = null;
@@ -112,14 +111,12 @@ export function useCallService(
           }
 
           if (data.type === "incoming-call" && data.callerType !== userType) {
-            // Check if call is stale (older than 60 seconds)
             const callAge = Date.now() - new Date(data.startedAt || Date.now()).getTime();
             if (callAge > 60000) {
               console.log("Ignoring stale incoming call");
               return;
             }
 
-            // Incoming call from other party
             setIncomingCall({
               conversationId: data.conversationId,
               callLogId: data.callLogId,
@@ -132,35 +129,29 @@ export function useCallService(
             setCurrentCallPartyName(data.callerName);
             setCallStatus("incoming");
 
-            // Play incoming call sound
             if (typeof window !== "undefined") {
               const audio = new Audio("/sounds/incoming-call.mp3");
-              audio.play().catch(() => {
-                // Ignore if autoplay blocked
-              });
+              audio.play().catch(() => {});
             }
           }
 
           if (data.type === "call-ended") {
-            // Call was ended by other party
             console.log("Call ended by other party");
-            if (callStatus !== "idle") {
+            // ONLY end if we're actually in a call
+            if (callStatus === "active" || callStatus === "calling") {
               endCall(false);
             }
           }
 
           if (data.type === "call-declined") {
-            // Call was declined by other party
             console.log("Call declined by other party");
             toast.error("Call declined");
             endCall(false);
           }
 
           if (data.type === "call-answered") {
-            // Our outgoing call was answered, now join the room
             console.log("Call was answered, joining room");
             
-            // Clear the call timeout
             if (callTimerRef.current) {
               clearTimeout(callTimerRef.current);
               callTimerRef.current = null;
@@ -186,7 +177,6 @@ export function useCallService(
         console.error("EventSource error:", error);
         eventSource.close();
         
-        // Exponential backoff for reconnection
         const maxAttempts = 5;
         if (reconnectAttemptsRef.current < maxAttempts) {
           const delay = Math.min(1000 * Math.pow(2, reconnectAttemptsRef.current), 30000);
@@ -221,7 +211,7 @@ export function useCallService(
         eventSourceRef.current = null;
       }
     };
-  }, [conversationId, userType, callStatus]);
+  }, [conversationId, userType]); // REMOVED callStatus from deps to avoid loop
 
   // Monitor call duration and auto-end if no answer after 60 seconds
   useEffect(() => {
@@ -242,6 +232,9 @@ export function useCallService(
   // Initialize Jitsi
   const initJitsi = (roomName: string) => {
     console.log("initJitsi called with room:", roomName);
+    
+    // Reset the joined flag
+    hasJoinedConferenceRef.current = false;
     
     if (!jitsiContainer.current) {
       console.error("Jitsi container ref is null");
@@ -300,8 +293,9 @@ export function useCallService(
 
       api.addEventListener("videoConferenceJoined", () => {
         console.log("✓ Joined video conference");
+        hasJoinedConferenceRef.current = true; // Mark as joined
         setCallStatus("active");
-        callStartTimeRef.current = null; // Clear start time once active
+        callStartTimeRef.current = null;
         
         setTimeout(() => {
           api.isAudioMuted().then((muted: boolean) => {
@@ -330,9 +324,17 @@ export function useCallService(
         }, 1000);
       });
 
+      // CRITICAL FIX: Only end call if we've actually joined
       api.addEventListener("videoConferenceLeft", () => {
-        console.log("User left video conference");
-        endCall(true);
+        console.log("videoConferenceLeft event fired, hasJoined:", hasJoinedConferenceRef.current);
+        
+        // Only end the call if we had actually joined the conference
+        if (hasJoinedConferenceRef.current) {
+          console.log("User left video conference after joining");
+          endCall(true);
+        } else {
+          console.log("Ignoring videoConferenceLeft - never joined conference");
+        }
       });
 
       api.addEventListener("audioMuteStatusChanged", (event: any) => {
@@ -341,8 +343,11 @@ export function useCallService(
       });
 
       api.addEventListener("readyToClose", () => {
-        console.log("Jitsi ready to close");
-        endCall(true);
+        console.log("Jitsi ready to close, hasJoined:", hasJoinedConferenceRef.current);
+        // Only end if we've joined
+        if (hasJoinedConferenceRef.current) {
+          endCall(true);
+        }
       });
 
       api.addEventListener("participantJoined", (participant: any) => {
@@ -359,6 +364,7 @@ export function useCallService(
       console.error("Error initializing Jitsi:", error);
       toast.error("Failed to start call");
       setCallStatus("idle");
+      hasJoinedConferenceRef.current = false;
     }
   };
 
@@ -373,6 +379,7 @@ export function useCallService(
       setCallStatus("calling");
       setCurrentCallPartyName(otherPartyName);
       callStartTimeRef.current = Date.now();
+      hasJoinedConferenceRef.current = false;
 
       const response = await fetch(
         `/api/chat/conversations/${conversationId}/call`,
@@ -398,7 +405,6 @@ export function useCallService(
       outgoingCallRoomNameRef.current = data.roomName;
       toast.success("Calling...", { duration: 2000 });
 
-      // Set a timeout for no answer (60 seconds)
       callTimerRef.current = setTimeout(() => {
         if (callStatus === "calling") {
           console.log("Call timeout - no answer");
@@ -414,6 +420,7 @@ export function useCallService(
       setCurrentCallPartyName("");
       callStartTimeRef.current = null;
       outgoingCallRoomNameRef.current = null;
+      hasJoinedConferenceRef.current = false;
     }
   };
 
@@ -422,6 +429,7 @@ export function useCallService(
     if (!incomingCall) return;
 
     console.log("Answering call, room:", incomingCall.roomName);
+    hasJoinedConferenceRef.current = false; // Reset before joining
 
     try {
       const response = await fetch(`/api/chat/conversations/${conversationId}/call`, {
@@ -444,6 +452,7 @@ export function useCallService(
       console.error("Error answering call:", error);
       toast.error("Failed to answer call");
       setCallStatus("idle");
+      hasJoinedConferenceRef.current = false;
     }
   };
 
@@ -463,12 +472,14 @@ export function useCallService(
       setIncomingCall(null);
       setCurrentCallPartyName("");
       setCallStatus("idle");
+      hasJoinedConferenceRef.current = false;
       toast("Call declined");
     } catch (error) {
       console.error("Error declining call:", error);
       setIncomingCall(null);
       setCurrentCallPartyName("");
       setCallStatus("idle");
+      hasJoinedConferenceRef.current = false;
     }
   };
 
@@ -478,6 +489,7 @@ export function useCallService(
     
     outgoingCallRoomNameRef.current = null;
     callStartTimeRef.current = null;
+    hasJoinedConferenceRef.current = false;
     
     if (callTimerRef.current) {
       clearTimeout(callTimerRef.current);
