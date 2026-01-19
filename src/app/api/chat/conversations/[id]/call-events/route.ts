@@ -18,6 +18,9 @@ export async function GET(req: Request, { params }: any) {
   const stream = new TransformStream();
   const writer = stream.writable.getWriter();
 
+  // Track the current active call ID to avoid processing old calls
+  let currentCallId: number | null = null;
+  
   const notified = {
     incoming: new Set<number>(),
     answered: new Set<number>(),
@@ -29,65 +32,94 @@ export async function GET(req: Request, { params }: any) {
   );
 
   const interval = setInterval(async () => {
-    const call = await prisma.callLog.findFirst({
-      where: { conversationId },
-      orderBy: { startedAt: "desc" },
-      include: {
-        caller: true,
-      },
-    });
-
-    if (!call) return;
-
-    if (
-      call.status === "calling" &&
-      !notified.incoming.has(call.id)
-    ) {
-      notified.incoming.add(call.id);
-      writer.write(
-        encoder.encode(`data: ${JSON.stringify({
-          type: "incoming-call",
+    try {
+      // Get the most recent call that is NOT ended/declined
+      const activeCall = await prisma.callLog.findFirst({
+        where: { 
           conversationId,
-          callLogId: call.id,
-          callerId: call.callerId,
-          callerName: call.caller.Name,
-          callerType: call.callerType,
-          roomName: call.roomName,
-          startedAt: call.startedAt,
-        })}\n\n`)
-      );
-    }
+          status: { in: ["calling", "active"] }
+        },
+        orderBy: { startedAt: "desc" },
+        include: {
+          caller: true,
+        },
+      });
 
-    if (
-      call.status === "active" &&
-      !notified.answered.has(call.id)
-    ) {
-      notified.answered.add(call.id);
-      writer.write(
-        encoder.encode(`data: ${JSON.stringify({
-          type: "call-answered",
-          roomName: call.roomName,
-          callerId: call.callerId,
-          callerName: call.caller.Name,
-          callerType: call.callerType,
-        })}\n\n`)
-      );
-    }
+      // If there's an active call, process it
+      if (activeCall) {
+        // Update current call ID
+        if (currentCallId !== activeCall.id) {
+          currentCallId = activeCall.id;
+          // Clear previous notifications when new call starts
+          notified.incoming.clear();
+          notified.answered.clear();
+          notified.ended.clear();
+        }
 
-    if (
-      ["ended", "declined"].includes(call.status) &&
-      !notified.ended.has(call.id)
-    ) {
-      notified.ended.add(call.id);
-      writer.write(
-        encoder.encode(`data: ${JSON.stringify({
-          type: "call-ended",
-        })}\n\n`)
-      );
+        // Handle "calling" status
+        if (
+          activeCall.status === "calling" &&
+          !notified.incoming.has(activeCall.id)
+        ) {
+          notified.incoming.add(activeCall.id);
+          console.log(`[SSE] Sending incoming-call event for call ${activeCall.id}`);
+          writer.write(
+            encoder.encode(`data: ${JSON.stringify({
+              type: "incoming-call",
+              conversationId,
+              callLogId: activeCall.id,
+              callerId: activeCall.callerId,
+              callerName: activeCall.caller.Name,
+              callerType: activeCall.callerType,
+              roomName: activeCall.roomName,
+              startedAt: activeCall.startedAt,
+            })}\n\n`)
+          );
+        }
+
+        // Handle "active" status
+        if (
+          activeCall.status === "active" &&
+          !notified.answered.has(activeCall.id)
+        ) {
+          notified.answered.add(activeCall.id);
+          console.log(`[SSE] Sending call-answered event for call ${activeCall.id}`);
+          writer.write(
+            encoder.encode(`data: ${JSON.stringify({
+              type: "call-answered",
+              roomName: activeCall.roomName,
+              callerId: activeCall.callerId,
+              callerName: activeCall.caller.Name,
+              callerType: activeCall.callerType,
+            })}\n\n`)
+          );
+        }
+      } else if (currentCallId !== null) {
+        // There was an active call, but now there isn't - it must have ended
+        // Check if the last known call has ended
+        const lastCall = await prisma.callLog.findUnique({
+          where: { id: currentCallId },
+        });
+
+        if (lastCall && ["ended", "declined"].includes(lastCall.status) && !notified.ended.has(lastCall.id)) {
+          notified.ended.add(lastCall.id);
+          console.log(`[SSE] Sending call-ended event for call ${lastCall.id}`);
+          writer.write(
+            encoder.encode(`data: ${JSON.stringify({
+              type: "call-ended",
+            })}\n\n`)
+          );
+          // Reset current call ID
+          currentCallId = null;
+        }
+      }
+    } catch (error) {
+      console.error("[SSE] Error in call-events interval:", error);
     }
   }, 1500);
 
   req.signal.addEventListener("abort", () => {
+    console.log(`[SSE] Client disconnected from conversation ${conversationId}`);
     clearInterval(interval);
     writer.close();
   });
