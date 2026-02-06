@@ -15,7 +15,7 @@ export default function Step1DepartmentSelection({
   onSelectDepartment,
 }: Step1Props) {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 light:from-slate-50 light:via-slate-100 light:to-slate-200 p-4 sm:p-6 lg:p-8 flex flex-col">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-slate-100 to-slate-200 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 p-4 sm:p-6 lg:p-8 flex flex-col">
       <div className="flex-1 flex items-center justify-center">
         <div className="w-full max-w-7xl mx-auto">
           {/* Header */}
@@ -33,9 +33,9 @@ export default function Step1DepartmentSelection({
             </p>
           </div>
 
-          <div className="bg-slate-800 dark:bg-slate-900 light:bg-white rounded-b-2xl lg:rounded-b-3xl shadow-2xl p-6 sm:p-8 lg:p-12 border border-slate-700 dark:border-slate-800 light:border-slate-200">
+          <div className="bg-white dark:bg-slate-800 rounded-b-2xl lg:rounded-b-3xl shadow-2xl p-6 sm:p-8 lg:p-12 border border-slate-200 dark:border-slate-700">
             {/* University Banner */}
-            <div className="flex items-center justify-center mb-8 sm:mb-10 lg:mb-14 pb-8 sm:pb-10 lg:pb-14 border-b border-slate-700 dark:border-slate-600 light:border-slate-300">
+            <div className="flex items-center justify-center mb-8 sm:mb-10 lg:mb-14 pb-8 sm:pb-10 lg:pb-14 border-b border-slate-300 dark:border-slate-700">
               <img 
                 src="/assets/img/enverga-banner.png" 
                 alt="Manuel S. Enverga University Foundation - Candelaria Inc."
@@ -48,14 +48,14 @@ export default function Step1DepartmentSelection({
               {loading ? (
                 <div className="col-span-full text-center py-16 sm:py-20">
                   <div className="inline-block">
-                    <Zap className="w-10 h-10 sm:w-12 sm:h-12 text-red-400 animate-spin mb-4" />
-                    <p className="text-slate-400 dark:text-slate-500 text-base sm:text-lg">Loading departments...</p>
+                    <Zap className="w-10 h-10 sm:w-12 sm:h-12 text-red-600 dark:text-red-400 animate-spin mb-4" />
+                    <p className="text-slate-600 dark:text-slate-400 text-base sm:text-lg">Loading departments...</p>
                   </div>
                 </div>
               ) : departments.length === 0 ? (
                 <div className="col-span-full text-center py-16 sm:py-20">
-                  <AlertCircle className="w-10 h-10 sm:w-12 sm:h-12 text-red-400 mx-auto mb-4" />
-                  <p className="text-slate-400 dark:text-slate-500 text-base sm:text-lg">No departments available</p>
+                  <AlertCircle className="w-10 h-10 sm:w-12 sm:h-12 text-red-600 dark:text-red-400 mx-auto mb-4" />
+                  <p className="text-slate-600 dark:text-slate-400 text-base sm:text-lg">No departments available</p>
                 </div>
               ) : (
                 departments.map((dept) => (
@@ -74,7 +74,7 @@ export default function Step1DepartmentSelection({
             </div>
 
             {/* Footer */}
-            <div className="text-center text-slate-400 text-xs sm:text-sm space-y-2 pt-6 sm:pt-8 border-t border-slate-700 px-4">
+            <div className="text-center text-slate-500 dark:text-slate-400 text-xs sm:text-sm space-y-2 pt-6 sm:pt-8 border-t border-slate-200 dark:border-slate-700 px-4">
               <p>
                 Welcome to the Manuel S. Enverga University Foundation -
                 Candelaria Inc. Queuing System.
@@ -82,15 +82,15 @@ export default function Step1DepartmentSelection({
               <p>
                 We are committed to providing efficient and courteous service.
               </p>
-              <div className="mt-4 pt-4 border-t border-slate-700/50">
-                <p className="text-slate-500 text-xs mb-2">Developed by:</p>
+              <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-700/50">
+                <p className="text-slate-500 dark:text-slate-400 text-xs mb-2">Developed by:</p>
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
                   <p className="text-red-400 font-medium">Kim Lester L. Evangelista</p>
-                  <span className="hidden sm:inline text-slate-600">•</span>
+                  <span className="hidden sm:inline text-slate-400 dark:text-slate-600">•</span>
                   <p className="text-red-400 font-medium">Ronnel Maala</p>
                 </div>
               </div>
-              <p className="text-xs text-slate-500 mt-3 sm:mt-4">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-3 sm:mt-4">
                 © 2026 Manuel S. Enverga University Foundation - Candelaria Inc.
                 All Rights Reserved.
               </p>

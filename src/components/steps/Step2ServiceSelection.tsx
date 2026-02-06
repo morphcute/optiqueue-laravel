@@ -19,7 +19,7 @@ export default function Step2ServiceSelection({
   onBack,
 }: Step2Props) {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 light:from-slate-50 light:via-slate-100 light:to-slate-200 p-4 sm:p-6 lg:p-8 flex items-center justify-center">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-slate-100 to-slate-200 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 p-4 sm:p-6 lg:p-8 flex items-center justify-center">
       <div className="w-full max-w-5xl mx-auto">
           {/* Header */}
           <div className="bg-gradient-to-r from-red-800 to-red-900 text-white px-6 sm:px-8 lg:px-10 py-5 sm:py-6 lg:py-7 rounded-t-2xl lg:rounded-t-3xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shadow-2xl relative">
@@ -42,9 +42,9 @@ export default function Step2ServiceSelection({
             </button>
           </div>
 
-          <div className="bg-slate-800 dark:bg-slate-900 light:bg-white rounded-b-2xl lg:rounded-b-3xl shadow-2xl p-6 sm:p-8 lg:p-12 border border-slate-700 dark:border-slate-800 light:border-slate-200">
+          <div className="bg-white dark:bg-slate-800 rounded-b-2xl lg:rounded-b-3xl shadow-2xl p-6 sm:p-8 lg:p-12 border border-slate-200 dark:border-slate-700">
             {/* University Banner */}
-            <div className="flex items-center justify-center mb-8 sm:mb-10 lg:mb-12 pb-8 sm:pb-10 lg:pb-12 border-b border-slate-700 dark:border-slate-600 light:border-slate-300">
+            <div className="flex items-center justify-center mb-8 sm:mb-10 lg:mb-12 pb-8 sm:pb-10 lg:pb-12 border-b border-slate-300 dark:border-slate-700">
               <img 
                 src="/assets/img/enverga-banner.png" 
                 alt="Manuel S. Enverga University Foundation - Candelaria Inc."
@@ -53,10 +53,10 @@ export default function Step2ServiceSelection({
             </div>
 
             <div className="mb-8 sm:mb-10 lg:mb-12">
-              <p className="text-xs sm:text-sm font-semibold text-slate-400 dark:text-slate-500 light:text-slate-600 uppercase tracking-wider mb-3">
+              <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-3">
                 Department
               </p>
-              <p className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white dark:text-slate-100 light:text-slate-900">
+              <p className="text-3xl sm:text-4xl lg:text-5xl font-bold text-slate-900 dark:text-white">
                 {departmentName}
               </p>
             </div>
@@ -66,13 +66,13 @@ export default function Step2ServiceSelection({
                 <div className="text-center py-16 sm:py-20">
                   <div className="inline-block">
                     <Zap className="w-10 h-10 sm:w-12 sm:h-12 text-red-400 animate-spin mb-4" />
-                    <p className="text-slate-400 dark:text-slate-500 light:text-slate-600 text-base sm:text-lg">Loading services...</p>
+                    <p className="text-slate-600 dark:text-slate-400 text-base sm:text-lg">Loading services...</p>
                   </div>
                 </div>
               ) : services.length === 0 ? (
                 <div className="text-center py-16 sm:py-20">
                   <AlertCircle className="w-10 h-10 sm:w-12 sm:h-12 text-red-400 mx-auto mb-4" />
-                  <p className="text-slate-400 dark:text-slate-500 light:text-slate-600 text-base sm:text-lg">
+                  <p className="text-slate-600 dark:text-slate-400 text-base sm:text-lg">
                     No services available for this department
                   </p>
                 </div>
@@ -91,13 +91,13 @@ export default function Step2ServiceSelection({
             </div>
 
             {/* Footer */}
-            <div className="text-center text-slate-400 dark:text-slate-500 light:text-slate-600 text-xs sm:text-sm space-y-2 pt-8 mt-8 border-t border-slate-700 dark:border-slate-600 light:border-slate-300 px-4">
+            <div className="text-center text-slate-500 dark:text-slate-400 text-xs sm:text-sm space-y-2 pt-8 mt-8 border-t border-slate-300 dark:border-slate-700 px-4">
               <div className="mb-3">
-                <p className="text-slate-500 text-xs mb-2">Developed by:</p>
+                <p className="text-slate-500 dark:text-slate-400 text-xs mb-2">Developed by:</p>
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
-                  <p className="text-red-400 dark:text-red-500 light:text-red-600 font-medium">Kim Lester Lubi Evangelista</p>
+                  <p className="text-red-600 dark:text-red-400 font-medium">Kim Lester Lubi Evangelista</p>
                   <span className="hidden sm:inline">•</span>
-                  <p className="text-red-400 dark:text-red-500 light:text-red-600 font-medium">Ronnel Maala</p>
+                  <p className="text-red-600 dark:text-red-400 font-medium">Ronnel Maala</p>
                 </div>
               </div>
               <p className="text-xs">

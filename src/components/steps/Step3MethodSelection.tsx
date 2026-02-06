@@ -19,7 +19,7 @@ export default function Step3MethodSelection({
   onBack,
 }: Step3Props) {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 light:from-slate-50 light:via-slate-100 light:to-slate-200 p-4 sm:p-6 lg:p-8 flex items-center justify-center">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-slate-100 to-slate-200 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 p-4 sm:p-6 lg:p-8 flex items-center justify-center">
       <div className="w-full max-w-5xl mx-auto">
           {/* Header */}
           <div className="bg-gradient-to-r from-red-800 to-red-900 text-white px-6 sm:px-8 lg:px-10 py-4 sm:py-5 lg:py-6 rounded-t-2xl lg:rounded-t-3xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shadow-2xl relative">
@@ -42,9 +42,9 @@ export default function Step3MethodSelection({
             </button>
           </div>
 
-          <div className="bg-slate-800 dark:bg-slate-900 light:bg-white rounded-b-2xl lg:rounded-b-3xl shadow-2xl p-4 sm:p-6 lg:p-8 border border-slate-700 dark:border-slate-800 light:border-slate-200">
+          <div className="bg-white dark:bg-slate-800 rounded-b-2xl lg:rounded-b-3xl shadow-2xl p-4 sm:p-6 lg:p-8 border border-slate-200 dark:border-slate-700">
             {/* University Banner */}
-            <div className="flex items-center justify-center mb-4 sm:mb-6 lg:mb-8 pb-4 sm:pb-6 lg:pb-8 border-b border-slate-700 dark:border-slate-600 light:border-slate-300">
+            <div className="flex items-center justify-center mb-4 sm:mb-6 lg:mb-8 pb-4 sm:pb-6 lg:pb-8 border-b border-slate-300 dark:border-slate-700">
               <img 
                 src="/assets/img/enverga-banner.png" 
                 alt="Manuel S. Enverga University Foundation - Candelaria Inc."
@@ -52,17 +52,17 @@ export default function Step3MethodSelection({
               />
             </div>
 
-            <div className="bg-slate-700/50 dark:bg-slate-800/50 light:bg-slate-100 rounded-xl lg:rounded-2xl p-3 sm:p-4 lg:p-5 mb-4 sm:mb-6 lg:mb-8 border border-slate-600 dark:border-slate-700 light:border-slate-300 flex items-start gap-3 sm:gap-4">
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-red-500/20 dark:bg-red-500/30 light:bg-red-200 flex items-center justify-center flex-shrink-0">
-                <Users className="w-4 h-4 sm:w-5 sm:h-5 text-red-400 dark:text-red-500 light:text-red-600" />
+            <div className="bg-slate-100 dark:bg-slate-700/50 rounded-xl lg:rounded-2xl p-3 sm:p-4 lg:p-5 mb-4 sm:mb-6 lg:mb-8 border border-slate-300 dark:border-slate-600 flex items-start gap-3 sm:gap-4">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-red-200 dark:bg-red-500/20 flex items-center justify-center flex-shrink-0">
+                <Users className="w-4 h-4 sm:w-5 sm:h-5 text-red-600 dark:text-red-400" />
               </div>
               <div className="text-xs sm:text-sm lg:text-base">
-                <p className="text-slate-300 dark:text-slate-400 light:text-slate-700">
+                <p className="text-slate-700 dark:text-slate-300">
                   You are about to join the{" "}
-                  <span className="font-semibold text-white dark:text-slate-200 light:text-slate-900">{serviceName}</span>{" "}
+                  <span className="font-semibold text-slate-900 dark:text-white">{serviceName}</span>{" "}
                   queue in {departmentName}.
                 </p>
-                <p className="text-slate-400 dark:text-slate-500 light:text-slate-600 mt-2">
+                <p className="text-slate-600 dark:text-slate-400 mt-2">
                   Your exact position will be shown on the ticket.
                 </p>
               </div>
@@ -114,18 +114,18 @@ export default function Step3MethodSelection({
               </button>
             </div>
 
-            <p className="text-center text-slate-400 dark:text-slate-500 light:text-slate-600 text-xs sm:text-sm lg:text-base mb-4">
+            <p className="text-center text-slate-600 dark:text-slate-400 text-xs sm:text-sm lg:text-base mb-4">
               Mobile ticket is created now and will open after scanning the QR code.
             </p>
 
             {/* Footer */}
-            <div className="text-center text-slate-400 dark:text-slate-500 light:text-slate-600 text-xs space-y-1 pt-4 border-t border-slate-700 dark:border-slate-600 light:border-slate-300 px-4">
+            <div className="text-center text-slate-500 dark:text-slate-400 text-xs space-y-1 pt-4 border-t border-slate-300 dark:border-slate-700 px-4">
               <div className="mb-2">
-                <p className="text-slate-500 text-xs mb-1">Developed by:</p>
+                <p className="text-slate-500 dark:text-slate-400 text-xs mb-1">Developed by:</p>
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2">
-                  <p className="text-red-400 dark:text-red-500 light:text-red-600 font-medium">Kim Lester Lubi Evangelista</p>
+                  <p className="text-red-600 dark:text-red-400 font-medium">Kim Lester Lubi Evangelista</p>
                   <span className="hidden sm:inline">•</span>
-                  <p className="text-red-400 dark:text-red-500 light:text-red-600 font-medium">Ronnel Maala</p>
+                  <p className="text-red-600 dark:text-red-400 font-medium">Ronnel Maala</p>
                 </div>
               </div>
               <p className="text-xs">
