@@ -92,6 +92,7 @@ export function ChatSupport() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const [reactionPopoverId, setReactionPopoverId] = useState<number | null>(null);
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -554,6 +555,35 @@ export function ChatSupport() {
     <>
       <HiddenInputs />
       
+      {/* Image Viewer Modal */}
+      <AnimatePresence>
+        {selectedImage && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-sm p-4"
+            onClick={() => setSelectedImage(null)}
+          >
+            <button
+              onClick={() => setSelectedImage(null)}
+              className="absolute top-4 right-4 z-10 rounded-full bg-white/10 p-2 text-white hover:bg-white/20 transition-colors"
+            >
+              <X className="h-6 w-6" />
+            </button>
+            <motion.img
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              src={selectedImage}
+              alt="Full view"
+              className="max-h-[90vh] max-w-full rounded-lg object-contain shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Floating Action Button (FAB) */}
       <AnimatePresence>
         {!isOpen && (
@@ -646,7 +676,7 @@ export function ChatSupport() {
                        </div>
 
                        <div className="space-y-1.5">
-                         <label className="text-xs font-semibold uppercase text-slate-500">Department <span className="text-red-500">*</span></label>
+                         <label className="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Department <span className="text-red-500">*</span></label>
                          <select
                            value={selectedDepartment ?? ""}
                            onChange={(e) => {
@@ -666,7 +696,7 @@ export function ChatSupport() {
                        </div>
 
                        <div className="space-y-1.5">
-                         <label className="text-xs font-semibold uppercase text-slate-500">Service <span className="text-red-500">*</span></label>
+                         <label className="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Service <span className="text-red-500">*</span></label>
                          <select
                            value={selectedService ?? ""}
                            onChange={(e) => setSelectedService(Number(e.target.value) || null)}
@@ -681,7 +711,7 @@ export function ChatSupport() {
                        </div>
 
                        <div className="space-y-1.5">
-                         <label className="text-xs font-semibold uppercase text-slate-500">Subject <span className="text-red-500">*</span></label>
+                         <label className="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Subject <span className="text-red-500">*</span></label>
                          <Input 
                            value={subject}
                            onChange={(e) => setSubject(e.target.value)}
@@ -691,7 +721,7 @@ export function ChatSupport() {
                        </div>
 
                        <div className="space-y-1.5">
-                         <label className="text-xs font-semibold uppercase text-slate-500">Message <span className="text-red-500">*</span></label>
+                         <label className="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Message <span className="text-red-500">*</span></label>
                          <textarea
                            value={firstMessage}
                            onChange={(e) => setFirstMessage(e.target.value)}
@@ -760,7 +790,12 @@ export function ChatSupport() {
                                     {msg.attachments.map((att, i) => (
                                       <div key={i} className="overflow-hidden rounded-lg">
                                         {att.type === "image" ? (
-                                          <img src={att.url} alt="attachment" className="max-h-48 w-full object-cover" />
+                                          <img 
+                                            src={att.url} 
+                                            alt="attachment" 
+                                            className="max-h-48 w-full object-cover cursor-pointer hover:opacity-90 transition-opacity" 
+                                            onClick={() => setSelectedImage(att.url)}
+                                          />
                                         ) : att.type === "voice" ? (
                                           <VoiceMessage src={att.url} isSender={isStudent} />
                                         ) : (
