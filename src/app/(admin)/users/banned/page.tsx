@@ -8,7 +8,7 @@ export const revalidate = 0;
 export default async function BannedUsersPage() {
   const users = await fetchUsers();
   
-  // Filter for suspended users
+  // Filter for suspended usersss
   // A user is suspended if suspended_until is in the future
   const now = new Date();
   const bannedUsers = users.filter((u: any) => {
