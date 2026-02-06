@@ -140,7 +140,7 @@ export default async function DashboardPage() {
   const missedRate = totalToday > 0 ? Math.round((stats.todayMissed / totalToday) * 100) : 0;
 
   return (
-    <div className="w-full">
+    <div className="w-full animate-in fade-in slide-in-from-bottom-8 duration-1000 ease-out">
       <div className="mx-auto w-full max-w-7xl px-3 sm:px-4 lg:px-6 space-y-4 pb-6">
         
         {/* Compact Hero Header - Fixed Colors for Dark Mode */}

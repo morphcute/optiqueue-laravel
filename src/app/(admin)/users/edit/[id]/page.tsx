@@ -61,6 +61,8 @@ export default function EditUserPage() {
           assignedCounterId: user.AssignedCounterID,
           oldPassword,
           newPassword: newPassword || null,
+          isSuspended: user.is_suspended,
+          suspendedUntil: user.suspended_until,
         }),
       });
 
@@ -212,6 +214,58 @@ export default function EditUserPage() {
                     Optional: Assign a counter to this user
                   </p>
                 </div>
+              </div>
+            </div>
+
+            {/* Suspension Status */}
+            <div className="pt-2 sm:pt-4">
+              <h2 className="text-base sm:text-lg font-semibold text-foreground mb-3 sm:mb-4 pb-2 border-b border-border">
+                Account Status
+              </h2>
+
+              <div className="space-y-4">
+                <div className="flex items-center justify-between p-4 border border-input rounded-lg bg-background">
+                  <div>
+                    <h3 className="text-sm font-medium text-foreground">Suspend User</h3>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Temporarily disable this user's account access
+                    </p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      className="sr-only peer"
+                      checked={user.is_suspended || false}
+                      onChange={(e) =>
+                        setUser({ ...user, is_suspended: e.target.checked })
+                      }
+                    />
+                    <div className="w-11 h-6 bg-muted peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary/30 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-destructive"></div>
+                  </label>
+                </div>
+
+                {user.is_suspended && (
+                  <div className="animate-in fade-in slide-in-from-top-2 duration-200">
+                    <label className="block text-sm font-medium text-foreground mb-2">
+                      Suspended Until <span className="text-destructive">*</span>
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={
+                        user.suspended_until
+                          ? new Date(user.suspended_until).toISOString().slice(0, 16)
+                          : ""
+                      }
+                      onChange={(e) =>
+                        setUser({ ...user, suspended_until: e.target.value })
+                      }
+                      className="w-full px-3 sm:px-4 py-2.5 rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring text-sm sm:text-base"
+                    />
+                    <p className="text-xs text-muted-foreground mt-1">
+                      The user will be automatically reactivated after this date
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
 

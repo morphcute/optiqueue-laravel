@@ -382,6 +382,7 @@ export async function fetchUsers() {
       total_no_shows: true,
       AssignedCounterID: true,
       student_id: true,
+      suspended_until: true,
     },
     orderBy: { Name: "asc" },
   });
@@ -414,6 +415,7 @@ export async function fetchUsers() {
       ? counterMap.get(user.AssignedCounterID) || null
       : null,
     student_id: user.student_id,
+    suspended_until: user.suspended_until,
   }));
 }
 

@@ -1,175 +1,77 @@
-// src/components/auth/login-skeleton.tsx
 "use client";
 
+import { useEffect, useState } from "react";
+
 export function LoginSkeleton() {
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setProgress((oldProgress) => {
+        if (oldProgress === 100) return 100;
+        const diff = Math.random() * 10;
+        return Math.min(oldProgress + diff, 100);
+      });
+    }, 200);
+
+    return () => {
+      clearInterval(timer);
+    };
+  }, []);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-b from-black/60 to-black/40 backdrop-blur-lg">
-      {/* Animated background elements */}
-      <div className="absolute inset-0 overflow-hidden">
-        <div className="absolute top-1/4 left-1/4 w-72 h-72 bg-primary/30 rounded-full blur-3xl animate-blob" />
-        <div className="absolute bottom-1/4 right-1/4 w-72 h-72 bg-primary/20 rounded-full blur-3xl animate-blob animation-delay-2000" />
-        <div className="absolute top-1/2 left-1/2 w-96 h-96 bg-primary/10 rounded-full blur-3xl animate-blob animation-delay-4000" />
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/80 backdrop-blur-xl transition-all duration-500">
+      {/* Background Ambience */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-600/20 rounded-full blur-[120px] animate-blob" />
+        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-emerald-600/20 rounded-full blur-[120px] animate-blob animation-delay-2000" />
+        <div className="absolute top-[40%] left-[40%] w-[30%] h-[30%] bg-purple-600/10 rounded-full blur-[100px] animate-blob animation-delay-4000" />
       </div>
 
-      {/* Main card */}
-      <div className="relative w-full max-w-md mx-4 bg-gradient-to-br from-card/95 via-card/90 to-card/85 rounded-2xl shadow-2xl overflow-hidden border border-primary/20">
-        {/* Animated gradient border */}
-        <div className="absolute inset-0 bg-gradient-to-r from-primary/50 via-primary/20 to-primary/50 rounded-2xl p-px pointer-events-none">
-          <div className="absolute inset-0 bg-gradient-to-br from-card/95 via-card/90 to-card/85 rounded-2xl" />
-        </div>
-
-        {/* Top glow line */}
-        <div className="relative h-px bg-gradient-to-r from-transparent via-primary/60 to-transparent" />
-
-        <div className="relative p-8 space-y-8">
-          {/* Icon with glow */}
-          <div className="flex justify-center">
-            <div className="relative">
-              <div className="absolute inset-0 bg-primary/40 rounded-full blur-xl animate-pulse" />
-              <div className="relative w-16 h-16 rounded-full bg-gradient-to-br from-primary/60 to-primary/30 flex items-center justify-center">
+      {/* Main Content */}
+      <div className="relative z-10 flex flex-col items-center gap-8 p-8">
+        
+        {/* Animated Logo Container */}
+        <div className="relative">
+            <div className="absolute inset-0 bg-gradient-to-tr from-blue-500 to-emerald-500 rounded-full blur-2xl opacity-40 animate-pulse" />
+            <div className="relative h-24 w-24 rounded-2xl bg-gradient-to-br from-slate-900 to-black border border-white/10 flex items-center justify-center shadow-2xl">
                 <svg
-                  className="w-8 h-8 text-primary animate-pulse"
+                  className="w-12 h-12 text-white drop-shadow-[0_0_15px_rgba(255,255,255,0.5)]"
                   fill="none"
-                  stroke="currentColor"
                   viewBox="0 0 24 24"
+                  stroke="currentColor"
                 >
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
+                    strokeWidth={2.5}
+                    d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
                   />
                 </svg>
-              </div>
             </div>
-          </div>
-
-          {/* Animated text content */}
-          <div className="space-y-4">
-            {/* Title skeleton with shimmer */}
-            <div className="text-center space-y-2">
-              <div className="relative h-7 bg-gradient-to-r from-muted/40 via-muted/60 to-muted/40 rounded-lg overflow-hidden mx-auto w-40">
-                <div className="absolute inset-0 shimmer-effect" />
-              </div>
-              <div className="relative h-5 bg-gradient-to-r from-muted/30 via-muted/50 to-muted/30 rounded-lg overflow-hidden mx-auto w-56">
-                <div
-                  className="absolute inset-0 shimmer-effect"
-                  style={{ animationDelay: "0.5s" }}
-                />
-              </div>
-            </div>
-
-            {/* Details skeleton */}
-            <div className="space-y-2 pt-2">
-              {[0, 1, 2].map((i) => (
-                <div
-                  key={i}
-                  className="relative h-3 bg-gradient-to-r from-muted/20 via-muted/40 to-muted/20 rounded-full overflow-hidden"
-                  style={{ width: `${85 - i * 8}%`, marginLeft: i > 0 ? "auto" : "0" }}
-                >
-                  <div
-                    className="absolute inset-0 shimmer-effect"
-                    style={{ animationDelay: `${i * 0.2}s` }}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Input fields skeleton */}
-          <div className="space-y-3 pt-4">
-            <div className="relative h-12 rounded-lg overflow-hidden">
-              <div className="absolute inset-0 bg-gradient-to-r from-muted/40 via-muted/60 to-muted/40 shimmer-effect" />
-            </div>
-            <div className="relative h-12 rounded-lg overflow-hidden">
-              <div
-                className="absolute inset-0 bg-gradient-to-r from-muted/40 via-muted/60 to-muted/40 shimmer-effect"
-                style={{ animationDelay: "0.3s" }}
-              />
-            </div>
-          </div>
-
-          {/* Submit button skeleton */}
-          <div className="relative h-12 rounded-lg overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-r from-primary/40 via-primary/60 to-primary/40 shimmer-effect" />
-            <div className="absolute inset-0 bg-gradient-to-r from-primary/50 to-primary/30 animate-pulse" />
-          </div>
-
-          {/* Loading indicator with dots */}
-          <div className="flex items-center justify-center gap-3 pt-4">
-            <div className="flex gap-2">
-              <div
-                className="w-2.5 h-2.5 rounded-full bg-primary shadow-lg shadow-primary/50 animate-bounce"
-                style={{ animationDelay: "0s" }}
-              />
-              <div
-                className="w-2.5 h-2.5 rounded-full bg-primary shadow-lg shadow-primary/50 animate-bounce"
-                style={{ animationDelay: "0.15s" }}
-              />
-              <div
-                className="w-2.5 h-2.5 rounded-full bg-primary shadow-lg shadow-primary/50 animate-bounce"
-                style={{ animationDelay: "0.3s" }}
-              />
-            </div>
-            <span className="text-sm font-semibold bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent animate-pulse">
-              Signing in...
-            </span>
-          </div>
+             {/* Spinning Ring */}
+            <div className="absolute -inset-4 rounded-full border-t-2 border-l-2 border-transparent border-t-blue-500 border-l-emerald-500 animate-spin opacity-70" />
         </div>
 
-        {/* Bottom glow */}
-        <div className="relative h-px bg-gradient-to-r from-transparent via-primary/40 to-transparent" />
+        {/* Text */}
+        <div className="text-center space-y-2">
+          <h1 className="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 via-white to-emerald-400 animate-shimmer bg-[length:200%_auto]">
+            OptiQueue
+          </h1>
+          <p className="text-slate-400 text-sm font-medium tracking-wide animate-pulse">
+            Initializing your workspace...
+          </p>
+        </div>
+
+        {/* Progress Bar */}
+        <div className="w-64 h-1.5 bg-slate-800/50 rounded-full overflow-hidden backdrop-blur-sm border border-white/5">
+          <div 
+            className="h-full bg-gradient-to-r from-blue-500 to-emerald-500 transition-all duration-300 ease-out shadow-[0_0_10px_rgba(59,130,246,0.5)]"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+
       </div>
-
-      <style>{`
-        @keyframes shimmer-effect {
-          0% {
-            transform: translateX(-100%);
-            opacity: 0;
-          }
-          50% {
-            opacity: 1;
-          }
-          100% {
-            transform: translateX(100%);
-            opacity: 0;
-          }
-        }
-
-        @keyframes blob {
-          0%, 100% {
-            transform: translate(0, 0) scale(1);
-          }
-          33% {
-            transform: translate(30px, -50px) scale(1.1);
-          }
-          66% {
-            transform: translate(-20px, 20px) scale(0.9);
-          }
-        }
-
-        .shimmer-effect {
-          background: linear-gradient(
-            90deg,
-            transparent 0%,
-            rgba(255, 255, 255, 0.3) 50%,
-            transparent 100%
-          );
-          animation: shimmer-effect 2.5s infinite;
-        }
-
-        .animate-blob {
-          animation: blob 7s infinite;
-        }
-
-        .animation-delay-2000 {
-          animation-delay: 2s;
-        }
-
-        .animation-delay-4000 {
-          animation-delay: 4s;
-        }
-      `}</style>
     </div>
   );
 }

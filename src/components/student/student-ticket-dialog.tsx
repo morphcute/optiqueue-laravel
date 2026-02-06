@@ -234,12 +234,12 @@ export function StudentTicketDialog({
                   {/* Ticket Number - Compact Premium */}
                   <div className="relative group">
                     <div className="absolute inset-0 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 dark:from-blue-600 dark:via-purple-600 dark:to-pink-600 rounded-xl blur-lg opacity-50 group-hover:opacity-75 transition-opacity duration-500 animate-pulse" />
-                    <div className="relative rounded-xl border-2 border-white/20 dark:border-white/10 bg-gradient-to-br from-white/90 to-white/70 dark:from-slate-900/90 dark:to-slate-900/70 backdrop-blur-xl p-6 shadow-xl text-center">
+                    <div className="relative rounded-xl border-2 border-white/20 dark:border-white/10 bg-gradient-to-br from-white/90 to-white/70 dark:from-slate-900/90 dark:to-slate-900/70 backdrop-blur-xl p-4 sm:p-6 shadow-xl text-center">
                       <p className="mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-primary flex items-center justify-center gap-1.5">
                         <Zap className="h-3 w-3" />
                         Ticket
                       </p>
-                      <p className="font-mono text-5xl font-black tracking-wider bg-gradient-to-br from-blue-600 via-purple-600 to-pink-600 dark:from-blue-400 dark:via-purple-400 dark:to-pink-400 bg-clip-text text-transparent drop-shadow-lg">
+                      <p className="font-mono text-4xl sm:text-5xl font-black tracking-wider bg-gradient-to-br from-blue-600 via-purple-600 to-pink-600 dark:from-blue-400 dark:via-purple-400 dark:to-pink-400 bg-clip-text text-transparent drop-shadow-lg">
                         {status.ticketNumber}
                       </p>
                     </div>
@@ -248,28 +248,28 @@ export function StudentTicketDialog({
                   {/* Stats Grid - Compact */}
                   <div className="grid grid-cols-3 gap-2">
                     <div className="relative overflow-hidden rounded-lg bg-gradient-to-br from-blue-500 to-cyan-500 dark:from-blue-600 dark:to-cyan-600 p-[2px] shadow-md hover:shadow-lg transition-all duration-300">
-                      <div className="rounded-lg bg-background p-3 text-center h-full">
+                      <div className="rounded-lg bg-background p-2 sm:p-3 text-center h-full">
                         <div className="flex items-center justify-center gap-0.5 mb-1">
                           <TrendingUp className="h-3 w-3 text-blue-600 dark:text-blue-400" />
-                          <p className="text-[9px] font-black uppercase tracking-wide text-blue-600 dark:text-blue-400">
+                          <p className="text-[8px] sm:text-[9px] font-black uppercase tracking-wide text-blue-600 dark:text-blue-400">
                             Position
                           </p>
                         </div>
-                        <p className="text-2xl font-black bg-gradient-to-r from-blue-600 to-cyan-600 dark:from-blue-400 dark:to-cyan-400 bg-clip-text text-transparent">
+                        <p className="text-xl sm:text-2xl font-black bg-gradient-to-r from-blue-600 to-cyan-600 dark:from-blue-400 dark:to-cyan-400 bg-clip-text text-transparent">
                           #{status.position || 0}
                         </p>
                       </div>
                     </div>
 
                     <div className="relative overflow-hidden rounded-lg bg-gradient-to-br from-orange-500 to-amber-500 dark:from-orange-600 dark:to-amber-600 p-[2px] shadow-md hover:shadow-lg transition-all duration-300">
-                      <div className="rounded-lg bg-background p-3 text-center h-full">
+                      <div className="rounded-lg bg-background p-2 sm:p-3 text-center h-full">
                         <div className="flex items-center justify-center gap-0.5 mb-1">
                           <Users className="h-3 w-3 text-orange-600 dark:text-orange-400" />
-                          <p className="text-[9px] font-black uppercase tracking-wide text-orange-600 dark:text-orange-400">
+                          <p className="text-[8px] sm:text-[9px] font-black uppercase tracking-wide text-orange-600 dark:text-orange-400">
                             Ahead
                           </p>
                         </div>
-                        <p className={`text-2xl font-black ${
+                        <p className={`text-xl sm:text-2xl font-black ${
                           status.waitingAhead === 0
                             ? "bg-gradient-to-r from-emerald-600 to-green-600 dark:from-emerald-400 dark:to-green-400 bg-clip-text text-transparent"
                             : "bg-gradient-to-r from-orange-600 to-amber-600 dark:from-orange-400 dark:to-amber-400 bg-clip-text text-transparent"
@@ -280,14 +280,14 @@ export function StudentTicketDialog({
                     </div>
 
                     <div className="relative overflow-hidden rounded-lg bg-gradient-to-br from-purple-500 to-pink-500 dark:from-purple-600 dark:to-pink-600 p-[2px] shadow-md hover:shadow-lg transition-all duration-300">
-                      <div className="rounded-lg bg-background p-3 text-center h-full">
+                      <div className="rounded-lg bg-background p-2 sm:p-3 text-center h-full">
                         <div className="flex items-center justify-center gap-0.5 mb-1">
                           <Users className="h-3 w-3 text-purple-600 dark:text-purple-400" />
-                          <p className="text-[9px] font-black uppercase tracking-wide text-purple-600 dark:text-purple-400">
+                          <p className="text-[8px] sm:text-[9px] font-black uppercase tracking-wide text-purple-600 dark:text-purple-400">
                             Total
                           </p>
                         </div>
-                        <p className="text-2xl font-black bg-gradient-to-r from-purple-600 to-pink-600 dark:from-purple-400 dark:to-pink-400 bg-clip-text text-transparent">
+                        <p className="text-xl sm:text-2xl font-black bg-gradient-to-r from-purple-600 to-pink-600 dark:from-purple-400 dark:to-pink-400 bg-clip-text text-transparent">
                           {status.totalWaiting}
                         </p>
                       </div>

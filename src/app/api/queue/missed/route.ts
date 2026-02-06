@@ -39,14 +39,47 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      // 3. Increment user's no-show count if user exists
+      // 3. Increment user's no-show count and check for suspension
       if (queue.user_id) {
-        await tx.user.update({
+        const user = await tx.user.findUnique({
           where: { UserID: queue.user_id },
-          data: {
-            total_no_shows: { increment: 1 },
-          },
+          select: { total_no_shows: true },
         });
+
+        if (user) {
+          const newNoShowCount = user.total_no_shows + 1;
+          let suspensionDays = 0;
+
+          // Progressive suspension thresholds
+          if (newNoShowCount === 3) {
+            suspensionDays = 1; // 1 day for 3rd no-show
+          } else if (newNoShowCount === 6) {
+            suspensionDays = 3; // 3 days for 6th no-show
+          } else if (newNoShowCount >= 10) {
+            suspensionDays = 7; // 7 days for 10th+ no-show
+          }
+
+          let suspensionData = {};
+
+          if (suspensionDays > 0) {
+            const suspensionEnd = new Date();
+            suspensionEnd.setDate(suspensionEnd.getDate() + suspensionDays);
+
+            suspensionData = {
+              is_suspended: true,
+              suspended_until: suspensionEnd,
+              suspension_reason: `Automatically suspended for ${suspensionDays} days due to reaching ${newNoShowCount} no-shows.`,
+            };
+          }
+
+          await tx.user.update({
+            where: { UserID: queue.user_id },
+            data: {
+              total_no_shows: { increment: 1 },
+              ...suspensionData,
+            },
+          });
+        }
       }
     });
 

@@ -25,10 +25,10 @@ export async function POST(request: NextRequest) {
     // Accept both 'message' and 'initialMessage' for compatibility
     const messageText = initialMessage || message;
 
-    if (!serviceId || !messageText?.trim()) {
-      console.error("Missing required fields:", { serviceId, messageText });
+    if (!serviceId || !messageText?.trim() || !subject?.trim()) {
+      console.error("Missing required fields:", { serviceId, messageText, subject });
       return NextResponse.json(
-        { error: "Service ID and message are required" },
+        { error: "Service, subject, and message are required" },
         { status: 400 }
       );
     }

@@ -99,6 +99,7 @@ const nav: NavItem[] = [
     roles: ["Administrator"],
     items: [
       { title: "Users List", href: "/users/user" },
+      { title: "Banned Users", href: "/users/banned" },
       { title: "Add Users", href: "/users/new" },
       { title: "Import Student List", href: "/users/import-student-list" },
     ],

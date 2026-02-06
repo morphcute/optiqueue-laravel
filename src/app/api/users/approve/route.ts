@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
         total_no_shows: 0,
         total_canceled: 0,
         is_suspended: false,
-        queue_credits: 10,
+        queue_credits: 5,
         last_credit_reset: new Date(),
       },
     });

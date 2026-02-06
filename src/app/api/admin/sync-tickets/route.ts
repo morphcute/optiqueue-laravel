@@ -62,6 +62,7 @@ export async function GET(req: NextRequest) {
     }
 
     // 3. Find "serving" tickets that should be "completed"
+    // We only auto-complete if the SAME counter has called a newer ticket.
     const servingTickets = await prisma.studentTicket.findMany({
       where: {
         status: "serving",
@@ -69,46 +70,32 @@ export async function GET(req: NextRequest) {
       },
       include: {
         queue: {
-          select: {
-            QueueID: true,
-            ServiceID: true,
-            TransferredServiceID: true,
-            TransferredTicket: true,
-            CreatedDateTime: true,
-            Called: true,
-          },
+          include: {
+            calls: {
+              orderBy: { CalledDateTime: 'desc' },
+              take: 1
+            }
+          }
         },
       },
     });
 
     let outdatedServingCount = 0;
     for (const ticket of servingTickets) {
-      if (!ticket.queue) continue;
+      if (!ticket.queue || ticket.queue.calls.length === 0) continue;
 
-      const effectiveServiceId = 
-        ticket.queue.TransferredTicket === 1 && ticket.queue.TransferredServiceID
-          ? ticket.queue.TransferredServiceID
-          : ticket.queue.ServiceID;
+      const lastCall = ticket.queue.calls[0];
+      const counterId = lastCall.CountersID;
 
-      // Check if there's a newer ticket that was called for the same service
-      const newerCalled = await prisma.queue.findFirst({
+      // Check if this SPECIFIC counter has called a newer ticket since then
+      const newerCallBySameCounter = await prisma.call.findFirst({
         where: {
-          CreatedDateTime: { gt: ticket.queue.CreatedDateTime },
-          Called: 1,
-          OR: [
-            {
-              TransferredTicket: 0,
-              ServiceID: effectiveServiceId,
-            },
-            {
-              TransferredTicket: 1,
-              TransferredServiceID: effectiveServiceId,
-            },
-          ],
-        },
+          CountersID: counterId,
+          CalledDateTime: { gt: lastCall.CalledDateTime }
+        }
       });
 
-      if (newerCalled) {
+      if (newerCallBySameCounter) {
         await prisma.studentTicket.update({
           where: { id: ticket.id },
           data: {

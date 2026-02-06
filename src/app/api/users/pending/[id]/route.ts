@@ -45,7 +45,7 @@ export async function PATCH(
           total_no_shows: 0,
           total_canceled: 0,
           is_suspended: false,
-          queue_credits: 10,
+          queue_credits: 5,
         },
       });
 

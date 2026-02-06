@@ -14,11 +14,11 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { conversationId, message } = body;
+    const { conversationId, message, attachments } = body;
 
-    if (!conversationId || !message?.trim()) {
+    if (!conversationId || (!message?.trim() && (!attachments || attachments.length === 0))) {
       return NextResponse.json(
-        { error: "Conversation ID and message are required" },
+        { error: "Conversation ID and message or attachment are required" },
         { status: 400 }
       );
     }
@@ -62,7 +62,8 @@ export async function POST(request: NextRequest) {
         conversationId: conversation.id,
         senderId: user.UserID,
         senderType: role === "STUDENT" ? "student" : "staff",
-        message: message.trim(),
+        message: message?.trim() || "",
+        attachments: attachments || [],
       },
       include: {
         sender: { select: { Name: true, Role: true } },

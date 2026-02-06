@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
         ]
       },
       data: {
-        queue_credits: 10,
+        queue_credits: 5,
         last_credit_reset: new Date()
       }
     });

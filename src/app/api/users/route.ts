@@ -89,9 +89,10 @@ export async function POST(req: Request) {
       ? 0
       : Number(assignedCounterId || 0);
 
+    // Explicitly set queue_credits to 5 for new users
     await prisma.$executeRaw`
-      INSERT INTO "users" ("Name", "Username", "Password", "Email", "Role", "AssignedCounterID", "status")
-      VALUES (${name}, ${username}, ${hashedPassword}, ${email}, ${role}, ${counterValue}, 'Active')
+      INSERT INTO "users" ("Name", "Username", "Password", "Email", "Role", "AssignedCounterID", "status", "queue_credits")
+      VALUES (${name}, ${username}, ${hashedPassword}, ${email}, ${role}, ${counterValue}, 'Active', 5)
     `;
 
     return NextResponse.json({ success: true });

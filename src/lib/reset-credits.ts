@@ -58,7 +58,7 @@ export async function checkAndResetCredits(userId: number) {
       await prisma.user.update({
         where: { UserID: userId },
         data: {
-          queue_credits: 10,
+          queue_credits: 5,
           last_credit_reset: now,
         },
       });

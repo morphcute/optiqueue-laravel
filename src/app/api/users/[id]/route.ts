@@ -20,9 +20,11 @@ export async function GET(req: Request, context: Ctx) {
         Role: string;
         AssignedCounterID: number;
         status: string;
+        is_suspended: boolean;
+        suspended_until: Date | null;
       }>
     >`
-      SELECT u."UserID", u."Name", u."Username", u."Email", u."Role", u."AssignedCounterID", u."status"
+      SELECT u."UserID", u."Name", u."Username", u."Email", u."Role", u."AssignedCounterID", u."status", u."is_suspended", u."suspended_until"
       FROM "users" u 
       WHERE u."UserID" = ${Number(id)}
     `;
@@ -41,7 +43,7 @@ export async function GET(req: Request, context: Ctx) {
 export async function PUT(req: Request, context: Ctx) {
   try {
     const { id } = await context.params;
-    const { name, email, role, assignedCounterId, oldPassword, newPassword } = await req.json();
+    const { name, email, role, assignedCounterId, oldPassword, newPassword, isSuspended, suspendedUntil } = await req.json();
 
     if (!name || !email || !role) {
       return NextResponse.json({ error: "Name, email, and role are required" }, { status: 400 });
@@ -92,20 +94,24 @@ export async function PUT(req: Request, context: Ctx) {
     }
 
     const counterValue = assignedCounterId ? Number(assignedCounterId) : 0;
+    const isSuspendedValue = isSuspended === true;
+    const suspendedUntilValue = suspendedUntil ? new Date(suspendedUntil) : null;
 
     if (newPassword?.trim()) {
       const hashedPassword = await bcrypt.hash(newPassword, 10);
       await prisma.$executeRaw`
         UPDATE "users" 
         SET "Name" = ${name}, "Email" = ${email}, "Role" = ${role}, 
-            "AssignedCounterID" = ${counterValue}, "Password" = ${hashedPassword} 
+            "AssignedCounterID" = ${counterValue}, "Password" = ${hashedPassword},
+            "is_suspended" = ${isSuspendedValue}, "suspended_until" = ${suspendedUntilValue}
         WHERE "UserID" = ${Number(id)}
       `;
     } else {
       await prisma.$executeRaw`
         UPDATE "users" 
         SET "Name" = ${name}, "Email" = ${email}, "Role" = ${role}, 
-            "AssignedCounterID" = ${counterValue} 
+            "AssignedCounterID" = ${counterValue},
+            "is_suspended" = ${isSuspendedValue}, "suspended_until" = ${suspendedUntilValue}
         WHERE "UserID" = ${Number(id)}
       `;
     }

@@ -25,23 +25,26 @@ const nextConfig = {
   },
 
   // Prevent caching on API routes (important for queue systems)
-  // FIXED: Exclude SSE endpoints from JSON content-type header
   async headers() {
     return [
       {
-        // Match all API routes EXCEPT call-events (SSE endpoint)
-        source: "/api/((?!.*/call-events).*)",
+        // Match all API routes
+        source: "/api/:path*",
         headers: [
           { key: "Cache-Control", value: "no-store, no-cache, must-revalidate" },
-          { key: "Content-Type", value: "application/json" },
+          // REMOVED: { key: "Content-Type", value: "application/json" } 
+          // Rationale: Next.js API routes set Content-Type automatically. 
+          // Forcing it here breaks error responses (which might be text) 
+          // and custom responses (like streams).
         ],
       },
       {
-        // SSE endpoints should have no-cache but NOT force JSON content-type
+        // SSE specific headers
         source: "/api/:path*/call-events",
         headers: [
           { key: "Cache-Control", value: "no-cache, no-transform" },
           { key: "X-Accel-Buffering", value: "no" },
+          { key: "Connection", value: "keep-alive" },
         ],
       },
     ];

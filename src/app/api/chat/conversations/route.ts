@@ -87,6 +87,20 @@ export async function GET(request: NextRequest) {
               messages: { where: { isRead: false, senderType: "student" } },
             },
           },
+          callLogs: {
+            where: { status: { in: ["calling", "active"] } },
+            select: { 
+              status: true, 
+              startedAt: true, 
+              id: true,
+              answeredBy: true,
+              answerer: {
+                select: { Name: true }
+              }
+            },
+            orderBy: { startedAt: "desc" },
+            take: 1
+          }
         },
         orderBy: { lastMessageAt: "desc" },
       });

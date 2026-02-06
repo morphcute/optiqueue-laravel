@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   Users,
   CheckCircle2,
@@ -12,6 +13,7 @@ import {
   Volume2,
   VolumeX,
   Sparkles,
+  Clock,
 } from "lucide-react";
 
 interface ServiceQueue {
@@ -57,15 +59,35 @@ export default function PublicQueuePage() {
   const [showWelcomeScreen, setShowWelcomeScreen] = useState(true);
 
   const [theme, setTheme] = useState<Theme>("light");
+  const [currentTime, setCurrentTime] = useState<string>("");
 
   const lastAnnouncedCallIds = useRef<Map<number, number>>(new Map());
   const isInitialAnnouncement = useRef<boolean>(false);
   const voiceQueueRef = useRef<string[]>([]);
   const isVoicePlayingRef = useRef(false);
   const audioInitializedRef = useRef(false);
+  const audioContextRef = useRef<AudioContext | null>(null);
 
   const selectedDepartment =
     departments.find((d) => d.departmentId === selectedDepartmentId) || null;
+
+  // CLOCK
+  useEffect(() => {
+    const updateTime = () => {
+      const now = new Date();
+      setCurrentTime(
+        now.toLocaleTimeString("en-US", {
+          hour: "numeric",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: true,
+        }),
+      );
+    };
+    updateTime();
+    const interval = setInterval(updateTime, 1000);
+    return () => clearInterval(interval);
+  }, []);
 
   // THEME SETUP
   useEffect(() => {
@@ -166,6 +188,25 @@ export default function PublicQueuePage() {
     if (!responsiveVoiceLoaded) {
       alert("Audio library is still loading. Please try again in a moment.");
       return false;
+    }
+
+    // Android/iOS Chrome fix: Create and resume an AudioContext
+    try {
+      if (!audioContextRef.current) {
+        audioContextRef.current = new (window.AudioContext ||
+          (window as any).webkitAudioContext)();
+      }
+      if (audioContextRef.current.state === "suspended") {
+        audioContextRef.current.resume();
+      }
+      // Play a silent buffer to fully unlock audio on some Android devices
+      const buffer = audioContextRef.current.createBuffer(1, 1, 22050);
+      const source = audioContextRef.current.createBufferSource();
+      source.buffer = buffer;
+      source.connect(audioContextRef.current.destination);
+      source.start(0);
+    } catch (e) {
+      console.error("AudioContext unlock failed:", e);
     }
 
     const rv = window.responsiveVoice;
@@ -440,6 +481,14 @@ export default function PublicQueuePage() {
               </div>
             </div>
 
+            {/* CLOCK DISPLAY */}
+            <div className="hidden items-center gap-2 rounded-xl bg-slate-100 px-3 py-1.5 lg:flex dark:bg-slate-800">
+              <Clock className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+              <span className="font-mono text-sm font-bold text-slate-700 dark:text-slate-200">
+                {currentTime}
+              </span>
+            </div>
+
             <div className="flex items-center gap-2">
               {/* Theme toggle */}
               <button
@@ -635,19 +684,33 @@ export default function PublicQueuePage() {
                       <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 lg:mb-2 lg:text-xs dark:text-slate-500">
                         Now Serving
                       </p>
-                      {service.nowServing ? (
-                        <div className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2.5 text-center lg:rounded-2xl lg:px-4 lg:py-4 dark:border-teal-900/40 dark:bg-teal-950/40">
-                          <p className="text-2xl font-black tracking-wider text-teal-600 lg:text-4xl dark:text-teal-300">
-                            {service.nowServing}
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-center lg:rounded-2xl lg:px-4 lg:py-3 dark:border-slate-800 dark:bg-slate-900">
-                          <p className="text-xs font-medium text-slate-500 lg:text-sm dark:text-slate-500">
-                            No one being served
-                          </p>
-                        </div>
-                      )}
+                      <AnimatePresence mode="wait">
+                        {service.nowServing ? (
+                          <motion.div
+                            key={service.nowServing}
+                            initial={{ scale: 0.8, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            exit={{ scale: 0.8, opacity: 0 }}
+                            transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                            className="rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 px-3 py-2.5 text-center shadow-lg shadow-emerald-500/20 lg:rounded-2xl lg:px-4 lg:py-4"
+                          >
+                            <p className="text-2xl font-black tracking-wider text-white lg:text-4xl">
+                              {service.nowServing}
+                            </p>
+                          </motion.div>
+                        ) : (
+                          <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-center lg:rounded-2xl lg:px-4 lg:py-3 dark:border-slate-800 dark:bg-slate-900"
+                          >
+                            <p className="text-xs font-medium text-slate-500 lg:text-sm dark:text-slate-500">
+                              No one being served
+                            </p>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
 
                     <div>
@@ -661,7 +724,7 @@ export default function PublicQueuePage() {
                               key={`${service.serviceId}-${ticket}-${idx}`}
                               className={`rounded-lg px-2.5 py-1 text-xs font-bold lg:rounded-xl lg:px-3 lg:py-1.5 lg:text-sm ${
                                 idx === 0
-                                  ? "border border-amber-200 bg-amber-100 text-amber-700 dark:border-amber-900/40 dark:bg-amber-950/40 dark:text-amber-300"
+                                  ? "border border-amber-200 bg-amber-100 text-amber-700 shadow-sm ring-2 ring-amber-500/20 dark:border-amber-900/40 dark:bg-amber-950/40 dark:text-amber-300"
                                   : "border border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
                               }`}
                             >

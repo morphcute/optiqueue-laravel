@@ -6,6 +6,7 @@ import { SessionProvider } from "next-auth/react";
 import { auth } from "@/auth";
 import Script from "next/script"; // Import Script component
 
+
 export const metadata: Metadata = {
   title: "OptiQueue",
   description: "Queuing Management System",
@@ -22,7 +23,10 @@ export default async function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body className="antialiased">
         <SessionProvider session={session}>
-          <ThemeProvider>{children}</ThemeProvider>
+          <ThemeProvider>
+  
+            {children}
+          </ThemeProvider>
         </SessionProvider>
         
       </body>
