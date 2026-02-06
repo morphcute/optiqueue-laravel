@@ -102,9 +102,9 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
     },
   ];
 
-  // Default to /display/users-ticket instead of /auth/redirect
+  // Default to /auth/redirect if no callbackUrl is provided
   const callbackUrl =
-    searchParams.get("callbackUrl") || "/display/users-ticket";
+    searchParams.get("callbackUrl") || "/auth/redirect";
 
   return (
     <>
@@ -241,7 +241,10 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
                 </div>
 
                 {/* Credentials login */}
-                <LoginForm primaryColor={settings.primaryColor} />
+                <LoginForm 
+                  primaryColor={settings.primaryColor} 
+                  callbackUrl={callbackUrl}
+                />
               </CardContent>
 
               <CardFooter className="flex flex-col gap-4 border-t pt-6">

@@ -59,7 +59,13 @@ export default async function AuthRedirectPage({ searchParams }: PageProps) {
     console.log("✅ [REDIRECT] User authenticated:", { email, role });
 
     if (isStaff) {
-      if (callbackUrl && callbackUrl.startsWith("/")) {
+      // Avoid redirect loops
+      if (
+        callbackUrl && 
+        callbackUrl.startsWith("/") && 
+        callbackUrl !== "/auth/redirect" && 
+        callbackUrl !== "/"
+      ) {
         redirect(callbackUrl);
       }
       redirect("/dashboard");
