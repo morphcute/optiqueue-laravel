@@ -13,8 +13,10 @@ interface NewsItem {
   active: boolean;
 }
 
+const REPEAT_COUNT = 8; // Number of copies to ensure seamless loop even on wide screens
+
 export default function Footer({ variant = "red" }: FooterProps) {
-  const [newsContent, setNewsContent] = useState("");
+  const [newsItems, setNewsItems] = useState<string[]>([]);
   const [enabled, setEnabled] = useState(false);
 
   useEffect(() => {
@@ -23,22 +25,17 @@ export default function Footer({ variant = "red" }: FooterProps) {
         const res = await fetch("/api/display/news-flash", { cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
-          // console.log("News Flash Data:", data); // Debugging
           setEnabled(data.enabled);
           
           if (data.items && Array.isArray(data.items)) {
-            // Filter active items and join them
+            // Filter active items
             const activeItems = data.items
               .filter((item: NewsItem) => item.active)
               .map((item: NewsItem) => item.message);
             
-            if (activeItems.length > 0) {
-              setNewsContent(activeItems.join("  •  "));
-            } else {
-              setNewsContent("");
-            }
+            setNewsItems(activeItems);
           } else {
-            setNewsContent("");
+            setNewsItems([]);
           }
         }
       } catch (err) {
@@ -64,20 +61,27 @@ export default function Footer({ variant = "red" }: FooterProps) {
     slate: "border-t-4 border-slate-700",
   };
 
+  // Calculate duration based on content length to maintain consistent speed
+  // Base speed + variable component
+  const totalChars = newsItems.join("").length;
+  const duration = totalChars 
+    ? Math.max(10, totalChars * 0.2) 
+    : 15;
+
   return (
     <div
       className={`flex-shrink-0 ${borders[variant]} bg-gradient-to-r ${gradients[variant]} py-3 text-center text-white shadow-[0_-5px_15px_rgba(0,0,0,0.3)] z-40 relative overflow-hidden`}
     >
       <style jsx global>{`
-        @keyframes marquee {
+        @keyframes marquee-infinite {
           0% { transform: translateX(0); }
-          100% { transform: translateX(-100%); }
+          100% { transform: translateX(-${100 / REPEAT_COUNT}%); }
         }
-        .animate-marquee {
-          animation: marquee 30s linear infinite;
+        .animate-marquee-infinite {
+          animation: marquee-infinite ${duration}s linear infinite;
         }
         /* Pause on hover for readability */
-        .animate-marquee:hover {
+        .animate-marquee-infinite:hover {
           animation-play-state: paused;
         }
       `}</style>
@@ -90,13 +94,23 @@ export default function Footer({ variant = "red" }: FooterProps) {
 
         {/* Center: News Flash or System Status */}
         <div className="flex-1 flex justify-center items-center overflow-hidden px-4 w-full h-8 relative">
-          {enabled && newsContent ? (
-            <div className="w-full overflow-hidden flex items-center">
-              <div className="animate-marquee whitespace-nowrap flex items-center gap-4 text-sm font-medium text-yellow-300 pl-[100%] box-border">
-                <span className="flex items-center gap-2">
-                  <Megaphone className="w-4 h-4" />
-                  {newsContent}
-                </span>
+          {enabled && newsItems.length > 0 ? (
+            <div className="w-full h-full overflow-hidden flex items-center relative mask-linear-fade">
+              <div className="animate-marquee-infinite flex whitespace-nowrap will-change-transform">
+                {Array.from({ length: REPEAT_COUNT }).map((_, i) => (
+                  <div key={i} className="flex items-center">
+                    {newsItems.map((item, idx) => (
+                      <div key={idx} className="flex items-center">
+                        <Megaphone className="w-4 h-4 mr-3 text-yellow-300" />
+                        <span className="text-sm font-medium text-yellow-300">
+                          {item}
+                        </span>
+                        {/* Divider with lots of spacing */}
+                        <span className="mx-12 text-yellow-300/50">|</span>
+                      </div>
+                    ))}
+                  </div>
+                ))}
               </div>
             </div>
           ) : (
