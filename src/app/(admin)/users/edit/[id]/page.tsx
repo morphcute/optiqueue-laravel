@@ -56,6 +56,7 @@ export default function EditUserPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: user.Name,
+          username: user.Username,
           email: user.Email,
           role: user.Role,
           assignedCounterId: user.AssignedCounterID,
@@ -152,6 +153,22 @@ export default function EditUserPage() {
                     }
                     className="w-full px-3 sm:px-4 py-2.5 rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring text-sm sm:text-base"
                     placeholder="Enter user name"
+                  />
+                </div>
+
+                {/* Username */}
+                <div>
+                  <label className="block text-sm font-medium text-foreground mb-2">
+                    Username <span className="text-destructive">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={user.Username || ""}
+                    onChange={(e) =>
+                      setUser({ ...user, Username: e.target.value })
+                    }
+                    className="w-full px-3 sm:px-4 py-2.5 rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring text-sm sm:text-base"
+                    placeholder="Enter username"
                   />
                 </div>
 

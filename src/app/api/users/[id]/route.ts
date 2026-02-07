@@ -43,10 +43,10 @@ export async function GET(req: Request, context: Ctx) {
 export async function PUT(req: Request, context: Ctx) {
   try {
     const { id } = await context.params;
-    const { name, email, role, assignedCounterId, oldPassword, newPassword, isSuspended, suspendedUntil } = await req.json();
+    const { name, username, email, role, assignedCounterId, oldPassword, newPassword, isSuspended, suspendedUntil } = await req.json();
 
-    if (!name || !email || !role) {
-      return NextResponse.json({ error: "Name, email, and role are required" }, { status: 400 });
+    if (!name || !username || !email || !role) {
+      return NextResponse.json({ error: "Name, username, email, and role are required" }, { status: 400 });
     }
     if (!oldPassword?.trim()) {
       return NextResponse.json({ error: "Old password is required" }, { status: 400 });
@@ -70,11 +70,12 @@ export async function PUT(req: Request, context: Ctx) {
       Array<{ UserID: number }>
     >`
       SELECT "UserID" FROM "users" 
-      WHERE LOWER("Email") = LOWER(${email}) AND "UserID" != ${Number(id)}
+      WHERE (LOWER("Email") = LOWER(${email}) OR LOWER("Username") = LOWER(${username}))
+      AND "UserID" != ${Number(id)}
     `;
     
     if (existing.length > 0) {
-      return NextResponse.json({ error: "Email already exists" }, { status: 409 });
+      return NextResponse.json({ error: "Email or Username already exists" }, { status: 409 });
     }
 
     // ✅ Prevent assigning same counter
@@ -101,7 +102,7 @@ export async function PUT(req: Request, context: Ctx) {
       const hashedPassword = await bcrypt.hash(newPassword, 10);
       await prisma.$executeRaw`
         UPDATE "users" 
-        SET "Name" = ${name}, "Email" = ${email}, "Role" = ${role}, 
+        SET "Name" = ${name}, "Username" = ${username}, "Email" = ${email}, "Role" = ${role}, 
             "AssignedCounterID" = ${counterValue}, "Password" = ${hashedPassword},
             "is_suspended" = ${isSuspendedValue}, "suspended_until" = ${suspendedUntilValue}
         WHERE "UserID" = ${Number(id)}
@@ -109,7 +110,7 @@ export async function PUT(req: Request, context: Ctx) {
     } else {
       await prisma.$executeRaw`
         UPDATE "users" 
-        SET "Name" = ${name}, "Email" = ${email}, "Role" = ${role}, 
+        SET "Name" = ${name}, "Username" = ${username}, "Email" = ${email}, "Role" = ${role}, 
             "AssignedCounterID" = ${counterValue},
             "is_suspended" = ${isSuspendedValue}, "suspended_until" = ${suspendedUntilValue}
         WHERE "UserID" = ${Number(id)}

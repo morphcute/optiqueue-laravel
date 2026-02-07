@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 interface UserRow {
   UserID: number;
   Name: string;
+  Username: string;
   Email: string;
   Role: string;
   AssignedCounterName?: string | null;
@@ -22,7 +23,7 @@ export default function UserTable({ users }: { users: UserRow[] }) {
     const q = query.trim().toLowerCase();
     if (!q) return users;
     return users.filter((u) =>
-      [u.Name, u.Email].some((field) => field?.toLowerCase().includes(q)),
+      [u.Name, u.Username, u.Email].some((field) => field?.toLowerCase().includes(q)),
     );
   }, [users, query]);
 
@@ -41,7 +42,7 @@ export default function UserTable({ users }: { users: UserRow[] }) {
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by name or email..."
+          placeholder="Search by name, username or email..."
           className="h-9 max-w-full sm:max-w-xs text-sm"
         />
         <p className="text-xs text-muted-foreground text-right">
@@ -55,6 +56,9 @@ export default function UserTable({ users }: { users: UserRow[] }) {
             <tr className="border-b border-border bg-muted/60">
               <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
                 Name
+              </th>
+              <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+                Username
               </th>
               <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
                 Email
@@ -81,6 +85,9 @@ export default function UserTable({ users }: { users: UserRow[] }) {
               >
                 <td className="px-4 py-2.5 font-medium text-foreground sm:px-6 break-words max-w-[180px]">
                   {user.Name}
+                </td>
+                <td className="px-4 py-2.5 text-xs text-muted-foreground sm:px-6 sm:text-sm break-all max-w-[150px]">
+                  {user.Username}
                 </td>
                 <td className="px-4 py-2.5 text-xs text-muted-foreground sm:px-6 sm:text-sm break-all max-w-[220px]">
                   {user.Email}
@@ -125,7 +132,7 @@ export default function UserTable({ users }: { users: UserRow[] }) {
             {filtered.length === 0 && (
               <tr>
                 <td
-                  colSpan={6}
+                  colSpan={7}
                   className="px-4 py-6 text-center text-xs text-muted-foreground sm:px-6"
                 >
                   No users match &quot;{query}&quot;.

@@ -10,6 +10,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 interface StudentRow {
   UserID: number;
   Name: string;
+  Username: string;
   Email: string;
   Role: string;
   status: "Active" | "Inactive" | string;
@@ -27,7 +28,7 @@ export default function StudentTable({ users }: { users: StudentRow[] }) {
     const q = query.trim().toLowerCase();
     if (!q) return users;
     return users.filter((u) =>
-      [u.Name, u.Email, u.student_id].some((field) =>
+      [u.Name, u.Username, u.Email, u.student_id].some((field) =>
         field?.toLowerCase().includes(q),
       ),
     );
@@ -62,7 +63,7 @@ export default function StudentTable({ users }: { users: StudentRow[] }) {
             setQuery(e.target.value);
             setPage(1);
           }}
-          placeholder="Search by name, email, or student ID..."
+          placeholder="Search by name, username, email, or student ID..."
           className="h-9 max-w-full sm:max-w-xs text-sm"
         />
         <p className="text-xs text-muted-foreground text-right">
@@ -76,6 +77,9 @@ export default function StudentTable({ users }: { users: StudentRow[] }) {
             <tr className="border-b border-border bg-muted/60">
               <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
                 Name
+              </th>
+              <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
+                Username
               </th>
               <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground sm:px-6">
                 Email
@@ -99,6 +103,9 @@ export default function StudentTable({ users }: { users: StudentRow[] }) {
               >
                 <td className="px-4 py-2.5 font-medium text-foreground sm:px-6 break-words max-w-[160px]">
                   {user.Name}
+                </td>
+                <td className="px-4 py-2.5 text-xs text-muted-foreground sm:px-6 sm:text-sm break-all max-w-[150px]">
+                  {user.Username}
                 </td>
                 <td className="px-4 py-2.5 text-xs text-muted-foreground sm:px-6 sm:text-sm break-all max-w-[220px]">
                   {user.Email}
@@ -140,7 +147,7 @@ export default function StudentTable({ users }: { users: StudentRow[] }) {
             {filtered.length === 0 && (
               <tr>
                 <td
-                  colSpan={5}
+                  colSpan={6}
                   className="px-4 py-6 text-center text-xs text-muted-foreground sm:px-6"
                 >
                   No students match &quot;{query}&quot;.
