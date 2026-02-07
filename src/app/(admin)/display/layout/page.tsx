@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { Layout, Check } from "lucide-react";
+import { Layout, Check, Mic, Volume2 } from "lucide-react";
 
 type DisplayLayout = "design1" | "design2" | "design3" | "design4";
 
@@ -12,6 +12,10 @@ export default function DisplayLayoutPage() {
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const channelRef = useRef<BroadcastChannel | null>(null);
+
+  // Voice Control State
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [selectedVoice, setSelectedVoice] = useState<string>("");
 
   useEffect(() => {
     try {
@@ -28,6 +32,24 @@ export default function DisplayLayoutPage() {
     const savedLayout = localStorage.getItem("displayLayout");
     if (savedLayout) {
       setDisplayLayout(savedLayout as DisplayLayout);
+    }
+
+    const savedVoice = localStorage.getItem("selectedVoiceURI");
+    if (savedVoice) {
+      setSelectedVoice(savedVoice);
+    }
+
+    // Load voices
+    if (typeof window !== "undefined") {
+      const loadVoices = () => {
+        const availableVoices = window.speechSynthesis.getVoices();
+        setVoices(availableVoices);
+      };
+      
+      loadVoices();
+      if (window.speechSynthesis.onvoiceschanged !== undefined) {
+        window.speechSynthesis.onvoiceschanged = loadVoices;
+      }
     }
   }, []);
 
@@ -62,6 +84,26 @@ export default function DisplayLayoutPage() {
 
     showToastMessage(`Switched to ${names[newLayout]}`);
     setLoading(false);
+  };
+
+  const handleVoiceChange = (voiceURI: string) => {
+    setSelectedVoice(voiceURI);
+    localStorage.setItem("selectedVoiceURI", voiceURI);
+    
+    // Broadcast change
+    if (channelRef.current) {
+      try {
+        channelRef.current.postMessage({
+          type: "VOICE_CHANGE",
+          voiceURI: voiceURI,
+        });
+      } catch (err) {
+        console.warn("Failed to broadcast voice change:", err);
+      }
+    }
+    
+    const voice = voices.find(v => v.voiceURI === voiceURI);
+    showToastMessage(`Voice changed to ${voice?.name || 'Default'}`);
   };
 
   return (
@@ -560,6 +602,88 @@ export default function DisplayLayoutPage() {
   </div>
 </button>
 
+          </div>
+        </div>
+
+        {/* Voice Control Section */}
+        <div className="bg-card border rounded-lg shadow-md p-4 sm:p-6">
+          <h2 className="text-base sm:text-lg font-semibold mb-3 sm:mb-4 pb-2 border-b flex items-center gap-2">
+            <Mic className="w-4 h-4 sm:w-5 sm:h-5" />
+            Voice Announcement Settings
+          </h2>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label className="block text-sm font-medium mb-2">Select Voice</label>
+              <select 
+                className="w-full p-2 border rounded-md bg-background"
+                value={selectedVoice}
+                onChange={(e) => handleVoiceChange(e.target.value)}
+              >
+                <option value="">Default System Voice</option>
+                {/* Filipino Voices First */}
+                {voices.filter(v => v.lang.includes('PH') || v.name.toLowerCase().includes('filipino') || v.name.toLowerCase().includes('tagalog')).length > 0 && (
+                  <optgroup label="🇵🇭 Filipino / Tagalog">
+                    {voices.filter(v => v.lang.includes('PH') || v.name.toLowerCase().includes('filipino') || v.name.toLowerCase().includes('tagalog')).map((voice) => (
+                      <option key={voice.voiceURI} value={voice.voiceURI}>
+                        {voice.name} ({voice.lang})
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {/* English Voices */}
+                <optgroup label="English">
+                  {voices.filter(v => v.lang.startsWith('en') && !v.lang.includes('PH')).map((voice) => (
+                    <option key={voice.voiceURI} value={voice.voiceURI}>
+                      {voice.name} ({voice.lang})
+                    </option>
+                  ))}
+                </optgroup>
+                {/* Other Voices */}
+                <optgroup label="Other Languages">
+                  {voices.filter(v => !v.lang.startsWith('en') && !v.lang.includes('PH') && !v.name.toLowerCase().includes('filipino')).map((voice) => (
+                    <option key={voice.voiceURI} value={voice.voiceURI}>
+                      {voice.name} ({voice.lang})
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+              <p className="text-xs text-muted-foreground mt-2">
+                Choose the voice used for ticket announcements. 
+                <br/>Note: Voices are provided by your browser/OS.
+              </p>
+            </div>
+            
+            <div className="bg-muted/50 p-4 rounded-lg flex items-center gap-4">
+              <div className="h-10 w-10 bg-primary/10 rounded-full flex items-center justify-center text-primary">
+                <Volume2 className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="font-medium text-sm">Test Voice</h3>
+                <div className="flex gap-2 items-center">
+                  <button 
+                    onClick={() => {
+                      const msg = new SpeechSynthesisUtterance("Now serving ticket A 101");
+                      if (selectedVoice) {
+                          const voice = voices.find(v => v.voiceURI === selectedVoice);
+                          if (voice) msg.voice = voice;
+                      }
+                      window.speechSynthesis.speak(msg);
+                    }}
+                    className="text-xs text-primary hover:underline mt-1 font-medium"
+                  >
+                    Click to play sample
+                  </button>
+                  <span className="text-muted-foreground text-[10px]">•</span>
+                  <button 
+                    onClick={() => handleVoiceChange(selectedVoice)} // Re-broadcast
+                    className="text-xs text-muted-foreground hover:text-primary hover:underline mt-1"
+                  >
+                    Resync Displays
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>

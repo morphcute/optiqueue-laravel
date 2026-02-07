@@ -235,8 +235,9 @@ export function useQueueDisplay() {
         blinkElement(`prionumber-${idx}`);
 
         // Voice announcement for NEW tickets only
-        const ticketForVoice = ticket.split('').join(' ');
-        const msg = `Ticket ${ticketForVoice}, proceed to counter ${idx + 1}`;
+        // 🚀 FIX: Do NOT split the ticket number with spaces. 
+        // Pass "PRY1020" as is so the number converter in useVoiceAnnouncement can handle it properly.
+        const msg = `Ticket ${ticket}, proceed to counter ${idx + 1}`;
         
         console.log(`[Voice] 📢 NEW TICKET - Queueing: "${msg}"`);
         console.log(`[Voice] 📊 Queue length before: ${voiceQueueRef.current.length}`);
