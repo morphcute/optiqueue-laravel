@@ -70,7 +70,7 @@ export default function Footer({ variant = "red" }: FooterProps) {
     >
       <style jsx global>{`
         @keyframes marquee {
-          0% { transform: translateX(100%); }
+          0% { transform: translateX(0); }
           100% { transform: translateX(-100%); }
         }
         .animate-marquee {
@@ -91,13 +91,12 @@ export default function Footer({ variant = "red" }: FooterProps) {
         {/* Center: News Flash or System Status */}
         <div className="flex-1 flex justify-center items-center overflow-hidden px-4 w-full h-8 relative">
           {enabled && newsContent ? (
-            <div className="absolute inset-0 flex items-center w-full">
-              <div className="animate-marquee whitespace-nowrap flex items-center gap-4 text-sm font-medium text-yellow-300 w-full">
+            <div className="w-full overflow-hidden flex items-center">
+              <div className="animate-marquee whitespace-nowrap flex items-center gap-4 text-sm font-medium text-yellow-300 pl-[100%] box-border">
                 <span className="flex items-center gap-2">
                   <Megaphone className="w-4 h-4" />
                   {newsContent}
                 </span>
-                {/* Duplicate for seamless feel if we wanted, but standard marquee is fine */}
               </div>
             </div>
           ) : (

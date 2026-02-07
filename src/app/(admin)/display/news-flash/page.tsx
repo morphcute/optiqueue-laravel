@@ -1,17 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Megaphone, Save, Info, Plus, Trash2, ToggleLeft, ToggleRight, Loader2, Pencil } from "lucide-react";
+import { Megaphone, Info, Plus, Trash2, ToggleLeft, ToggleRight, Loader2, Pencil } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,7 +15,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 interface NewsItem {
   id: number;
@@ -38,8 +40,9 @@ export default function NewsFlashPage() {
   const [newItemText, setNewItemText] = useState("");
 
   // Modal States
-  const [editingItem, setEditingItem] = useState<{ id: number; message: string } | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [editingItem, setEditingItem] = useState<NewsItem | null>(null);
+  const [editMessage, setEditMessage] = useState("");
 
   useEffect(() => {
     fetchData();
@@ -111,6 +114,10 @@ export default function NewsFlashPage() {
         body: JSON.stringify({ id, ...updates }),
       });
       if (!res.ok) throw new Error("Failed");
+      // If we just updated the message via the dialog, show success toast
+      if (updates.message) {
+        toast.success("News item updated");
+      }
     } catch (error) {
       setItems(oldItems); // Revert
       toast.error("Failed to update item");
@@ -119,29 +126,15 @@ export default function NewsFlashPage() {
 
   // Edit Handlers
   const openEditModal = (item: NewsItem) => {
-    setEditingItem({ id: item.id, message: item.message });
+    setEditingItem(item);
+    setEditMessage(item.message);
   };
 
   const saveEdit = async () => {
-    if (!editingItem || !editingItem.message.trim()) return;
+    if (!editingItem || !editMessage.trim()) return;
     
-    try {
-      const res = await fetch("/api/display/news-flash", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: editingItem.id, message: editingItem.message }),
-      });
-      
-      if (res.ok) {
-        setItems(items.map(i => i.id === editingItem.id ? { ...i, message: editingItem.message } : i));
-        setEditingItem(null);
-        toast.success("Message updated");
-      } else {
-        throw new Error("Failed");
-      }
-    } catch (error) {
-      toast.error("Failed to update message");
-    }
+    await handleUpdateItem(editingItem.id, { message: editMessage });
+    setEditingItem(null);
   };
 
   // Delete Handlers
@@ -262,7 +255,7 @@ export default function NewsFlashPage() {
                       </span>
 
                       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                         <Button
+                        <Button
                           variant="ghost"
                           size="icon"
                           onClick={() => openEditModal(item)}
@@ -291,22 +284,30 @@ export default function NewsFlashPage() {
       </div>
 
       {/* Edit Dialog */}
-      <Dialog open={!!editingItem} onOpenChange={(open) => !open && setEditingItem(null)}>
-        <DialogContent>
+      <Dialog open={editingItem !== null} onOpenChange={(open) => !open && setEditingItem(null)}>
+        <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
             <DialogTitle>Edit Announcement</DialogTitle>
+            <DialogDescription>
+              Make changes to the news announcement here. Click save when you're done.
+            </DialogDescription>
           </DialogHeader>
-          <div className="py-4">
-            <Input
-              value={editingItem?.message || ""}
-              onChange={(e) => setEditingItem(prev => prev ? { ...prev, message: e.target.value } : null)}
-              onKeyDown={(e) => e.key === "Enter" && saveEdit()}
-              placeholder="Enter message..."
-            />
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="message">Message</Label>
+              <Input
+                id="message"
+                value={editMessage}
+                onChange={(e) => setEditMessage(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && saveEdit()}
+              />
+            </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditingItem(null)}>Cancel</Button>
-            <Button onClick={saveEdit}>Save Changes</Button>
+            <Button variant="outline" onClick={() => setEditingItem(null)}>
+              Cancel
+            </Button>
+            <Button onClick={saveEdit}>Save changes</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
