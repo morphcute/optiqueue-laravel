@@ -2,7 +2,7 @@
 
 import { RefObject, useState, useEffect, useRef } from "react";
 import Image from "next/image";
-import { Coffee, Clock } from "lucide-react";
+import { Coffee, Clock, CloudSun } from "lucide-react";
 import {
   CounterData,
   DisplayData,
@@ -25,6 +25,17 @@ interface Design2LayoutProps {
   isCounterOnBreak?: (counterId: number) => boolean;
   getCounterBreakInfo?: (counterId: number) => any;
   getBreakTimeRemaining?: (counterId: number) => string;
+  lastCalledParams?: {
+    counterId: number;
+    ticketNumber: string;
+    timestamp: number;
+  } | null;
+  weather?: {
+    temperature: number;
+    locationName: string;
+    loading: boolean;
+    error: boolean;
+  };
 }
 
 function CounterCardWithBreak({
@@ -177,9 +188,25 @@ export default function Design2Layout({
   isCounterOnBreak,
   getCounterBreakInfo,
   getBreakTimeRemaining,
+  lastCalledParams,
+  weather,
 }: Design2LayoutProps) {
   const prevTicketsRef = useRef<Record<number, string>>({});
   const [blinkTickets, setBlinkTickets] = useState<Record<number, boolean>>({});
+
+  // 🚀 NEW: Handle instant blink trigger from lastCalledParams (includes recalls)
+  useEffect(() => {
+    if (lastCalledParams?.counterId) {
+      const index = counters.findIndex(c => c.CountersID === lastCalledParams.counterId);
+      if (index !== -1) {
+        setBlinkTickets(prev => ({ ...prev, [index]: true }));
+        const timer = setTimeout(() => {
+          setBlinkTickets(prev => ({ ...prev, [index]: false }));
+        }, 5000);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [lastCalledParams, counters]);
 
   useEffect(() => {
     const newBlinks: Record<number, boolean> = {};
@@ -228,6 +255,29 @@ export default function Design2Layout({
               MANUEL S. ENVERGA UNIVERSITY FOUNDATION
             </p>
           </div>
+          
+          {/* Weather Display */}
+          {weather && !weather.error && (
+            <div className="hidden md:flex flex-shrink-0 items-center gap-3 rounded-xl border border-white/20 bg-white/10 px-4 py-1.5 backdrop-blur-sm">
+              {weather.loading ? (
+                <div className="h-6 w-16 animate-pulse rounded bg-white/20" />
+              ) : (
+                <>
+                  <div className="flex items-center gap-2">
+                    <CloudSun className="h-5 w-5 text-yellow-300" />
+                    <span className="font-mono text-xl font-bold text-white">
+                      {Math.round(weather.temperature)}°C
+                    </span>
+                  </div>
+                  <div className="h-4 w-px bg-white/20" />
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-purple-100">
+                    {weather.locationName}
+                  </span>
+                </>
+              )}
+            </div>
+          )}
+
           <div className="flex-shrink-0 rounded-xl border border-white/20 bg-white/10 px-4 py-1.5 backdrop-blur-sm">
             <span className="font-mono text-lg font-bold text-white">
               {currentTime}
@@ -310,13 +360,17 @@ export default function Design2Layout({
           0%,
           100% {
             opacity: 1;
+            transform: scale(1.1);
+            text-shadow: 0 0 0px rgba(255, 255, 255, 0);
           }
           50% {
-            opacity: 0.3;
+            opacity: 1;
+            transform: scale(1.15);
+            text-shadow: 0 0 30px rgba(255, 255, 255, 0.9);
           }
         }
         .animate-ticket-blink {
-          animation: ticket-blink 0.6s ease-in-out infinite;
+          animation: ticket-blink 0.8s ease-in-out infinite;
         }
 
         @keyframes coffee-blink {

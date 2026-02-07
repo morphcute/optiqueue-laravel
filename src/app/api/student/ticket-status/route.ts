@@ -18,6 +18,55 @@ export async function GET(req: Request) {
       );
     }
 
+    // Handle single ticket request (Detailed view for dialog)
+    if (ticketIdParam && !ticketIdsParam) {
+      const ticketId = Number(ticketIdParam);
+      
+      // 1. Get the ticket first to check existence and basic info
+      const ticket = await prisma.studentTicket.findUnique({
+        where: { id: ticketId },
+        include: {
+          queue: true
+        }
+      });
+
+      if (!ticket) {
+        return NextResponse.json(
+          { status: "error", message: "Ticket not found" },
+          { status: 404 }
+        );
+      }
+
+      // 2. Update status and get dynamic waiting count
+      const statusResult = await updateTicketStatus(ticketId);
+      
+      // 3. Get total waiting count for this queue/service
+      const totalWaiting = await prisma.studentTicket.count({
+        where: {
+          queueId: ticket.queueId,
+          status: "waiting",
+          createdAt: {
+            gte: new Date(new Date().setHours(0, 0, 0, 0)) // Only today's tickets
+          }
+        }
+      });
+
+      // 4. Construct response matching TicketStatus interface in frontend
+      return NextResponse.json({
+        status: "success",
+        ticketId: ticket.id,
+        ticketNumber: ticket.ticketNumber,
+        departmentName: ticket.departmentName,
+        serviceName: ticket.serviceName,
+        totalWaiting: totalWaiting,
+        position: ticket.position, // Initial position
+        waitingAhead: statusResult?.waiting ?? 0, // Current people ahead
+        createdAt: ticket.createdAt.toISOString(),
+        ticketStatus: statusResult?.status ?? ticket.status,
+      });
+    }
+
+    // Handle bulk request (Simplified view for lists)
     const ticketIds = ticketIdsParam
       ? ticketIdsParam.split(",").map(Number)
       : [Number(ticketIdParam)];

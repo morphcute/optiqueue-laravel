@@ -13,6 +13,7 @@ import {
   Users,
   BarChart2,
   Video,
+  Monitor,
   ChevronRight,
   MessageCircle,
   Sparkles,
@@ -122,7 +123,16 @@ const nav: NavItem[] = [
     items: [
       { title: "List of Videos", href: "/video-advertisement/list" },
       { title: "Add Video", href: "/video-advertisement/new" },
-      { title: "Display Layout", href: "/video-advertisement/layout" },
+    ],
+  },
+  {
+    id: "disp",
+    title: "Display",
+    icon: Monitor,
+    roles: ["Administrator"],
+    items: [
+      { title: "Display Layout", href: "/display/layout" },
+      { title: "News Flash", href: "/display/news-flash" },
     ],
   },
 ];

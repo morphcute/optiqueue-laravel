@@ -247,6 +247,7 @@ model LoginSettings {
   registerHeading String   @default("Student Registration")
   registerSubtext String   @default("Join OptiQueue and say goodbye to long waiting lines at school service counters")
   footerText      String   @default("© 2026 OptiQueue. All rights reserved.")
+  newsFlashEnabled Boolean  @default(true)
   primaryColor    String   @default("#3b82f6")
   accentColor     String   @default("#10b981")
   updatedAt       DateTime @updatedAt
@@ -475,4 +476,14 @@ model CallLog {
   @@index([roomName])
   @@index([status])
   @@map("call_logs")
+}
+
+model NewsFlashItem {
+  id        Int      @id @default(autoincrement())
+  message   String
+  active    Boolean  @default(true)
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@map("news_flash_items")
 }

@@ -25,6 +25,17 @@ interface Design1LayoutProps {
   isCounterOnBreak?: (counterId: number) => boolean;
   getCounterBreakInfo?: (counterId: number) => any;
   getBreakTimeRemaining?: (counterId: number) => string;
+  lastCalledParams?: {
+    counterId: number;
+    ticketNumber: string;
+    timestamp: number;
+  } | null;
+  weather?: {
+    temperature: number;
+    locationName: string;
+    loading: boolean;
+    error: boolean;
+  };
 }
 
 function CounterCollageRed({
@@ -33,15 +44,35 @@ function CounterCollageRed({
   isCounterOnBreak,
   getCounterBreakInfo,
   getBreakTimeRemaining,
+  lastCalledParams,
 }: {
   counters: CounterData[];
   displayData: DisplayData;
   isCounterOnBreak?: (counterId: number) => boolean;
   getCounterBreakInfo?: (counterId: number) => any;
   getBreakTimeRemaining?: (counterId: number) => string;
+  lastCalledParams?: {
+    counterId: number;
+    ticketNumber: string;
+    timestamp: number;
+  } | null;
 }) {
   const prevTicketsRef = useRef<Record<number, string>>({});
   const [blinkTickets, setBlinkTickets] = useState<Record<number, boolean>>({});
+
+  // 🚀 NEW: Handle instant blink trigger from lastCalledParams (includes recalls)
+  useEffect(() => {
+    if (lastCalledParams?.counterId) {
+      const index = counters.findIndex(c => c.CountersID === lastCalledParams.counterId);
+      if (index !== -1) {
+        setBlinkTickets(prev => ({ ...prev, [index]: true }));
+        const timer = setTimeout(() => {
+          setBlinkTickets(prev => ({ ...prev, [index]: false }));
+        }, 5500);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [lastCalledParams, counters]);
 
   useEffect(() => {
     const newBlinks: Record<number, boolean> = {};
@@ -177,7 +208,7 @@ export default function Design1Layout(props: Design1LayoutProps) {
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-black antialiased">
       <audio ref={props.audioRef} src="/sounds/callin.mp3" preload="auto" />
-      <Header currentTime={props.currentTime} variant="red" />
+      <Header currentTime={props.currentTime} variant="red" weather={props.weather} />
 
       <div className="flex flex-1 gap-3 overflow-hidden p-2">
         <div className="flex w-1/3 flex-col gap-3 overflow-hidden">
@@ -192,6 +223,7 @@ export default function Design1Layout(props: Design1LayoutProps) {
             isCounterOnBreak={props.isCounterOnBreak}
             getCounterBreakInfo={props.getCounterBreakInfo}
             getBreakTimeRemaining={props.getBreakTimeRemaining}
+            lastCalledParams={props.lastCalledParams}
           />
         </div>
       </div>
@@ -206,8 +238,16 @@ export default function Design1Layout(props: Design1LayoutProps) {
         .animate-coffee-blink { animation: coffee-blink 1.5s ease-in-out infinite; }
 
         @keyframes ticket-slow {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0.3; }
+          0%, 100% { 
+            opacity: 1; 
+            text-shadow: 0 0 0px rgba(255, 255, 255, 0);
+            transform: scale(1);
+          }
+          50% { 
+            opacity: 1; 
+            text-shadow: 0 0 20px rgba(255, 255, 255, 0.8), 0 0 40px rgba(255, 0, 0, 0.5);
+            transform: scale(1.05);
+          }
         }
         .animate-ticket-slow { animation: ticket-slow 1s ease-in-out 5; }
       `}</style>

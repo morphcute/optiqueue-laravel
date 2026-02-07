@@ -1,7 +1,7 @@
 // src/components/display/layouts/Design4Layout.tsx
 "use client";
 
-import { RefObject } from "react";
+import { RefObject, useState, useEffect, useRef } from "react";
 import { Coffee, Clock } from "lucide-react";
 import {
   CounterData,
@@ -26,6 +26,17 @@ interface Design4LayoutProps {
   isCounterOnBreak?: (counterId: number) => boolean;
   getCounterBreakInfo?: (counterId: number) => any;
   getBreakTimeRemaining?: (counterId: number) => string;
+  lastCalledParams?: {
+    counterId: number;
+    ticketNumber: string;
+    timestamp: number;
+  } | null;
+  weather?: {
+    temperature: number;
+    locationName: string;
+    loading: boolean;
+    error: boolean;
+  };
 }
 
 export default function Design4Layout({
@@ -40,12 +51,38 @@ export default function Design4Layout({
   isCounterOnBreak,
   getCounterBreakInfo,
   getBreakTimeRemaining,
+  lastCalledParams,
+  weather,
 }: Design4LayoutProps) {
+  const prevTicketsRef = useRef<Record<number, string>>({});
+  const [blinkTickets, setBlinkTickets] = useState<Record<number, boolean>>({});
+
+  useEffect(() => {
+    const newBlinks: Record<number, boolean> = {};
+    let changed = false;
+
+    counters.forEach((_, index) => {
+      const current = displayData[index]?.ticket || "";
+      const previous = prevTicketsRef.current[index] || "";
+      if (current !== "" && current !== previous) {
+        newBlinks[index] = true;
+        changed = true;
+      }
+      prevTicketsRef.current[index] = current;
+    });
+
+    if (changed) {
+      setBlinkTickets(newBlinks);
+      const timer = setTimeout(() => setBlinkTickets({}), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [displayData, counters]);
+
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#f5f5f5]">
       <audio ref={audioRef} src="/sounds/callin.mp3" preload="auto" />
 
-      <Header currentTime={currentTime} variant="red" />
+      <Header currentTime={currentTime} variant="red" weather={weather} />
 
       <div className="flex flex-1 px-3 py-2 gap-3 overflow-hidden">
         <div className="flex w-[45%] flex-col gap-3">
@@ -110,7 +147,7 @@ export default function Design4Layout({
                           <td className="w-1/2 px-6 py-6 align-middle">
                             <div className="flex flex-col items-center justify-center gap-2">
                               <div className="flex items-center gap-2">
-                                <Coffee className="w-6 h-6 text-orange-600 animate-pulse" />
+                                <Coffee className="w-6 h-6 text-orange-600 animate-coffee-blink" />
                                 <span className="text-2xl font-black text-orange-900 uppercase">
                                   On Break
                                 </span>
@@ -153,7 +190,11 @@ export default function Design4Layout({
                         <td className="w-1/2 bg-[#f8f8f8] px-6 py-6 text-center align-middle">
                           <span
                             id={`prionumber-${index}`}
-                            className="text-4xl font-extrabold tracking-[0.18em] text-[#333333]"
+                            className={`text-4xl font-extrabold tracking-[0.18em] transition-all duration-300 ${
+                              blinkTickets[index]
+                                ? "animate-ticket-blink text-[#800000]"
+                                : "text-[#333333]"
+                            }`}
                           >
                             {ticket}
                           </span>
@@ -170,7 +211,27 @@ export default function Design4Layout({
 
       <Footer variant="slate" />
 
-      <style jsx>{`
+      <style jsx global>{`
+        @keyframes coffee-blink {
+          0%, 100% { opacity: 1; transform: scale(1); }
+          50% { opacity: 0.3; transform: scale(1.1); }
+        }
+        .animate-coffee-blink { animation: coffee-blink 1.5s ease-in-out infinite; }
+
+        @keyframes ticket-blink {
+          0%, 100% { 
+            opacity: 1; 
+            transform: scale(1);
+            text-shadow: none;
+          }
+          50% { 
+            opacity: 1; 
+            transform: scale(1.1);
+            text-shadow: 2px 2px 0px rgba(128, 0, 0, 0.2);
+          }
+        }
+        .animate-ticket-blink { animation: ticket-blink 1s ease-in-out infinite; }
+
         @keyframes pulse-custom {
           0%,
           100% {

@@ -1,6 +1,6 @@
 "use client";
 
-import { RefObject } from "react";
+import { RefObject, useState, useEffect, useRef } from "react";
 import { Coffee, Clock } from "lucide-react";
 import { CounterData, DisplayData, DepartmentTickets, Video } from "@/types/queue";
 import Header from "../Header";
@@ -20,6 +20,17 @@ interface Design3LayoutProps {
   isCounterOnBreak?: (counterId: number) => boolean;
   getCounterBreakInfo?: (counterId: number) => any;
   getBreakTimeRemaining?: (counterId: number) => string;
+  lastCalledParams?: {
+    counterId: number;
+    ticketNumber: string;
+    timestamp: number;
+  } | null;
+  weather?: {
+    temperature: number;
+    locationName: string;
+    loading: boolean;
+    error: boolean;
+  };
 }
 
 export default function Design3Layout({
@@ -34,12 +45,52 @@ export default function Design3Layout({
   isCounterOnBreak,
   getCounterBreakInfo,
   getBreakTimeRemaining,
+  lastCalledParams,
+  weather,
 }: Design3LayoutProps) {
+  const prevTicketsRef = useRef<Record<number, string>>({});
+  const [blinkTickets, setBlinkTickets] = useState<Record<number, boolean>>({});
+
+  // 🚀 NEW: Handle instant blink trigger from lastCalledParams (includes recalls)
+  useEffect(() => {
+    if (lastCalledParams?.counterId) {
+      const index = counters.findIndex(c => c.CountersID === lastCalledParams.counterId);
+      if (index !== -1) {
+        setBlinkTickets(prev => ({ ...prev, [index]: true }));
+        const timer = setTimeout(() => {
+          setBlinkTickets(prev => ({ ...prev, [index]: false }));
+        }, 5000);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [lastCalledParams, counters]);
+
+  useEffect(() => {
+    const newBlinks: Record<number, boolean> = {};
+    let changed = false;
+
+    counters.forEach((_, index) => {
+      const current = displayData[index]?.ticket || "";
+      const previous = prevTicketsRef.current[index] || "";
+      if (current !== "" && current !== previous) {
+        newBlinks[index] = true;
+        changed = true;
+      }
+      prevTicketsRef.current[index] = current;
+    });
+
+    if (changed) {
+      setBlinkTickets(newBlinks);
+      const timer = setTimeout(() => setBlinkTickets({}), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [displayData, counters]);
+
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-gray-100">
       <audio ref={audioRef} src="/sounds/callin.mp3" preload="auto" />
 
-      <Header currentTime={currentTime} variant="red" />
+      <Header currentTime={currentTime} variant="red" weather={weather} />
 
       <div className="flex flex-1 gap-3 overflow-hidden p-3">
         <div className="w-[35%] flex flex-col gap-3">
@@ -95,7 +146,7 @@ export default function Design3Layout({
                         {/* Status Column (Aligned with Service Header) */}
                         <div className="flex flex-col items-center justify-center h-full px-2 text-center">
                           <div className="flex items-center gap-2">
-                            <Coffee className="w-6 h-6 text-orange-600 animate-pulse" />
+                            <Coffee className="w-6 h-6 text-orange-600 animate-coffee-blink" />
                             <p className="text-xl md:text-2xl font-black text-orange-900 uppercase">
                               On Break
                             </p>
@@ -147,7 +198,9 @@ export default function Design3Layout({
                         {ticket !== "—" ? (
                           <div
                             id={`prionumber-${index}`}
-                            className="bg-gradient-to-r from-red-700 to-red-900 text-white px-4 py-2.5 rounded-lg font-black text-lg sm:text-xl md:text-2xl tracking-wider"
+                            className={`bg-gradient-to-r from-red-700 to-red-900 text-white px-4 py-2.5 rounded-lg font-black text-lg sm:text-xl md:text-2xl tracking-wider ${
+                              blinkTickets[index] ? 'animate-ticket-blink shadow-lg shadow-red-500/50' : ''
+                            }`}
                           >
                             {ticket}
                           </div>
@@ -166,7 +219,26 @@ export default function Design3Layout({
 
       <Footer variant="red" />
 
-      <style jsx>{`
+      <style jsx global>{`
+        @keyframes coffee-blink {
+          0%, 100% { opacity: 1; transform: scale(1); }
+          50% { opacity: 0.3; transform: scale(1.1); }
+        }
+        .animate-coffee-blink { animation: coffee-blink 1.5s ease-in-out infinite; }
+
+        @keyframes ticket-blink {
+          0%, 100% { 
+            opacity: 1; 
+            transform: scale(1);
+          }
+          50% { 
+            opacity: 1; 
+            transform: scale(1.1);
+            box-shadow: 0 0 20px rgba(220, 38, 38, 0.8);
+          }
+        }
+        .animate-ticket-blink { animation: ticket-blink 1s ease-in-out infinite; }
+
         @keyframes pulse-custom {
           0%, 100% { opacity: 1; transform: scale(1); }
           50% { opacity: 0.5; transform: scale(1.08); }

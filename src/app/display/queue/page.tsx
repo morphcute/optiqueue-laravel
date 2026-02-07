@@ -1,11 +1,12 @@
 // app/display/queue/page.tsx
 "use client";
 
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useState } from "react";
 import { useQueueDisplay } from "@/hooks/useQueueDisplay";
 import { useVideoPlayer } from "@/hooks/useVideoPlayer";
 import { useVoiceAnnouncement } from "@/hooks/useVoiceAnnouncement";
 import { useCounterBreaks } from "@/hooks/useCounterBreaks";
+import { useWeather } from "@/hooks/useWeather";
 import Design1Layout from "@/components/display/layouts/Design1Layout";
 import Design2Layout from "@/components/display/layouts/Design2Layout";
 import Design3Layout from "@/components/display/layouts/Design3Layout";
@@ -37,7 +38,14 @@ export default function QueueDisplayPage() {
     getBreakTimeRemaining,
   } = useCounterBreaks();
 
-  const layoutKey = displayLayout;
+  const weather = useWeather();
+
+  // 🚀 NEW: Track last called ticket for blinking (even on recalls)
+  const [lastCalledParams, setLastCalledParams] = useState<{
+    counterId: number;
+    ticketNumber: string;
+    timestamp: number;
+  } | null>(null);
 
   useVideoPlayer(
     videoRef,
@@ -45,7 +53,7 @@ export default function QueueDisplayPage() {
     currentVideoIndex,
     setCurrentVideoIndex,
     videoVolume,
-    layoutKey,
+    displayLayout,
   );
 
   useVoiceAnnouncement(audioRef, videoRef, voiceQueueRef, isVoicePlayingRef);
@@ -63,6 +71,15 @@ export default function QueueDisplayPage() {
         console.log(`[Page] 🔥 INSTANT UPDATE - Ticket called (latency: ${latency}ms)`);
         console.log('[Page] Ticket data:', event.data);
         
+        // 🚀 Update last called params to trigger blink
+        if (event.data.counterID) {
+          setLastCalledParams({
+            counterId: Number(event.data.counterID),
+            ticketNumber: event.data.ticketNumber || "",
+            timestamp: Date.now(),
+          });
+        }
+
         // 🚀 INSTANT REFRESH via hook's exposed function
         if (refreshDisplayData) {
           refreshDisplayData();
@@ -117,18 +134,26 @@ export default function QueueDisplayPage() {
     isCounterOnBreak,
     getCounterBreakInfo,
     getBreakTimeRemaining,
+    lastCalledParams,
+    weather,
   };
 
-  switch (displayLayout) {
-    case "design1":
-      return <Design1Layout {...layoutProps} />;
-    case "design2":
-      return <Design2Layout {...layoutProps} />;
-    case "design3":
-      return <Design3Layout {...layoutProps} />;
-    case "design4":
-      return <Design4Layout {...layoutProps} />;
-    default:
-      return <Design1Layout {...layoutProps} />;
-  }
+  return (
+    <div className="relative w-full h-full">
+      {(() => {
+        switch (displayLayout) {
+          case "design1":
+            return <Design1Layout {...layoutProps} />;
+          case "design2":
+            return <Design2Layout {...layoutProps} />;
+          case "design3":
+            return <Design3Layout {...layoutProps} />;
+          case "design4":
+            return <Design4Layout {...layoutProps} />;
+          default:
+            return <Design1Layout {...layoutProps} />;
+        }
+      })()}
+    </div>
+  );
 }
