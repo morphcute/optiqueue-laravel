@@ -1,17 +1,27 @@
 // src/app/api/developer/licenses/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import crypto from "crypto";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-// Only the Master Server (optiqueue.online) should be able to generate/view licenses.
-// Clients (kyu.online) should NOT have access to this API even if they have the code.
+// 🔒 SECURITY: Double-Layer Protection
+// 1. Must be the License Server (Environment Variable)
+// 2. Must be the Master Admin (Hardcoded Email)
 const isLicenseServer = process.env.IS_LICENSE_SERVER === "true";
+const MASTER_ADMIN_EMAIL = "evangelistakimlester@gmail.com"; 
 
 export async function GET(req: NextRequest) {
+  // 1. Check Env Var
   if (!isLicenseServer) {
-    return NextResponse.json({ status: "error", message: "Not authorized" }, { status: 403 });
+    return NextResponse.json({ status: "error", message: "Not authorized (Server)" }, { status: 403 });
+  }
+
+  // 2. Check User Session
+  const session = await getServerSession(authOptions);
+  if (!session || session.user?.email !== MASTER_ADMIN_EMAIL) {
+    return NextResponse.json({ status: "error", message: "Not authorized (User)" }, { status: 403 });
   }
 
   try {
@@ -25,8 +35,15 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  // 1. Check Env Var
   if (!isLicenseServer) {
-    return NextResponse.json({ status: "error", message: "Not authorized" }, { status: 403 });
+    return NextResponse.json({ status: "error", message: "Not authorized (Server)" }, { status: 403 });
+  }
+
+  // 2. Check User Session
+  const session = await getServerSession(authOptions);
+  if (!session || session.user?.email !== MASTER_ADMIN_EMAIL) {
+    return NextResponse.json({ status: "error", message: "Not authorized (User)" }, { status: 403 });
   }
 
   try {
