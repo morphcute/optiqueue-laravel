@@ -145,7 +145,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(newMessage);
   } catch (error: any) {
-    console.error("❌ Error sending message:", error);
+    console.error("❌ Errors sending message:", error);
     return NextResponse.json(
       { error: error.message || "Failed to send message" },
       { status: 500 }
