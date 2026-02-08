@@ -47,6 +47,19 @@ function CallWindowContent() {
   const [served, setServed] = useState(0);
   const [avgTime, setAvgTime] = useState(0); // Numeric seconds
 
+  // Format avgTime to a string like "4m 30s" or "4.5m" for the UI component
+  // Or modify StatisticsPanel to accept number.
+  // Looking at the error: "Type 'number' is not assignable to type 'string'" on avgTime prop.
+  // It seems StatisticsPanel expects a string. Let's format it.
+  
+  const formattedAvgTime = useMemo(() => {
+    if (avgTime === 0) return "0m";
+    const minutes = Math.floor(avgTime / 60);
+    const seconds = Math.floor(avgTime % 60);
+    if (minutes === 0) return `${seconds}s`;
+    return `${minutes}m ${seconds}s`;
+  }, [avgTime]);
+
   const [nowServing, setNowServing] = useState("");
   const [queueId, setQueueId] = useState<number | null>(null);
   const [times, setTimes] = useState(3);
@@ -818,7 +831,7 @@ function CallWindowContent() {
           onClose={() => setShowStats(false)}
           totalQueue={totalQueue}
           served={served}
-          avgTime={avgTime}
+          avgTime={formattedAvgTime}
           ticketsPerMinute={ticketsPerMinute}
           sessionTime={sessionTime}
         />
