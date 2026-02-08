@@ -1,6 +1,7 @@
 // ============================================
 // FILE: src/app/api/chat/send/route.ts
 // Prevent messaging in closed/resolved conversations
+// FIX: Normalize attachments to array to satisfy MessagePayload typing
 // ============================================
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -14,9 +15,21 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { conversationId, message, attachments } = body;
+    const { conversationId, message, attachments } = body as {
+      conversationId?: number | string;
+      message?: string;
+      attachments?: unknown;
+    };
 
-    if (!conversationId || (!message?.trim() && (!attachments || attachments.length === 0))) {
+    // ✅ Ensure attachments is always an array (or empty array)
+    const safeAttachments: unknown[] = Array.isArray(attachments)
+      ? attachments
+      : [];
+
+    if (
+      !conversationId ||
+      (!message?.trim() && safeAttachments.length === 0)
+    ) {
       return NextResponse.json(
         { error: "Conversation ID and message or attachment are required" },
         { status: 400 }
@@ -63,7 +76,8 @@ export async function POST(request: NextRequest) {
         senderId: user.UserID,
         senderType: role === "STUDENT" ? "student" : "staff",
         message: message?.trim() || "",
-        attachments: attachments || [],
+        // ✅ Always store as array to avoid JsonValue mismatch
+        attachments: safeAttachments,
       },
       include: {
         sender: { select: { Name: true, Role: true } },
@@ -87,7 +101,15 @@ export async function POST(request: NextRequest) {
       data: updateData,
     });
 
+    // ✅ Normalize Prisma JsonValue -> unknown[] | undefined for MessagePayload
+    const attachmentsArray: unknown[] | undefined = Array.isArray(
+      newMessage.attachments
+    )
+      ? (newMessage.attachments as unknown[])
+      : undefined;
+
     const { triggerNewMessage } = await import("@/lib/chat-realtime");
+
     const messagePayload = {
       id: newMessage.id,
       message: newMessage.message,
@@ -95,9 +117,10 @@ export async function POST(request: NextRequest) {
       createdAt: newMessage.createdAt.toISOString(),
       sender: newMessage.sender,
       isRead: newMessage.isRead,
-      attachments: newMessage.attachments ?? undefined,
+      attachments: attachmentsArray,
       conversationId: conversation.id,
     };
+
     triggerNewMessage(conversation.id, messagePayload, conversation.studentId);
 
     if (role === "STAFF" || role === "ADMINISTRATOR") {
