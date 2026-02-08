@@ -15,7 +15,9 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 const defaultSettings = {
-  title: "Welcome to OptiQueue",
+  logoUrl: "",
+  title: "OptiQueue",
+  welcomeTitle: "Welcome to OptiQueue",
   description: "Sign in to manage queues, counters, and analytics.",
   backgroundUrl:
     "https://images.pexels.com/photos/1181400/pexels-photo-1181400.jpeg",
@@ -45,8 +47,16 @@ async function fetchSettings(): Promise<RegisterSettings> {
   const dbSettings = await prisma.loginSettings.findUnique({ where: { id: 1 } });
   if (!dbSettings) return defaultSettings;
 
+  const dbAny = dbSettings as any;
+  const welcomeTitle =
+    typeof dbAny.welcomeTitle === "string" && dbAny.welcomeTitle.trim()
+      ? dbAny.welcomeTitle
+      : `Welcome to ${dbAny.title}`;
+
   return {
+    logoUrl: dbSettings.logoUrl ?? "",
     title: dbSettings.title,
+    welcomeTitle,
     description: dbSettings.description,
     backgroundUrl: dbSettings.backgroundUrl,
     bannerText: dbSettings.bannerText,

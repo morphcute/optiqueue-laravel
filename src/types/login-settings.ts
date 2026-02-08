@@ -1,6 +1,10 @@
 // src/types/login-settings.ts
 export type LoginSettings = {
+  logoUrl: string | null;
+  kioskBannerUrl: string | null;
+  faviconUrl: string | null;
   title: string;
+  welcomeTitle: string;
   description: string;
   backgroundUrl: string;
   bannerText: string;
@@ -32,4 +36,15 @@ export type LoginSettings = {
   // Brand colors
   primaryColor: string;
   accentColor: string;
+
+  // Kiosk / users-ticket steps
+  kioskTitle: string;
+  kioskWelcomeText: string;
+  kioskWelcomeSubtext: string;
+
+  // Printable ticket
+  ticketHeaderLine1: string;
+  ticketHeaderLine2: string;
+  ticketHeaderLine3: string;
+  publicQueueUrl: string;
 };

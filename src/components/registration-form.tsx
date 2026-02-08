@@ -93,15 +93,15 @@ export function RegistrationForm({
 
         <div className="grid md:grid-cols-2 gap-5">
           {/* Full Name */}
-          <div className="space-y-2 md:col-span-2">
-            <Label htmlFor="name" className="text-sm font-semibold flex items-center gap-1">
+          <div className="space-y-2 md:col-span-2 group">
+            <Label htmlFor="name" className="text-xs font-semibold text-gray-500 uppercase tracking-wider group-focus-within:text-primary transition-colors flex items-center gap-1">
               Full Name <span className="text-red-500">*</span>
             </Label>
             <Input
               id="name"
               name="name"
               placeholder="Juan Dela Cruz"
-              className="h-12 text-base border-2 focus:border-blue-500"
+              className="h-12 bg-gray-50 dark:bg-gray-800/50 border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-offset-0 focus:border-transparent transition-all pl-4"
               required
               disabled={isPending}
             />
@@ -112,15 +112,15 @@ export function RegistrationForm({
           </div>
 
           {/* Birthday */}
-          <div className="space-y-2">
-            <Label htmlFor="birthday" className="text-sm font-semibold flex items-center gap-1">
+          <div className="space-y-2 group">
+            <Label htmlFor="birthday" className="text-xs font-semibold text-gray-500 uppercase tracking-wider group-focus-within:text-primary transition-colors flex items-center gap-1">
               Birthday <span className="text-red-500">*</span>
             </Label>
             <Input
               id="birthday"
               name="birthday"
               type="date"
-              className="h-12 text-base border-2 focus:border-blue-500"
+              className="h-12 bg-gray-50 dark:bg-gray-800/50 border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-offset-0 focus:border-transparent transition-all pl-4"
               required
               disabled={isPending}
               max={new Date().toISOString().split('T')[0]}
@@ -128,23 +128,23 @@ export function RegistrationForm({
           </div>
 
           {/* Student ID */}
-          <div className="space-y-2">
-            <Label htmlFor="aid" className="text-sm font-semibold flex items-center gap-1">
+          <div className="space-y-2 group">
+            <Label htmlFor="aid" className="text-xs font-semibold text-gray-500 uppercase tracking-wider group-focus-within:text-primary transition-colors flex items-center gap-1">
               Student ID # <span className="text-red-500">*</span>
             </Label>
             <Input
               id="aid"
               name="aid"
               placeholder="A20-0399"
-              className="h-12 text-base border-2 focus:border-blue-500"
+              className="h-12 bg-gray-50 dark:bg-gray-800/50 border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-offset-0 focus:border-transparent transition-all pl-4"
               required
               disabled={isPending}
             />
           </div>
 
           {/* Email */}
-          <div className="space-y-2">
-            <Label htmlFor="email" className="text-sm font-semibold flex items-center gap-1">
+          <div className="space-y-2 group">
+            <Label htmlFor="email" className="text-xs font-semibold text-gray-500 uppercase tracking-wider group-focus-within:text-primary transition-colors flex items-center gap-1">
               Email Address <span className="text-red-500">*</span>
             </Label>
             <Input
@@ -152,7 +152,7 @@ export function RegistrationForm({
               name="email"
               type="email"
               placeholder="student@school.edu"
-              className="h-12 text-base border-2 focus:border-blue-500"
+              className="h-12 bg-gray-50 dark:bg-gray-800/50 border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-offset-0 focus:border-transparent transition-all pl-4"
               autoComplete="email"
               required
               disabled={isPending}
@@ -160,23 +160,23 @@ export function RegistrationForm({
           </div>
 
           {/* Username */}
-          <div className="space-y-2">
-            <Label htmlFor="username" className="text-sm font-semibold flex items-center gap-1">
+          <div className="space-y-2 group">
+            <Label htmlFor="username" className="text-xs font-semibold text-gray-500 uppercase tracking-wider group-focus-within:text-primary transition-colors flex items-center gap-1">
               Username <span className="text-red-500">*</span>
             </Label>
             <Input
               id="username"
               name="username"
               placeholder="juandc2024"
-              className="h-12 text-base border-2 focus:border-blue-500"
+              className="h-12 bg-gray-50 dark:bg-gray-800/50 border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-offset-0 focus:border-transparent transition-all pl-4"
               required
               disabled={isPending}
             />
           </div>
 
           {/* Password */}
-          <div className="space-y-2 md:col-span-2">
-            <Label htmlFor="password" className="text-sm font-semibold flex items-center gap-1">
+          <div className="space-y-2 md:col-span-2 group">
+            <Label htmlFor="password" className="text-xs font-semibold text-gray-500 uppercase tracking-wider group-focus-within:text-primary transition-colors flex items-center gap-1">
               Password <span className="text-red-500">*</span>
             </Label>
             <Input
@@ -184,7 +184,7 @@ export function RegistrationForm({
               name="password"
               type="password"
               placeholder="••••••••••••"
-              className="h-12 text-base border-2 focus:border-blue-500"
+              className="h-12 bg-gray-50 dark:bg-gray-800/50 border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-offset-0 focus:border-transparent transition-all pl-4"
               autoComplete="new-password"
               minLength={8}
               required
@@ -200,7 +200,7 @@ export function RegistrationForm({
         {/* Submit Button */}
         <Button
           type="submit"
-          className="w-full h-12 text-base font-semibold shadow-lg hover:shadow-xl transition-all"
+          className="w-full h-12 text-base font-bold shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 rounded-xl"
           disabled={isPending}
           style={{ backgroundColor: primaryColor }}
         >

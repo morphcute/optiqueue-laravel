@@ -1,10 +1,5 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Allow builds to succeed even if lint warnings exist
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
-
   // Keep type checking enabled (recommended for production)
   typescript: {
     ignoreBuildErrors: false,

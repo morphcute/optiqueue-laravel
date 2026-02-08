@@ -11,11 +11,11 @@ export default async function ServiceListPage() {
 
   return (
     <div className="w-full">
-      <div className="mx-auto w-full max-w-7xl space-y-4 px-2 sm:space-y-6 sm:px-4 lg:px-6">
+      <div className="w-full space-y-6">
         {/* Header */}
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-lg font-semibold sm:text-2xl">Services</h1>
+            <h1 className="text-lg font-semibold sm:text-2xl text-foreground">Services</h1>
             <p className="text-xs text-muted-foreground sm:text-sm">
               Manage services offered by each department.
             </p>
@@ -26,20 +26,13 @@ export default async function ServiceListPage() {
           </p>
         </div>
 
-        {/* Table card */}
-        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-          <div className="border-b border-border bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground sm:px-6">
-            <span className="font-medium">Service list</span>
-          </div>
-          <div className="overflow-x-auto">
-            <ServiceTable services={services} />
-          </div>
-        </div>
+        {/* Table */}
+        <ServiceTable services={services} />
 
         {/* Empty state */}
         {services.length === 0 && (
           <div className="py-10 text-center text-sm text-muted-foreground">
-            <p className="mb-1 text-base font-medium">No services found</p>
+            <p className="mb-1 text-base font-semibold text-foreground">No services found</p>
             <p>Add your first service to get started.</p>
           </div>
         )}

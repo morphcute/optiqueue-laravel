@@ -2,18 +2,44 @@
 import { Zap, AlertCircle } from "lucide-react";
 import { Department } from "@/types/ticket-page";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import type { LoginSettings } from "@/types/login-settings";
 
 interface Step1Props {
   departments: Department[];
   loading: boolean;
   onSelectDepartment: (deptId: number, deptName: string) => void;
+  branding?: Pick<
+    LoginSettings,
+    | "logoUrl"
+    | "kioskBannerUrl"
+    | "kioskTitle"
+    | "kioskWelcomeText"
+    | "kioskWelcomeSubtext"
+    | "footerText"
+  >;
 }
 
 export default function Step1DepartmentSelection({
   departments,
   loading,
   onSelectDepartment,
+  branding,
 }: Step1Props) {
+  const bannerSrc =
+    branding?.kioskBannerUrl?.trim() ||
+    branding?.logoUrl?.trim() ||
+    "/assets/img/enverga-banner.png";
+  const kioskTitle = branding?.kioskTitle || "OptiQueue - Optimize Your Flow";
+  const welcomeText =
+    branding?.kioskWelcomeText ||
+    "Welcome to the Manuel S. Enverga University Foundation - Candelaria Inc. Queuing System.";
+  const welcomeSubtext =
+    branding?.kioskWelcomeSubtext ||
+    "We are committed to providing efficient and courteous service.";
+  const footerText =
+    branding?.footerText ||
+    "© 2026 Manuel S. Enverga University Foundation - Candelaria Inc. All Rights Reserved.";
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-slate-100 to-slate-200 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 p-4 sm:p-6 lg:p-8 flex flex-col">
       <div className="flex-1 flex items-center justify-center">
@@ -26,7 +52,7 @@ export default function Step1DepartmentSelection({
             </div>
             
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold pr-12">
-              OptiQueue - Optimize Your Flow
+              {kioskTitle}
             </h1>
             <p className="text-red-100 text-sm sm:text-base mt-1">
               Select a department to get started
@@ -37,7 +63,7 @@ export default function Step1DepartmentSelection({
             {/* University Banner */}
             <div className="flex items-center justify-center mb-8 sm:mb-10 lg:mb-14 pb-8 sm:pb-10 lg:pb-14 border-b border-slate-300 dark:border-slate-700">
               <img 
-                src="/assets/img/enverga-banner.png" 
+                src={bannerSrc}
                 alt="Manuel S. Enverga University Foundation - Candelaria Inc."
                 className="w-full max-w-3xl h-auto"
               />
@@ -75,25 +101,21 @@ export default function Step1DepartmentSelection({
 
             {/* Footer */}
             <div className="text-center text-slate-500 dark:text-slate-400 text-xs sm:text-sm space-y-2 pt-6 sm:pt-8 border-t border-slate-200 dark:border-slate-700 px-4">
-              <p>
-                Welcome to the Manuel S. Enverga University Foundation -
-                Candelaria Inc. Queuing System.
-              </p>
-              <p>
-                We are committed to providing efficient and courteous service.
-              </p>
-              <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-700/50">
-                <p className="text-slate-500 dark:text-slate-400 text-xs mb-2">Developed by:</p>
-                <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
-                  <p className="text-red-400 font-medium">Kim Lester L. Evangelista</p>
-                  <span className="hidden sm:inline text-slate-400 dark:text-slate-600">•</span>
-                  <p className="text-red-400 font-medium">Ronnel Maala</p>
-                </div>
+              <p>{welcomeText}</p>
+              <p>{welcomeSubtext}</p>
+              
+              {/* Developer Credits - Middle & Prominent */}
+              <div className="py-2">
+                <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 tracking-wide">
+                  Devs: <span className="text-red-700 dark:text-red-400">Kim Lester Evangelista</span> & <span className="text-red-700 dark:text-red-400">Ronnel Maala</span>
+                </p>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-3 sm:mt-4">
-                © 2026 Manuel S. Enverga University Foundation - Candelaria Inc.
-                All Rights Reserved.
-              </p>
+
+              <div className="mt-2">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {footerText}
+                </p>
+              </div>
             </div>
           </div>
         </div>

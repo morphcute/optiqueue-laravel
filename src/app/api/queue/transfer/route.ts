@@ -1,6 +1,7 @@
 // src/app/api/queue/transfer/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma"; // ✅ USE SHARED INSTANCE
+import { logAction } from "@/lib/logger";
 
 export async function POST(req: NextRequest) {
   try {
@@ -66,6 +67,23 @@ export async function POST(req: NextRequest) {
     console.log(
       `Ticket ${fullTicket} transferred from Service ${queue.ServiceID} to Service ${targetServiceIDNumber}`,
     );
+
+    // Log the transfer
+    // Note: We don't have userId here in the body, but it's usually the logged-in user who does this.
+    // Ideally we should pass userId from frontend or get it from session.
+    // For now, we'll log it without a specific userId if not available, or we need to update the request to send it.
+    // Since logAction requires userId, let's see if we can get it or if we should skip/use a system ID.
+    // We'll skip userId for now or use 0 if permitted, but let's check if the request body has userId.
+    
+    // Actually, let's check if the body has userId, typically passed in admin requests.
+    const { userId } = body;
+    if (userId) {
+       logAction(Number(userId), "TRANSFER_TICKET", { 
+         ticket: fullTicket, 
+         fromService: queue.ServiceID, 
+         toService: targetServiceIDNumber 
+       });
+    }
 
     return NextResponse.json({
       status: "success",

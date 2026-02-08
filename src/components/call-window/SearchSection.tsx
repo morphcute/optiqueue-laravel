@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { Search, ArrowRight } from "lucide-react";
+import { Search, ArrowRight, RotateCcw } from "lucide-react";
 import toast from "react-hot-toast";
 
 type SearchedTicket = {
@@ -16,10 +16,11 @@ type SearchedTicket = {
 interface SearchSectionProps {
   onTicketFound: (ticket: SearchedTicket) => void;
   onTransferClick: () => void;
+  onRequeueClick: () => void;
   searchedTicket: SearchedTicket | null;
 }
 
-export function SearchSection({ onTicketFound, onTransferClick, searchedTicket }: SearchSectionProps) {
+export function SearchSection({ onTicketFound, onTransferClick, onRequeueClick, searchedTicket }: SearchSectionProps) {
   const [searchInput, setSearchInput] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -154,22 +155,41 @@ export function SearchSection({ onTicketFound, onTransferClick, searchedTicket }
               </div>
             </div>
 
-            <button
-              onClick={onTransferClick}
-              className="
-                w-full px-6 sm:px-8 py-3 sm:py-4 
-                bg-gradient-to-r from-orange-600 to-orange-500 
-                hover:from-orange-500 hover:to-orange-400
-                text-white rounded-xl font-bold 
-                transition-all hover:scale-105 
-                shadow-xl shadow-orange-500/30 
-                flex items-center justify-center gap-2 
-                text-sm sm:text-base
-              "
-            >
-              <ArrowRight className="w-5 h-5" />
-              Transfer This Ticket
-            </button>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <button
+                onClick={onRequeueClick}
+                className="
+                  flex-1 px-6 py-3
+                  bg-white dark:bg-slate-800 
+                  border-2 border-emerald-500/30 hover:border-emerald-500
+                  text-emerald-700 dark:text-emerald-400 font-bold 
+                  rounded-xl transition-all hover:scale-[1.02] 
+                  shadow-lg shadow-emerald-500/10
+                  flex items-center justify-center gap-2
+                  text-sm sm:text-base
+                "
+              >
+                <RotateCcw className="w-5 h-5" />
+                Re-Queue (5 min)
+              </button>
+
+              <button
+                onClick={onTransferClick}
+                className="
+                  flex-1 px-6 py-3
+                  bg-gradient-to-r from-orange-600 to-orange-500 
+                  hover:from-orange-500 hover:to-orange-400
+                  text-white rounded-xl font-bold 
+                  transition-all hover:scale-[1.02] 
+                  shadow-xl shadow-orange-500/30 
+                  flex items-center justify-center gap-2 
+                  text-sm sm:text-base
+                "
+              >
+                <ArrowRight className="w-5 h-5" />
+                Transfer
+              </button>
+            </div>
           </div>
         </div>
       )}

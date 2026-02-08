@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getManilaDayBounds } from "@/utils/time";
+import { logAction } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -178,6 +179,10 @@ async function callNextFromParams(params: {
 
         const fullTicket = `${nextQueue.PreferredPrefix ?? ""}${nextQueue.TicketNumber}`;
 
+        // Log the action (Fire and forget, but inside transaction might be risky if we want speed, better outside)
+        // Actually, we can't log inside the transaction if we want to catch errors separately or not block.
+        // We'll return the data needed to log outside.
+
         const effectiveServiceId =
           nextQueue.TransferredTicket === 1 && nextQueue.TransferredServiceID !== null
             ? nextQueue.TransferredServiceID
@@ -203,6 +208,13 @@ async function callNextFromParams(params: {
     console.log(`[PERFORMANCE] Call ticket took ${duration}ms`);
 
     if (result.kind === "success") {
+      // Log successful call
+      logAction(usersID, "CALL_TICKET", {
+        queueId: result.queueid,
+        ticket: result.FullTicketNumber,
+        counterId: counterid,
+      });
+
       return NextResponse.json(
         {
           status: "success",

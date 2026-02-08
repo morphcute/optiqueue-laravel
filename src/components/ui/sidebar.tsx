@@ -18,6 +18,24 @@ export function SidebarProvider({
   defaultOpen = true,
 }: { children: React.ReactNode; defaultOpen?: boolean }) {
   const [isOpen, setIsOpen] = React.useState(defaultOpen);
+
+  React.useEffect(() => {
+    try {
+      const raw = localStorage.getItem("optiqueue.admin.sidebar.open");
+      if (raw === null) return;
+      setIsOpen(raw === "1");
+    } catch {
+      return;
+    }
+  }, []);
+
+  React.useEffect(() => {
+    try {
+      localStorage.setItem("optiqueue.admin.sidebar.open", isOpen ? "1" : "0");
+    } catch {
+      return;
+    }
+  }, [isOpen]);
   const value = React.useMemo<SidebarCtx>(
     () => ({ isOpen, setOpen: setIsOpen, toggle: () => setIsOpen(v => !v) }),
     [isOpen]
@@ -45,10 +63,11 @@ export function Sidebar({
   return (
     <aside
       className={cn(
-        // overlay on mobile; collapses width on desktop
         "z-40 h-screen bg-sidebar text-sidebar-foreground border-r transition-[transform,width] duration-200 ease-in-out",
-        "fixed top-0 left-0 w-64 md:static md:transform-none",
-        isOpen ? "translate-x-0 md:w-64" : "-translate-x-full md:w-0 md:border-r-0 md:overflow-hidden",
+        "fixed top-0 left-0 w-72 md:static md:transform-none",
+        isOpen
+          ? "translate-x-0 md:w-72"
+          : "-translate-x-full md:translate-x-0 md:w-20 md:overflow-hidden",
         className
       )}
       {...props}

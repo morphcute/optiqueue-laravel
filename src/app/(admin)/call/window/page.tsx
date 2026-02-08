@@ -7,10 +7,10 @@ import toast, { Toaster } from "react-hot-toast";
 import { TransferModal } from "@/components/call-window/TransferModal";
 import { SearchSection } from "@/components/call-window/SearchSection";
 import { Header } from "@/components/call-window/Header";
-import { QueuePreview } from "@/components/call-window/QueuePreview";
 import { ServiceSelector } from "@/components/call-window/ServiceSelector";
 import { NowServing } from "@/components/call-window/NowServing";
 import { ActionButtons } from "@/components/call-window/ActionButtons";
+import { CallWindowWidgets } from "@/components/call-window/CallWindowWidgets";
 import { RecentTickets } from "@/components/call-window/RecentTickets";
 import { StatisticsPanel } from "@/components/call-window/StatisticsPanel";
 import { FloatingActionButtons } from "@/components/call-window/FloatingActionButtons";
@@ -45,7 +45,7 @@ function CallWindowContent() {
   const [counterName, setCounterName] = useState("Counter");
   const [totalQueue, setTotalQueue] = useState(0);
   const [served, setServed] = useState(0);
-  const [avgTime, setAvgTime] = useState("4.2");
+  const [avgTime, setAvgTime] = useState(0); // Numeric seconds
 
   const [nowServing, setNowServing] = useState("");
   const [queueId, setQueueId] = useState<number | null>(null);
@@ -75,6 +75,8 @@ function CallWindowContent() {
 
   // 🚀 NEW: Loading state for better UX
   const [isCallingTicket, setIsCallingTicket] = useState(false);
+  const [callStartTime, setCallStartTime] = useState<number | null>(null);
+  const [throughputHistory, setThroughputHistory] = useState<{ time: string; count: number }[]>([]);
 
   const ids = useMemo(
     () => ({
@@ -329,8 +331,12 @@ function CallWindowContent() {
 
     const updateQueueInfo = async () => {
       try {
+        const queryParams = selectedService 
+          ? `?serviceId=${selectedService}` 
+          : "";
+          
         const res = await fetch(
-          `/api/counters/${counterid}/queue-stats`,
+          `/api/counters/${counterid}/queue-stats${queryParams}`,
           { cache: "no-store" }
         );
         const data = await res.json();
@@ -339,8 +345,18 @@ function CallWindowContent() {
           setTotalQueue(data.totalQueue || 0);
           setServed(data.served || 0);
           
+          // Assuming API returns avgWaitTime in seconds or formatted string
+          // If it's a string like "4.2m", parse it. If it's seconds, use it directly.
+          // For now, let's assume the API might return it as `avgServiceTime` in seconds
+          const rawAvg = data.avgServiceTime || 0; 
+          setAvgTime(rawAvg);
+          
           if (data.nextTickets && Array.isArray(data.nextTickets)) {
             setNextInQueue(data.nextTickets.slice(0, 5));
+          }
+
+          if (data.throughputHistory && Array.isArray(data.throughputHistory)) {
+            setThroughputHistory(data.throughputHistory);
           }
         }
       } catch (err) {
@@ -351,7 +367,7 @@ function CallWindowContent() {
     updateQueueInfo();
     const interval = setInterval(updateQueueInfo, 1000);
     return () => clearInterval(interval);
-  }, [counterid]);
+  }, [counterid, selectedService]);
 
   // 🚀 OPTIMIZED: Instant UI update with optimistic rendering
   const handleCallNext = useCallback(async () => {
@@ -416,6 +432,7 @@ function CallWindowContent() {
         setQueueId(data.queueid);
         setNowServing(full || "N/A");
         setTimes(3);
+        setCallStartTime(Date.now());
         
         setRecentTickets((prev) => [
           { number: full, time: 'just now', timestamp: Date.now() },
@@ -671,8 +688,46 @@ function CallWindowContent() {
     }
   }, [searchedTicket, playSound]);
 
+  const handleRequeue = useCallback(async () => {
+    if (!searchedTicket) return;
+    
+    // Optional: Confirmation
+    // if (!window.confirm(`Re-queue ticket ${searchedTicket.TicketNumber}?`)) return;
+
+    try {
+      const res = await fetch("/api/queue/requeue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ queueId: searchedTicket.QueueID }),
+      });
+
+      const data = await res.json();
+
+      if (res.ok && data.status === "success") {
+        toast.success(`Ticket ${searchedTicket.TicketNumber} re-queued!`);
+        playSound('success');
+        setSearchedTicket(null); // Clear search
+      } else {
+        toast.error(data.message || "Failed to re-queue");
+        playSound('error');
+      }
+    } catch (err) {
+      console.error("Re-queue error:", err);
+      toast.error("Network error");
+      playSound('error');
+    }
+  }, [searchedTicket, playSound]);
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/20 to-slate-50 text-slate-900 dark:from-slate-950 dark:via-blue-950/10 dark:to-slate-950 dark:text-white p-2 sm:p-4 lg:p-6">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white p-2 sm:p-4 lg:p-6 relative overflow-hidden transition-colors duration-500">
+      {/* Dynamic Background */}
+      <div className="fixed inset-0 z-0">
+        <div className="absolute top-0 -left-4 w-72 h-72 bg-purple-300 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-blob dark:bg-purple-900 dark:opacity-10" />
+        <div className="absolute top-0 -right-4 w-72 h-72 bg-yellow-300 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-blob animation-delay-2000 dark:bg-yellow-900 dark:opacity-10" />
+        <div className="absolute -bottom-8 left-20 w-72 h-72 bg-pink-300 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-blob animation-delay-4000 dark:bg-pink-900 dark:opacity-10" />
+        <div className="absolute inset-0 bg-[url('/grid.svg')] bg-center [mask-image:linear-gradient(180deg,white,rgba(255,255,255,0))]" />
+      </div>
+
       <Toaster position="top-center" />
 
       <FloatingActionButtons
@@ -683,7 +738,7 @@ function CallWindowContent() {
         onToggleStats={() => setShowStats(!showStats)}
       />
 
-      <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6">
+      <div className="relative z-10 max-w-7xl mx-auto space-y-6 sm:space-y-8">
         <Header
           counterName={counterName}
           sessionTime={sessionTime}
@@ -693,43 +748,68 @@ function CallWindowContent() {
           avgTime={avgTime}
         />
 
-        <QueuePreview nextInQueue={nextInQueue} />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+          <div className="lg:col-span-8 space-y-6 sm:space-y-8">
+            <NowServing
+              ticketNumber={nowServing}
+              callsRemaining={times}
+              pulseAnimation={pulseAnimation}
+            />
 
-        <ServiceSelector
-          services={assignedServices}
-          selectedService={selectedService}
-          onServiceSelect={setSelectedService}
-        />
+            <ActionButtons
+              onCallNext={handleCallNext}
+              onCallAgain={handleCallAgain}
+              onTransfer={() => setShowTransferModal(true)}
+              isCallAgainDisabled={!queueId || isOnBreak || isCallingTicket}
+              isTransferDisabled={!nowServing || isOnBreak}
+              isCallNextDisabled={isOnBreak || isCallingTicket}
+            />
 
-        <NowServing
-          ticketNumber={nowServing}
-          callsRemaining={times}
-          pulseAnimation={pulseAnimation}
-        />
+            <CallWindowWidgets
+              currentTicket={nowServing}
+              serviceName={
+                assignedServices.find((s) => s.id.toString() === selectedService)?.name || "General Service"
+              }
+              startTime={callStartTime}
+              ticketsServedHistory={throughputHistory}
+              nextInQueue={nextInQueue}
+            />
+          </div>
 
-        <ActionButtons
-          onCallNext={handleCallNext}
-          onCallAgain={handleCallAgain}
-          onTransfer={() => setShowTransferModal(true)}
-          isCallAgainDisabled={!queueId || isOnBreak || isCallingTicket}
-          isTransferDisabled={!nowServing || isOnBreak}
-          isCallNextDisabled={isOnBreak || isCallingTicket}
-        />
+          <div className="lg:col-span-4 space-y-6">
+            <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/60 dark:border-slate-800/60 rounded-3xl p-6 shadow-xl shadow-slate-200/20 dark:shadow-slate-900/20">
+              <h3 className="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-4">
+                Service Selection
+              </h3>
+              <ServiceSelector
+                services={assignedServices}
+                selectedService={selectedService}
+                onServiceSelect={setSelectedService}
+              />
+            </div>
+            
+            {hasRequiredIds && (
+              <BreakTimeButton
+                counterId={ids.counterID}
+                counterName={counterName}
+                isOnBreak={isOnBreak}
+                breakEndTime={breakEndTime}
+              />
+            )}
 
-        {hasRequiredIds && (
-          <BreakTimeButton
-            counterId={ids.counterID}
-            counterName={counterName}
-            isOnBreak={isOnBreak}
-            breakEndTime={breakEndTime}
-          />
-        )}
-
-        <RecentTickets tickets={recentTickets} />
+            <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/60 dark:border-slate-800/60 rounded-3xl p-6 shadow-xl shadow-slate-200/20 dark:shadow-slate-900/20">
+               <h3 className="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-4">
+                History
+              </h3>
+              <RecentTickets tickets={recentTickets} />
+            </div>
+          </div>
+        </div>
 
         <SearchSection
           onTicketFound={setSearchedTicket}
           onTransferClick={() => setShowSearchTransferModal(true)}
+          onRequeueClick={handleRequeue}
           searchedTicket={searchedTicket}
         />
 

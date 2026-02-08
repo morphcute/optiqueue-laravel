@@ -1,7 +1,6 @@
 "use client";
 
 import { RefObject, useState, useEffect, useRef } from "react";
-import Image from "next/image";
 import { Coffee, Clock, CloudSun } from "lucide-react";
 import {
   CounterData,
@@ -12,6 +11,14 @@ import {
 import Footer from "../Footer";
 import VideoPlayer from "../VideoPlayer";
 import WaitingTickets from "../WaitingTickets";
+
+type DisplayBranding = {
+  logoUrl?: string | null;
+  kioskBannerUrl?: string | null;
+  title?: string;
+  ticketHeaderLine1?: string;
+  ticketHeaderLine2?: string;
+};
 
 interface Design2LayoutProps {
   counters: CounterData[];
@@ -193,6 +200,35 @@ export default function Design2Layout({
 }: Design2LayoutProps) {
   const prevTicketsRef = useRef<Record<number, string>>({});
   const [blinkTickets, setBlinkTickets] = useState<Record<number, boolean>>({});
+  const [branding, setBranding] = useState<DisplayBranding | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const res = await fetch("/api/settings/login");
+        if (!res.ok) return;
+        const data = (await res.json()) as DisplayBranding;
+        if (!cancelled) setBranding(data);
+      } catch {
+        return;
+      }
+    }
+
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const logoSrc =
+    branding?.logoUrl?.trim() ||
+    branding?.kioskBannerUrl?.trim() ||
+    "/assets/img/OptiQueue.png";
+  const appTitle = branding?.title?.trim() || "OptiQueue";
+  const headerLine1 = branding?.ticketHeaderLine1 || "MANUEL S. ENVERGA UNIVERSITY";
+  const headerLine2 = branding?.ticketHeaderLine2 || "FOUNDATION - CANDELARIA INC.";
 
   // 🚀 NEW: Handle instant blink trigger from lastCalledParams (includes recalls)
   useEffect(() => {
@@ -239,20 +275,21 @@ export default function Design2Layout({
       <div className="flex-shrink-0 border-b-4 border-purple-400 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 shadow-2xl">
         <div className="flex items-center justify-between gap-6 px-6 py-3">
           <div className="flex-shrink-0">
-            <Image
-              src="/assets/img/OptiQueue.png"
+            <img
+              src={logoSrc}
               alt="Logo"
-              width={50}
-              height={50}
-              className="rounded-lg bg-white shadow-lg"
+              className="h-[50px] w-[50px] rounded-lg bg-white shadow-lg object-contain"
             />
           </div>
           <div className="flex-1 text-center">
             <h1 className="text-3xl font-black leading-none tracking-tighter text-white drop-shadow-lg">
-              OptiQueue
+              {appTitle}
             </h1>
             <p className="mt-1 text-[10px] font-semibold uppercase tracking-widest text-purple-100">
-              MANUEL S. ENVERGA UNIVERSITY FOUNDATION
+              {headerLine1}
+            </p>
+            <p className="mt-1 text-[10px] font-semibold uppercase tracking-widest text-purple-100/80">
+              {headerLine2}
             </p>
           </div>
           

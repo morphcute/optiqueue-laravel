@@ -35,21 +35,21 @@ export function ServiceSelector({
           <span className="hidden sm:inline">Auto-refresh enabled</span>
         </div>
       </div>
-      <div className="flex flex-wrap gap-2 sm:gap-3">
+      <div className="grid grid-cols-1 gap-3">
         {services.map((service: any) => (
           <button
             key={service.id}
             onClick={() => onServiceSelect(service.id.toString())}
-            className={`group relative overflow-hidden px-4 sm:px-8 py-3 sm:py-4 rounded-xl font-bold text-sm sm:text-base transition-all duration-300 ${
+            className={`group relative overflow-hidden w-full px-4 py-4 rounded-xl font-bold text-sm sm:text-base transition-all duration-300 text-left ${
               selectedService === service.id.toString()
-                ? "bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-2xl shadow-blue-500/50 scale-105"
+                ? "bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-lg shadow-blue-500/30"
                 : "bg-slate-100 dark:bg-slate-800/50 border-2 border-slate-200 dark:border-slate-700 hover:border-blue-400/70 dark:hover:border-blue-500/50 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-300"
-          }`}
+            }`}
           >
-            <div className="relative z-10 flex items-center gap-2 sm:gap-3">
-              <span className="text-xs sm:text-base">{service.name}</span>
+            <div className="relative z-10 flex items-center justify-between">
+              <span className="truncate">{service.name}</span>
               <span
-                className={`px-2 sm:px-3 py-0.5 sm:py-1 rounded-full text-xs sm:text-sm font-black tabular-nums ${
+                className={`flex-shrink-0 min-w-[1.5rem] h-6 flex items-center justify-center px-2 rounded-full text-xs font-black tabular-nums ${
                   selectedService === service.id.toString()
                     ? "bg-white/20 text-white"
                     : "bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400"

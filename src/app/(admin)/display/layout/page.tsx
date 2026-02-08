@@ -234,7 +234,7 @@ export default function DisplayLayoutPage() {
                 </div>
               )}
 
-              <div className="p-3 sm:p-4 bg-white border-t">
+              <div className="p-3 sm:p-4 bg-card border-t">
                 <p className="font-semibold text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2">
                   {displayLayout === "design1" && (
                     <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-red-500" />
@@ -361,7 +361,7 @@ export default function DisplayLayoutPage() {
                 </div>
               )}
 
-              <div className="p-3 sm:p-4 bg-white border-t">
+              <div className="p-3 sm:p-4 bg-card border-t">
                 <p className="font-semibold text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2">
                   {displayLayout === "design2" && (
                     <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-500" />
@@ -489,7 +489,7 @@ export default function DisplayLayoutPage() {
                 </div>
               )}
 
-              <div className="p-3 sm:p-4 bg-white border-t">
+              <div className="p-3 sm:p-4 bg-card border-t">
                 <p className="font-semibold text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2">
                   {displayLayout === "design3" && (
                     <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-red-600" />
@@ -588,7 +588,7 @@ export default function DisplayLayoutPage() {
     </div>
   )}
 
-  <div className="p-3 sm:p-4 bg-white border-t">
+  <div className="p-3 sm:p-4 bg-card border-t">
     <p className="font-semibold text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2">
       {displayLayout === "design4" && (
         <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-red-700" />

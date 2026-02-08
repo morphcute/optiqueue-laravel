@@ -8,6 +8,7 @@ import Link from "next/link";
 import { RegistrationForm } from "@/components/registration-form";
 import type { RegisterSettings } from "./page";
 import { registerAction } from "./actions";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 const iconMap: Record<string, ReactElement> = {
   clock: (
@@ -73,26 +74,15 @@ const iconMap: Record<string, ReactElement> = {
 };
 
 export default function RegisterClient({ settings }: { settings: RegisterSettings }) {
-  const features = [
-    {
-      title: settings.feature1Title,
-      desc: settings.feature1Desc,
-      icon: settings.feature1Icon,
-    },
-    {
-      title: settings.feature2Title,
-      desc: settings.feature2Desc,
-      icon: settings.feature2Icon,
-    },
-    {
-      title: settings.feature3Title,
-      desc: settings.feature3Desc,
-      icon: settings.feature3Icon,
-    },
-  ];
+
 
   return (
     <div className="relative min-h-screen flex items-center justify-center px-4 py-12">
+      {/* Dark/Light Mode Toggle - Absolute Position */}
+      <div className="absolute top-4 right-4 z-50">
+        <ThemeToggle />
+      </div>
+
       {/* Background and overlay */}
       <div
         className="absolute inset-0 bg-cover bg-center"
@@ -104,94 +94,19 @@ export default function RegisterClient({ settings }: { settings: RegisterSetting
       {/* Grid pattern */}
       <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PHBhdHRlcm4gaWQ9ImdyaWQiIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTSAwIDEwIEwgNDAgMTAgTSAxMCAwIEwgMTAgNDAgTSAwIDIwIEwgNDAgMjAgTSAyMCAwIEwgMjAgNDAgTSAwIDMwIEwgNDAgMzAgTSAzMCAwIEwgMzAgNDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS1vcGFjaXR5PSIwLjAzIiBzdHJva2Utd2lkdGg9IjEiLz48L3BhdHRlcm4+PC9kZWZzPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9InVybCgjZ3JpZCkiLz48L3N2Zz4=')] opacity-40" />
 
-      <div className="relative z-10 w-full max-w-6xl grid lg:grid-cols-2 gap-12 items-center">
-        {/* Left side - Branding & Features */}
-        <div className="hidden lg:block text-white space-y-8">
-          <div className="space-y-6">
-            <div className="flex items-center gap-3">
-              <div
-                className="w-12 h-12 rounded-xl flex items-center justify-center shadow-lg"
-                style={{ backgroundColor: settings.primaryColor }}
-              >
-                {iconMap.users}
-              </div>
-              <h1 className="text-4xl font-bold">{settings.title}</h1>
-            </div>
-
-            <p className="text-xl text-blue-100 leading-relaxed">
-              {settings.description}
-            </p>
-          </div>
-
-          <div className="space-y-5 pt-4">
-            {features.map((feature, idx) => (
-              <div
-                key={idx}
-                className="flex items-start gap-4 p-5 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20"
-              >
-                <div
-                  className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 mt-1"
-                  style={{
-                    backgroundColor:
-                      idx === 0
-                        ? settings.primaryColor
-                        : idx === 1
-                        ? settings.accentColor
-                        : "#a855f7",
-                  }}
-                >
-                  {iconMap[feature.icon] || iconMap.clock}
-                </div>
-                <div>
-                  <h3 className="font-semibold text-lg mb-1">
-                    {feature.title}
-                  </h3>
-                  <p className="text-blue-200 text-sm leading-relaxed">
-                    {feature.desc}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-8 p-6 bg-white/5 backdrop-blur-sm rounded-xl border border-white/10">
-            <p className="text-sm text-blue-100 leading-relaxed">
-              <span className="font-semibold text-white">💡 Quick Tip:</span>{" "}
-              {settings.bannerText}
-            </p>
-          </div>
-        </div>
-
-        {/* Right side - Registration Form */}
+      <div className="relative z-10 w-full max-w-lg mx-auto flex flex-col items-center justify-center min-h-[calc(100vh-2rem)]">
+        {/* REMOVED LOGO HEADER AS REQUESTED */}
+        
+        {/* Registration Form Card */}
         <div className="w-full">
-          <div className="backdrop-blur-xl bg-white/95 dark:bg-gray-900/95 rounded-2xl border border-gray-200/50 shadow-2xl">
+          <div className="backdrop-blur-xl bg-white/95 dark:bg-gray-900/95 rounded-2xl border border-gray-200/50 shadow-2xl overflow-hidden">
             <div className="p-8">
-              <div className="space-y-2 mb-8">
-                <div className="flex items-center gap-2 mb-4">
-                  <div
-                    className="w-10 h-10 rounded-lg flex items-center justify-center"
-                    style={{ backgroundColor: settings.primaryColor }}
-                  >
-                    <svg
-                      className="w-6 h-6 text-white"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"
-                      />
-                    </svg>
-                  </div>
-                  <h2 className="text-3xl font-bold text-gray-900 dark:text-white">
-                    {settings.registerHeading}
-                  </h2>
-                </div>
-                <p className="text-base text-gray-600 dark:text-gray-400">
-                  {settings.registerSubtext}
+              <div className="space-y-2 mb-6 text-center">
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+                  {settings.registerHeading || "Student Registration"}
+                </h2>
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  Enter your details below to create your account
                 </p>
               </div>
 
@@ -201,27 +116,27 @@ export default function RegisterClient({ settings }: { settings: RegisterSetting
                 accentColor={settings.accentColor}
               />
 
-              <div className="mt-8 pt-6 border-t">
+              <div className="mt-8 pt-6 border-t border-gray-100 dark:border-gray-800">
                 <div className="flex items-center justify-center gap-2 text-sm">
                   <span className="text-gray-600 dark:text-gray-400">
                     Already have an account?
                   </span>
                   <Link
                     href="/"
-                    className="font-semibold hover:underline"
+                    className="font-bold hover:underline transition-colors"
                     style={{ color: settings.primaryColor }}
                   >
                     Sign in here
                   </Link>
                 </div>
-                <p className="text-center text-xs text-gray-500 dark:text-gray-400 mt-4">
+                <p className="text-center text-xs text-gray-400 dark:text-gray-500 mt-4 font-medium">
                   {settings.footerText}
                 </p>
               </div>
             </div>
           </div>
 
-          <p className="lg:hidden mt-6 text-center text-sm text-white/90">
+          <p className="mt-8 text-center text-sm text-white/80 font-medium bg-black/20 p-2 rounded-lg backdrop-blur-sm">
             {settings.bannerText}
           </p>
         </div>

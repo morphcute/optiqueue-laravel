@@ -8,6 +8,7 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import type { PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
+import { logAction } from "@/lib/logger";
 
 const authPrisma = {
   user: prisma.authUser,
@@ -143,10 +144,17 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
                 emailVerified: new Date(),
               },
             });
+
+            // Log login
+            await logAction(existingUser.UserID, "LOGIN", { method: "google" });
+
           } catch (error) {
             console.error("Error syncing user:", error);
             // Don't block login if sync fails
           }
+        } else if (account?.provider === "credentials") {
+          // Log login
+          await logAction(existingUser.UserID, "LOGIN", { method: "credentials" });
         }
 
         return true;

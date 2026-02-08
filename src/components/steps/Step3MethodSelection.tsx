@@ -2,6 +2,7 @@
 import { Zap, ChevronRight } from "lucide-react";
 import { Smartphone, Printer, Users } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import type { LoginSettings } from "@/types/login-settings";
 
 interface Step3Props {
   departmentName: string;
@@ -9,6 +10,7 @@ interface Step3Props {
   isGenerating: boolean;
   onSelectMethod: (method: "print" | "mobile") => void;
   onBack: () => void;
+  branding?: Pick<LoginSettings, "kioskBannerUrl" | "logoUrl" | "footerText">;
 }
 
 export default function Step3MethodSelection({
@@ -17,7 +19,16 @@ export default function Step3MethodSelection({
   isGenerating,
   onSelectMethod,
   onBack,
+  branding,
 }: Step3Props) {
+  const bannerSrc =
+    branding?.kioskBannerUrl?.trim() ||
+    branding?.logoUrl?.trim() ||
+    "/assets/img/enverga-banner.png";
+  const footerText =
+    branding?.footerText ||
+    "© 2026 Manuel S. Enverga University Foundation - Candelaria Inc. All Rights Reserved.";
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-slate-100 to-slate-200 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 p-4 sm:p-6 lg:p-8 flex items-center justify-center">
       <div className="w-full max-w-5xl mx-auto">
@@ -46,7 +57,7 @@ export default function Step3MethodSelection({
             {/* University Banner */}
             <div className="flex items-center justify-center mb-4 sm:mb-6 lg:mb-8 pb-4 sm:pb-6 lg:pb-8 border-b border-slate-300 dark:border-slate-700">
               <img 
-                src="/assets/img/enverga-banner.png" 
+                src={bannerSrc}
                 alt="Manuel S. Enverga University Foundation - Candelaria Inc."
                 className="w-full max-w-xl h-auto"
               />
@@ -120,16 +131,8 @@ export default function Step3MethodSelection({
 
             {/* Footer */}
             <div className="text-center text-slate-500 dark:text-slate-400 text-xs space-y-1 pt-4 border-t border-slate-300 dark:border-slate-700 px-4">
-              <div className="mb-2">
-                <p className="text-slate-500 dark:text-slate-400 text-xs mb-1">Developed by:</p>
-                <div className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2">
-                  <p className="text-red-600 dark:text-red-400 font-medium">Kim Lester Lubi Evangelista</p>
-                  <span className="hidden sm:inline">•</span>
-                  <p className="text-red-600 dark:text-red-400 font-medium">Ronnel Maala</p>
-                </div>
-              </div>
               <p className="text-xs">
-                © 2026 Manuel S. Enverga University Foundation - Candelaria Inc. All Rights Reserved.
+                {footerText}
               </p>
             </div>
           </div>

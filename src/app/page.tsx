@@ -5,14 +5,23 @@ import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import HomeClient from "./page.client";
 
-export const metadata: Metadata = {
-  title: "Login | OptiQueue",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const dbSettings = await prisma.loginSettings
+    .findUnique({ where: { id: 1 } })
+    .catch(() => null);
+
+  const title = dbSettings?.title?.trim() || "OptiQueue";
+  return {
+    title: `Login | ${title}`,
+  };
+}
 
 export const dynamic = "force-dynamic";
 
 const defaultSettings = {
-  title: "Welcome to OptiQueue",
+  logoUrl: "",
+  title: "OptiQueue",
+  welcomeTitle: "Welcome to OptiQueue",
   description: "Sign in to manage queues, counters, and analytics.",
   backgroundUrl:
     "https://images.pexels.com/photos/1181400/pexels-photo-1181400.jpeg",
@@ -40,29 +49,44 @@ const defaultSettings = {
 export type LoginSettings = typeof defaultSettings;
 
 async function fetchSettings(): Promise<LoginSettings> {
-  const dbSettings = await prisma.loginSettings.findUnique({ where: { id: 1 } });
-  if (!dbSettings) return defaultSettings;
+  try {
+    const dbSettings = await prisma.loginSettings.findUnique({ where: { id: 1 } });
+    if (!dbSettings) return defaultSettings;
 
-  return {
-    title: dbSettings.title,
-    description: dbSettings.description,
-    backgroundUrl: dbSettings.backgroundUrl,
-    bannerText: dbSettings.bannerText,
-    loginHeading: dbSettings.loginHeading,
-    loginSubtext: dbSettings.loginSubtext,
-    feature1Title: dbSettings.feature1Title,
-    feature1Desc: dbSettings.feature1Desc,
-    feature1Icon: dbSettings.feature1Icon,
-    feature2Title: dbSettings.feature2Title,
-    feature2Desc: dbSettings.feature2Desc,
-    feature2Icon: dbSettings.feature2Icon,
-    feature3Title: dbSettings.feature3Title,
-    feature3Desc: dbSettings.feature3Desc,
-    feature3Icon: dbSettings.feature3Icon,
-    footerText: dbSettings.footerText,
-    primaryColor: dbSettings.primaryColor,
-    accentColor: dbSettings.accentColor,
-  };
+    const dbAny = dbSettings as any;
+    const welcomeTitle =
+      typeof dbAny.welcomeTitle === "string" && dbAny.welcomeTitle.trim()
+        ? dbAny.welcomeTitle
+        : `Welcome to ${dbAny.title}`;
+
+    return {
+      logoUrl: dbSettings.logoUrl ?? "",
+      title: dbSettings.title,
+      welcomeTitle,
+      description: dbSettings.description,
+      backgroundUrl: dbSettings.backgroundUrl,
+      bannerText: dbSettings.bannerText,
+      loginHeading: dbSettings.loginHeading,
+      loginSubtext: dbSettings.loginSubtext,
+      feature1Title: dbSettings.feature1Title,
+      feature1Desc: dbSettings.feature1Desc,
+      feature1Icon: dbSettings.feature1Icon,
+      feature2Title: dbSettings.feature2Title,
+      feature2Desc: dbSettings.feature2Desc,
+      feature2Icon: dbSettings.feature2Icon,
+      feature3Title: dbSettings.feature3Title,
+      feature3Desc: dbSettings.feature3Desc,
+      feature3Icon: dbSettings.feature3Icon,
+      footerText: dbSettings.footerText,
+      primaryColor: dbSettings.primaryColor,
+      accentColor: dbSettings.accentColor,
+    };
+  } catch (e: any) {
+    if (e?.code === "P2022") {
+      return defaultSettings;
+    }
+    throw e;
+  }
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -72,22 +96,25 @@ export default async function Home(props: any) {
   // Await searchParams in Next.js 15
   const searchParams = await props.searchParams;
   const callbackUrl = searchParams?.callbackUrl as string | undefined;
+  const error = searchParams?.error as string | undefined;
 
-  console.log("🟡 / PAGE EXECUTED", {
-    hasSession: !!session,
-    callbackUrl,
-  });
+  const hasBlockingError = !!error;
 
   // If logged in and we have a callbackUrl (e.g. /display/users-ticket),
   // go directly there.
-  if (session?.user && callbackUrl) {
-    console.log("🟡 Logged in, redirecting to callbackUrl:", callbackUrl);
-    redirect(callbackUrl);
+  if (session?.user && callbackUrl && !hasBlockingError) {
+    const isSafePath =
+      callbackUrl.startsWith("/") &&
+      !callbackUrl.startsWith("//") &&
+      !callbackUrl.startsWith("/api/");
+
+    if (isSafePath) {
+      redirect(callbackUrl);
+    }
   }
 
   // Logged in with no callbackUrl → normal central redirect
-  if (session?.user) {
-    console.log("🟡 Redirecting from / to /auth/redirect");
+  if (session?.user && !hasBlockingError) {
     redirect("/auth/redirect");
   }
 

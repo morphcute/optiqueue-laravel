@@ -27,8 +27,10 @@ export default function AdminLayoutClient({ children, currentUser }: Props) {
 
         <div className="flex flex-1 flex-col w-full">
           <HeaderBar currentUser={currentUser} />
-          <main className="flex-1 p-6 bg-background text-foreground w-full">
-            {children}
+          <main className="flex-1 w-full bg-background text-foreground transition-colors duration-300">
+            <div className="mx-auto w-full max-w-[1600px] px-4 md:px-6 py-6">
+              <div className="min-h-[calc(100vh-4rem)]">{children}</div>
+            </div>
           </main>
         </div>
       </div>

@@ -4,6 +4,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Clock, CheckCircle2, AlertCircle, Users } from "lucide-react";
+import type { LoginSettings } from "@/types/login-settings";
 
 type ApiStatus = "success" | "error";
 type TicketStatus = "Waiting" | "Called" | "Missed";
@@ -60,6 +61,29 @@ function TicketContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [ticket, setTicket] = useState<ApiTicket | null>(null);
+  const [branding, setBranding] = useState<Pick<
+    LoginSettings,
+    "logoUrl" | "ticketHeaderLine1" | "ticketHeaderLine2" | "ticketHeaderLine3"
+  > | null>(null);
+
+  useEffect(() => {
+    const loadBranding = async () => {
+      try {
+        const res = await fetch("/api/settings/login");
+        if (!res.ok) return;
+        const data = (await res.json()) as LoginSettings;
+        setBranding({
+          logoUrl: data.logoUrl,
+          ticketHeaderLine1: data.ticketHeaderLine1,
+          ticketHeaderLine2: data.ticketHeaderLine2,
+          ticketHeaderLine3: data.ticketHeaderLine3,
+        });
+      } catch {
+        setBranding(null);
+      }
+    };
+    loadBranding();
+  }, []);
 
   // Mark QR as scanned - student phone only sees this page
   useEffect(() => {
@@ -148,17 +172,23 @@ function TicketContent() {
       <div className="w-full max-w-3xl">
         <header className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-500 to-blue-500 flex items-center justify-center">
-              <span className="font-bold text-white text-lg">M</span>
-            </div>
+            {branding?.logoUrl ? (
+              <div className="w-10 h-10 rounded-full bg-slate-800 overflow-hidden border border-slate-700">
+                <img src={branding.logoUrl} alt="Logo" className="w-full h-full object-cover" />
+              </div>
+            ) : (
+              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-500 to-blue-500 flex items-center justify-center">
+                <span className="font-bold text-white text-lg">
+                  {(branding?.ticketHeaderLine1 || "O").slice(0, 1).toUpperCase()}
+                </span>
+              </div>
+            )}
             <div>
               <p className="text-xs uppercase tracking-[0.2em] text-slate-400">
-                MANUEL S. ENVERGA UNIVERSITY FOUNDATION
+                {branding?.ticketHeaderLine1 || "MANUEL S. ENVERGA UNIVERSITY"}
               </p>
-              <p className="text-sm text-slate-300"> 
-              </p>
-              <p className="text-xs text-slate-500">
-                Candelaria, Inc. · Queue Ticket
+              <p className="text-xs uppercase tracking-[0.2em] text-slate-500">
+                {branding?.ticketHeaderLine2 || "FOUNDATION - CANDELARIA INC."}
               </p>
             </div>
           </div>

@@ -11,11 +11,11 @@ export default async function CounterListPage() {
 
     return (
       <div className="w-full">
-        <div className="mx-auto w-full max-w-7xl space-y-4 px-2 sm:space-y-6 sm:px-4 lg:px-6">
+        <div className="w-full space-y-6">
           {/* Header */}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h1 className="text-lg font-semibold sm:text-2xl">Counters</h1>
+              <h1 className="text-lg font-semibold sm:text-2xl text-foreground">Counters</h1>
               <p className="text-xs text-muted-foreground sm:text-sm">
                 Manage counters and their assigned services/users.
               </p>
@@ -26,20 +26,13 @@ export default async function CounterListPage() {
             </p>
           </div>
 
-          {/* Table card */}
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-            <div className="border-b border-border bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground sm:px-6">
-              <span className="font-medium">Counter list</span>
-            </div>
-            <div className="overflow-x-auto">
-              <CounterTable counters={counters} />
-            </div>
-          </div>
+          {/* Table */}
+          <CounterTable counters={counters} />
 
           {/* Empty state */}
           {counters.length === 0 && (
             <div className="py-10 text-center text-sm text-muted-foreground">
-              <p className="mb-1 text-base font-medium">No counters found</p>
+              <p className="mb-1 text-base font-semibold text-foreground">No counters found</p>
               <p>Add your first counter to get started.</p>
             </div>
           )}
@@ -51,7 +44,7 @@ export default async function CounterListPage() {
     return (
       <div className="w-full">
         <div className="mx-auto w-full max-w-7xl space-y-4 px-2 sm:px-4 lg:px-6">
-          <h1 className="text-lg font-semibold sm:text-2xl">Counters</h1>
+          <h1 className="text-lg font-semibold sm:text-2xl text-foreground">Counters</h1>
           <div className="overflow-hidden rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive sm:px-6">
             <p className="font-medium">
               Failed to load counters. Please check the server logs.

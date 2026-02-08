@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
+import { logAction } from "@/lib/logger";
 
 export const dynamic = "force-dynamic"; // ✅ Vercel serverless
 
@@ -43,32 +44,45 @@ export async function GET(req: Request, context: Ctx) {
 export async function PUT(req: Request, context: Ctx) {
   try {
     const { id } = await context.params;
-    const { name, username, email, role, assignedCounterId, oldPassword, newPassword, isSuspended, suspendedUntil } = await req.json();
+    const { 
+      name, 
+      username, 
+      email, 
+      role, 
+      assignedCounterId, 
+      oldPassword, 
+      newPassword, 
+      isSuspended, 
+      suspendedUntil,
+      status, // New field to allow explicit status update
+      forcePasswordChange // New flag to bypass oldPassword check
+    } = await req.json();
 
     if (!name || !username || !email || !role) {
       return NextResponse.json({ error: "Name, username, email, and role are required" }, { status: 400 });
     }
-    if (!oldPassword?.trim()) {
-      return NextResponse.json({ error: "Old password is required" }, { status: 400 });
+
+    // Check old password only if NOT forced and oldPassword is provided/needed
+    // If forcePasswordChange is true (admin action), skip oldPassword check
+    if (!forcePasswordChange && newPassword && !oldPassword?.trim()) {
+      return NextResponse.json({ error: "Old password is required to change password" }, { status: 400 });
     }
 
-    // ✅ Verify password
-    const rows = await prisma.$queryRaw<
-      Array<{ Password: string }>
-    >`
-      SELECT "Password" FROM "users" WHERE "UserID" = ${Number(id)}
-    `;
-    
-    if (!rows?.length) return NextResponse.json({ error: "User not found" }, { status: 404 });
+    // ✅ Verify old password if provided and not forced
+    if (!forcePasswordChange && oldPassword) {
+      const rows = await prisma.$queryRaw<Array<{ Password: string }>>`
+        SELECT "Password" FROM "users" WHERE "UserID" = ${Number(id)}
+      `;
+      
+      if (!rows?.length) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
-    const storedHash = rows[0].Password;
-    const match = await bcrypt.compare(oldPassword, storedHash);
-    if (!match) return NextResponse.json({ error: "Old password is incorrect" }, { status: 401 });
+      const storedHash = rows[0].Password;
+      const match = await bcrypt.compare(oldPassword, storedHash);
+      if (!match) return NextResponse.json({ error: "Old password is incorrect" }, { status: 401 });
+    }
 
     // ✅ Prevent duplicate email (case-insensitive)
-    const existing = await prisma.$queryRaw<
-      Array<{ UserID: number }>
-    >`
+    const existing = await prisma.$queryRaw<Array<{ UserID: number }>>`
       SELECT "UserID" FROM "users" 
       WHERE (LOWER("Email") = LOWER(${email}) OR LOWER("Username") = LOWER(${username}))
       AND "UserID" != ${Number(id)}
@@ -80,9 +94,7 @@ export async function PUT(req: Request, context: Ctx) {
 
     // ✅ Prevent assigning same counter
     if (assignedCounterId) {
-      const counterCheck = await prisma.$queryRaw<
-        Array<{ UserID: number }>
-      >`
+      const counterCheck = await prisma.$queryRaw<Array<{ UserID: number }>>`
         SELECT "UserID" FROM "users" 
         WHERE "AssignedCounterID" = ${Number(assignedCounterId)} 
           AND "UserID" != ${Number(id)} 
@@ -97,6 +109,21 @@ export async function PUT(req: Request, context: Ctx) {
     const counterValue = assignedCounterId ? Number(assignedCounterId) : 0;
     const isSuspendedValue = isSuspended === true;
     const suspendedUntilValue = suspendedUntil ? new Date(suspendedUntil) : null;
+    
+    // Allow explicit status update if provided, otherwise default to existing behavior (usually 'Active' or unchanged)
+    // But since we are using raw SQL, we need to know the current status if we don't want to change it.
+    // However, the frontend usually sends the current status or the new one.
+    // If 'status' is provided in body, use it. Otherwise, we might need to fetch it or just not update it.
+    // Let's assume if status is provided, we update it.
+    // Wait, the previous code didn't update status explicitly in the query.
+    // Let's fetch current status if not provided, or better, just include "status" in the update if provided.
+    
+    let statusValue = status;
+    if (!statusValue) {
+       // Fetch current status if not provided to avoid overwriting with null/undefined if we add it to query
+       const current = await prisma.$queryRaw<Array<{ status: string }>>`SELECT "status" FROM "users" WHERE "UserID" = ${Number(id)}`;
+       statusValue = current[0]?.status || 'Active';
+    }
 
     if (newPassword?.trim()) {
       const hashedPassword = await bcrypt.hash(newPassword, 10);
@@ -104,17 +131,27 @@ export async function PUT(req: Request, context: Ctx) {
         UPDATE "users" 
         SET "Name" = ${name}, "Username" = ${username}, "Email" = ${email}, "Role" = ${role}, 
             "AssignedCounterID" = ${counterValue}, "Password" = ${hashedPassword},
-            "is_suspended" = ${isSuspendedValue}, "suspended_until" = ${suspendedUntilValue}
+            "is_suspended" = ${isSuspendedValue}, "suspended_until" = ${suspendedUntilValue},
+            "status" = ${statusValue}
         WHERE "UserID" = ${Number(id)}
       `;
+      // Log password change and update
+      logAction(Number(id), "UPDATE_PROFILE", { 
+        name, role, counterId: counterValue, status: statusValue, passwordChanged: true 
+      });
     } else {
       await prisma.$executeRaw`
         UPDATE "users" 
         SET "Name" = ${name}, "Username" = ${username}, "Email" = ${email}, "Role" = ${role}, 
             "AssignedCounterID" = ${counterValue},
-            "is_suspended" = ${isSuspendedValue}, "suspended_until" = ${suspendedUntilValue}
+            "is_suspended" = ${isSuspendedValue}, "suspended_until" = ${suspendedUntilValue},
+            "status" = ${statusValue}
         WHERE "UserID" = ${Number(id)}
       `;
+      // Log update
+      logAction(Number(id), "UPDATE_PROFILE", { 
+        name, role, counterId: counterValue, status: statusValue 
+      });
     }
 
     return NextResponse.json({ success: true });

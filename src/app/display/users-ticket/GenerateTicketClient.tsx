@@ -5,6 +5,7 @@ import { useState, useEffect, useMemo } from "react";
 import toast, { Toaster } from "react-hot-toast";
 import { Department, Service, TicketData } from "@/types/ticket-page";
 import { formatManilaTime, formatManilaDateTime } from "@/utils/time";
+import type { LoginSettings } from "@/types/login-settings";
 import Step1DepartmentSelection from "@/components/steps/Step1DepartmentSelection";
 import Step2ServiceSelection from "@/components/steps/Step2ServiceSelection";
 import Step3MethodSelection from "@/components/steps/Step3MethodSelection";
@@ -28,6 +29,7 @@ export default function GenerateTicketClient() {
   const [currentTime, setCurrentTime] = useState<string>("");
   const [currentDateTime, setCurrentDateTime] = useState<string>("");
   const [isMounted, setIsMounted] = useState(false);
+  const [branding, setBranding] = useState<LoginSettings | null>(null);
 
   const selectedServiceObj = useMemo(
     () => services.find((s) => s.ServiceID === selectedService) || null,
@@ -120,6 +122,20 @@ export default function GenerateTicketClient() {
       }
     };
     loadDepartments();
+  }, []);
+
+  useEffect(() => {
+    const loadBranding = async () => {
+      try {
+        const res = await fetch("/api/settings/login");
+        if (!res.ok) return;
+        const data = (await res.json()) as LoginSettings;
+        setBranding(data);
+      } catch {
+        setBranding(null);
+      }
+    };
+    loadBranding();
   }, []);
 
   // Load services when department is selected
@@ -242,6 +258,7 @@ export default function GenerateTicketClient() {
           departments={departments}
           loading={loadingDepartments}
           onSelectDepartment={handleDepartmentSelect}
+          branding={branding ?? undefined}
         />
       )}
 
@@ -252,6 +269,7 @@ export default function GenerateTicketClient() {
           departmentName={selectedDepartmentName}
           onSelectService={handleServiceSelect}
           onBack={handleBack}
+          branding={branding ?? undefined}
         />
       )}
 
@@ -262,6 +280,7 @@ export default function GenerateTicketClient() {
           isGenerating={isGenerating}
           onSelectMethod={handleGenerateTicket}
           onBack={handleBack}
+          branding={branding ?? undefined}
         />
       )}
 
@@ -275,6 +294,7 @@ export default function GenerateTicketClient() {
           isMounted={isMounted}
           onPrint={handlePrint}
           onReset={resetFlow}
+          branding={branding ?? undefined}
         />
       )}
 
@@ -286,6 +306,7 @@ export default function GenerateTicketClient() {
           ticketUrl={ticketUrl}
           qrScanned={qrScanned}
           onReset={resetFlow}
+          branding={branding ?? undefined}
         />
       )}
     </>

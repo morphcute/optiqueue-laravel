@@ -140,22 +140,23 @@ export default async function DashboardPage() {
   const missedRate = totalToday > 0 ? Math.round((stats.todayMissed / totalToday) * 100) : 0;
 
   return (
-    <div className="w-full animate-in fade-in slide-in-from-bottom-8 duration-1000 ease-out">
-      <div className="mx-auto w-full max-w-7xl px-3 sm:px-4 lg:px-6 space-y-4 pb-6">
+    <div className="w-full motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500">
+      <div className="w-full space-y-6">
         
-        {/* Compact Hero Header - Fixed Colors for Dark Mode */}
-        <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-primary/10 via-primary/5 to-transparent border border-border p-4 sm:p-5">
+        {/* Compact Hero Header - Theme Aware */}
+        <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-sm">
+          <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-transparent pointer-events-none" />
           <div className="relative z-10">
             <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
               <div>
-                <h1 className="text-xl sm:text-2xl font-bold tracking-tight mb-1">
-                  Welcome back{userDept ? `, ${userDept.userName.split(' ')[0]}` : ''}! 👋
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight mb-1 text-foreground">
+                  Welcome back{userDept ? `, ${userDept.userName.split(' ')[0]}` : ""}!
                 </h1>
                 <p className="text-xs sm:text-sm text-muted-foreground">
                   Here&apos;s what&apos;s happening with your queue today
                 </p>
                 {userDept && (
-                  <div className="flex items-center gap-2 mt-2 px-3 py-1.5 bg-primary/10 border border-primary/20 rounded-lg w-fit">
+                  <div className="flex items-center gap-2 mt-3 px-3 py-1.5 bg-primary/10 border border-primary/20 rounded-xl w-fit">
                     <Building2 className="w-3.5 h-3.5 text-primary" />
                     <span className="text-xs font-medium text-primary">
                       {userDept.departmentName}
@@ -164,39 +165,39 @@ export default async function DashboardPage() {
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-2 px-3 py-1.5 bg-background/80 backdrop-blur-sm border border-border rounded-lg shadow-sm">
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-secondary/50 border border-border rounded-xl">
                   <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
-                  <span className="text-[11px] sm:text-xs font-medium">
+                  <span className="text-[11px] sm:text-xs font-semibold text-foreground">
                     {shortDate}
                   </span>
                 </div>
-                <div className="flex items-center gap-2 px-3 py-1.5 bg-background/80 backdrop-blur-sm border border-border rounded-lg shadow-sm">
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-secondary/50 border border-border rounded-xl">
                   <Clock className="w-3.5 h-3.5 text-muted-foreground" />
-                  <span className="text-[11px] sm:text-xs font-medium tabular-nums">
+                  <span className="text-[11px] sm:text-xs font-semibold text-foreground tabular-nums">
                     {currentTime}
                   </span>
                 </div>
               </div>
             </div>
           </div>
-          <div className="absolute top-0 right-0 w-40 h-40 bg-primary/5 rounded-full blur-3xl -z-0" />
+          <div className="absolute -top-24 -right-20 h-72 w-72 rounded-full bg-primary/5 blur-3xl" />
         </div>
 
         {/* Compact Metrics Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           
           {/* Active Queue */}
-          <div className="group relative overflow-hidden rounded-xl bg-gradient-to-br from-emerald-500/10 to-emerald-500/5 border border-emerald-500/20 p-3 sm:p-4 hover:shadow-lg hover:shadow-emerald-500/10 hover:scale-105 transition-all duration-300">
-            <div className="absolute -top-8 -right-8 w-24 h-24 bg-emerald-500/10 rounded-full blur-xl group-hover:scale-125 transition-transform" />
+          <div className="group relative overflow-hidden rounded-2xl bg-card border border-border p-4 transition-all duration-200 motion-safe:hover:-translate-y-0.5 hover:shadow-md">
+            <div className="absolute -top-10 -right-10 w-28 h-28 bg-emerald-500/10 rounded-full blur-2xl" />
             
             <div className="relative z-10">
               <div className="flex items-start justify-between mb-2">
-                <div className="p-2 bg-emerald-500/10 rounded-lg group-hover:scale-110 group-hover:rotate-3 transition-all">
+                <div className="p-2 bg-emerald-500/10 rounded-xl border border-emerald-500/20">
                   <Users className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 </div>
-                <div className="flex items-center gap-1 text-[10px] sm:text-xs font-medium px-1.5 py-0.5 bg-emerald-500/10 rounded-full">
-                  <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
-                  <span className="text-emerald-600 dark:text-emerald-400">LIVE</span>
+                <div className="flex items-center gap-1 text-[10px] sm:text-xs font-semibold px-1.5 py-0.5 bg-emerald-500/10 border border-emerald-500/20 rounded-full text-emerald-600 dark:text-emerald-400">
+                  <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
+                  <span>LIVE</span>
                 </div>
               </div>
               
@@ -213,18 +214,18 @@ export default async function DashboardPage() {
           </div>
 
           {/* Success Rate */}
-          <div className="group relative overflow-hidden rounded-xl bg-gradient-to-br from-sky-500/10 to-sky-500/5 border border-sky-500/20 p-3 sm:p-4 hover:shadow-lg hover:shadow-sky-500/10 hover:scale-105 transition-all duration-300">
-            <div className="absolute -top-8 -right-8 w-24 h-24 bg-sky-500/10 rounded-full blur-xl group-hover:scale-125 transition-transform" />
+          <div className="group relative overflow-hidden rounded-2xl bg-card border border-border p-4 transition-all duration-200 motion-safe:hover:-translate-y-0.5 hover:shadow-md">
+            <div className="absolute -top-10 -right-10 w-28 h-28 bg-sky-500/10 rounded-full blur-2xl" />
             
             <div className="relative z-10">
               <div className="flex items-start justify-between mb-2">
-                <div className="p-2 bg-sky-500/10 rounded-lg group-hover:scale-110 group-hover:rotate-3 transition-all">
+                <div className="p-2 bg-sky-500/10 rounded-xl border border-sky-500/20">
                   <TrendingUp className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                 </div>
                 <div className={`flex items-center gap-1 text-[10px] sm:text-xs font-medium px-1.5 py-0.5 rounded-full ${
                   completionRate >= 70 
-                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" 
-                    : "bg-orange-500/10 text-orange-600 dark:text-orange-400"
+                    ? "bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400" 
+                    : "bg-orange-500/10 border border-orange-500/20 text-orange-600 dark:text-orange-400"
                 }`}>
                   {completionRate >= 70 ? (
                     <ArrowUpRight className="w-3 h-3" />
@@ -248,15 +249,15 @@ export default async function DashboardPage() {
           </div>
 
           {/* Average Wait Time */}
-          <div className="group relative overflow-hidden rounded-xl bg-gradient-to-br from-orange-500/10 to-orange-500/5 border border-orange-500/20 p-3 sm:p-4 hover:shadow-lg hover:shadow-orange-500/10 hover:scale-105 transition-all duration-300">
-            <div className="absolute -top-8 -right-8 w-24 h-24 bg-orange-500/10 rounded-full blur-xl group-hover:scale-125 transition-transform" />
+          <div className="group relative overflow-hidden rounded-2xl bg-card border border-border p-4 transition-all duration-200 motion-safe:hover:-translate-y-0.5 hover:shadow-md">
+            <div className="absolute -top-10 -right-10 w-28 h-28 bg-orange-500/10 rounded-full blur-2xl" />
             
             <div className="relative z-10">
               <div className="flex items-start justify-between mb-2">
-                <div className="p-2 bg-orange-500/10 rounded-lg group-hover:scale-110 group-hover:rotate-3 transition-all">
+                <div className="p-2 bg-orange-500/10 rounded-xl border border-orange-500/20">
                   <Clock className="w-4 h-4 text-orange-600 dark:text-orange-400" />
                 </div>
-                <span className="text-[10px] sm:text-xs font-medium text-orange-600 dark:text-orange-400 px-1.5 py-0.5 bg-orange-500/10 rounded-full">
+                <span className="text-[10px] sm:text-xs font-semibold text-orange-600 dark:text-orange-400 px-1.5 py-0.5 bg-orange-500/10 border border-orange-500/20 rounded-full">
                   EST.
                 </span>
               </div>
@@ -274,15 +275,15 @@ export default async function DashboardPage() {
           </div>
 
           {/* Peak Hour */}
-          <div className="group relative overflow-hidden rounded-xl bg-gradient-to-br from-violet-500/10 to-violet-500/5 border border-violet-500/20 p-3 sm:p-4 hover:shadow-lg hover:shadow-violet-500/10 hover:scale-105 transition-all duration-300">
-            <div className="absolute -top-8 -right-8 w-24 h-24 bg-violet-500/10 rounded-full blur-xl group-hover:scale-125 transition-transform" />
+          <div className="group relative overflow-hidden rounded-2xl bg-card border border-border p-4 transition-all duration-200 motion-safe:hover:-translate-y-0.5 hover:shadow-md">
+            <div className="absolute -top-10 -right-10 w-28 h-28 bg-violet-500/10 rounded-full blur-2xl" />
             
             <div className="relative z-10">
               <div className="flex items-start justify-between mb-2">
-                <div className="p-2 bg-violet-500/10 rounded-lg group-hover:scale-110 group-hover:rotate-3 transition-all">
+                <div className="p-2 bg-violet-500/10 rounded-xl border border-violet-500/20">
                   <Zap className="w-4 h-4 text-violet-600 dark:text-violet-400" />
                 </div>
-                <span className="text-[10px] sm:text-xs font-medium text-violet-600 dark:text-violet-400 px-1.5 py-0.5 bg-violet-500/10 rounded-full">
+                <span className="text-[10px] sm:text-xs font-semibold text-violet-600 dark:text-violet-400 px-1.5 py-0.5 bg-violet-500/10 border border-violet-500/20 rounded-full">
                   PEAK
                 </span>
               </div>
@@ -300,15 +301,15 @@ export default async function DashboardPage() {
           </div>
 
           {/* Missed Rate */}
-          <div className="group relative overflow-hidden rounded-xl bg-gradient-to-br from-rose-500/10 to-rose-500/5 border border-rose-500/20 p-3 sm:p-4 hover:shadow-lg hover:shadow-rose-500/10 hover:scale-105 transition-all duration-300">
-            <div className="absolute -top-8 -right-8 w-24 h-24 bg-rose-500/10 rounded-full blur-xl group-hover:scale-125 transition-transform" />
+          <div className="group relative overflow-hidden rounded-2xl bg-card border border-border p-4 transition-all duration-200 motion-safe:hover:-translate-y-0.5 hover:shadow-md">
+            <div className="absolute -top-10 -right-10 w-28 h-28 bg-rose-500/10 rounded-full blur-2xl" />
             
             <div className="relative z-10">
               <div className="flex items-start justify-between mb-2">
-                <div className="p-2 bg-rose-500/10 rounded-lg group-hover:scale-110 group-hover:rotate-3 transition-all">
+                <div className="p-2 bg-rose-500/10 rounded-xl border border-rose-500/20">
                   <XCircle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
                 </div>
-                <span className="text-[10px] sm:text-xs font-medium text-rose-600 dark:text-rose-400 px-1.5 py-0.5 bg-rose-500/10 rounded-full tabular-nums">
+                <span className="text-[10px] sm:text-xs font-semibold text-rose-600 dark:text-rose-400 px-1.5 py-0.5 bg-rose-500/10 border border-rose-500/20 rounded-full tabular-nums">
                   {missedRate}%
                 </span>
               </div>
@@ -329,22 +330,22 @@ export default async function DashboardPage() {
         {/* Compact Performance Cards */}
         <div>
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-base sm:text-lg font-semibold">Today's Performance</h2>
+            <h2 className="text-base sm:text-lg font-semibold text-foreground">Today's Performance</h2>
             <span className="text-xs text-muted-foreground">{todayStr}</span>
           </div>
           
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
             {/* Today Served */}
-            <div className="group relative overflow-hidden rounded-xl bg-gradient-to-br from-emerald-500/10 to-emerald-500/5 border border-emerald-500/20 p-4 sm:p-5 hover:shadow-lg hover:shadow-emerald-500/10 hover:scale-[1.02] transition-all duration-300">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-2xl group-hover:scale-125 transition-transform" />
+            <div className="group relative overflow-hidden rounded-2xl bg-card border border-border p-5 transition-all duration-200 hover:shadow-md">
+              <div className="absolute -top-14 -right-16 w-44 h-44 bg-emerald-500/10 rounded-full blur-3xl" />
               
               <div className="relative z-10">
                 <div className="flex items-start justify-between mb-3">
-                  <div className="p-2.5 bg-emerald-500/10 rounded-lg group-hover:scale-110 group-hover:rotate-3 transition-all">
+                  <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl">
                     <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                   </div>
                 </div>
-                <p className="text-xs sm:text-sm font-medium text-muted-foreground mb-1 uppercase tracking-wide">
+                <p className="text-xs sm:text-sm font-semibold text-muted-foreground mb-1 uppercase tracking-wide">
                   Today Served
                 </p>
                 <p className="text-3xl sm:text-4xl font-bold text-foreground mb-2 tabular-nums">
@@ -357,16 +358,16 @@ export default async function DashboardPage() {
             </div>
 
             {/* Total Served */}
-            <div className="group relative overflow-hidden rounded-xl bg-gradient-to-br from-sky-500/10 to-sky-500/5 border border-sky-500/20 p-4 sm:p-5 hover:shadow-lg hover:shadow-sky-500/10 hover:scale-[1.02] transition-all duration-300">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-sky-500/10 rounded-full blur-2xl group-hover:scale-125 transition-transform" />
+            <div className="group relative overflow-hidden rounded-2xl bg-card border border-border p-5 transition-all duration-200 hover:shadow-md">
+              <div className="absolute -top-14 -right-16 w-44 h-44 bg-sky-500/10 rounded-full blur-3xl" />
               
               <div className="relative z-10">
                 <div className="flex items-start justify-between mb-3">
-                  <div className="p-2.5 bg-sky-500/10 rounded-lg group-hover:scale-110 group-hover:rotate-3 transition-all">
+                  <div className="p-2.5 bg-sky-500/10 border border-sky-500/20 rounded-xl">
                     <BarChart3 className="w-5 h-5 text-sky-600 dark:text-sky-400" />
                   </div>
                 </div>
-                <p className="text-xs sm:text-sm font-medium text-muted-foreground mb-1 uppercase tracking-wide">
+                <p className="text-xs sm:text-sm font-semibold text-muted-foreground mb-1 uppercase tracking-wide">
                   Total Served
                 </p>
                 <p className="text-3xl sm:text-4xl font-bold text-foreground mb-2 tabular-nums">
@@ -382,74 +383,74 @@ export default async function DashboardPage() {
 
         {/* Compact Quick Actions */}
         <div>
-          <h2 className="text-base sm:text-lg font-semibold mb-3">Quick Actions</h2>
+          <h2 className="text-base sm:text-lg font-semibold mb-3 text-foreground">Quick Actions</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             
             <Link
               href="/call/queue"
-              className="group relative overflow-hidden rounded-xl bg-card border border-border p-4 hover:border-emerald-500/50 hover:shadow-lg hover:shadow-emerald-500/10 hover:scale-[1.02] transition-all duration-300"
+              className="group relative overflow-hidden rounded-2xl bg-card border border-border p-4 transition-all duration-200 hover:shadow-md"
             >
-              <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+              <div className="absolute -top-14 -right-16 w-44 h-44 bg-emerald-500/10 rounded-full blur-3xl opacity-60" />
               
               <div className="relative z-10">
-                <div className="p-2.5 bg-emerald-500/10 rounded-lg w-fit mb-3 group-hover:scale-110 group-hover:rotate-3 transition-all">
+                <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl w-fit mb-3">
                   <ListChecks className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                 </div>
-                <h3 className="font-semibold text-base mb-1 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                <h3 className="font-semibold text-base mb-1 text-foreground">
                   View Queue
                 </h3>
                 <p className="text-xs text-muted-foreground mb-2">
                   Manage active queue entries
                 </p>
-                <div className="flex items-center text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                <div className="flex items-center text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                   Go to queue
-                  <ArrowUpRight className="w-3.5 h-3.5 ml-1 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
+                  <ArrowUpRight className="w-3.5 h-3.5 ml-1" />
                 </div>
               </div>
             </Link>
 
             <Link
               href="/monthly-graph/daily"
-              className="group relative overflow-hidden rounded-xl bg-card border border-border p-4 hover:border-sky-500/50 hover:shadow-lg hover:shadow-sky-500/10 hover:scale-[1.02] transition-all duration-300"
+              className="group relative overflow-hidden rounded-2xl bg-card border border-border p-4 transition-all duration-200 hover:shadow-md"
             >
-              <div className="absolute inset-0 bg-gradient-to-br from-sky-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+              <div className="absolute -top-14 -right-16 w-44 h-44 bg-sky-500/10 rounded-full blur-3xl opacity-60" />
               
               <div className="relative z-10">
-                <div className="p-2.5 bg-sky-500/10 rounded-lg w-fit mb-3 group-hover:scale-110 group-hover:rotate-3 transition-all">
+                <div className="p-2.5 bg-sky-500/10 border border-sky-500/20 rounded-xl w-fit mb-3">
                   <TrendingUp className="w-5 h-5 text-sky-600 dark:text-sky-400" />
                 </div>
-                <h3 className="font-semibold text-base mb-1 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">
+                <h3 className="font-semibold text-base mb-1 text-foreground">
                   Daily Analytics
                 </h3>
                 <p className="text-xs text-muted-foreground mb-2">
                   View weekly performance trends
                 </p>
-                <div className="flex items-center text-xs font-medium text-sky-600 dark:text-sky-400">
+                <div className="flex items-center text-xs font-semibold text-sky-600 dark:text-sky-400">
                   View analytics
-                  <ArrowUpRight className="w-3.5 h-3.5 ml-1 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
+                  <ArrowUpRight className="w-3.5 h-3.5 ml-1" />
                 </div>
               </div>
             </Link>
 
             <Link
               href="/monthly-graph/monthly"
-              className="group relative overflow-hidden rounded-xl bg-card border border-border p-4 hover:border-rose-500/50 hover:shadow-lg hover:shadow-rose-500/10 hover:scale-[1.02] transition-all duration-300"
+              className="group relative overflow-hidden rounded-2xl bg-card border border-border p-4 transition-all duration-200 hover:shadow-md"
             >
-              <div className="absolute inset-0 bg-gradient-to-br from-rose-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+              <div className="absolute -top-14 -right-16 w-44 h-44 bg-rose-500/10 rounded-full blur-3xl opacity-60" />
               
               <div className="relative z-10">
-                <div className="p-2.5 bg-rose-500/10 rounded-lg w-fit mb-3 group-hover:scale-110 group-hover:rotate-3 transition-all">
+                <div className="p-2.5 bg-rose-500/10 border border-rose-500/20 rounded-xl w-fit mb-3">
                   <BarChart3 className="w-5 h-5 text-rose-600 dark:text-rose-400" />
                 </div>
-                <h3 className="font-semibold text-base mb-1 group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors">
+                <h3 className="font-semibold text-base mb-1 text-foreground">
                   Monthly Analytics
                 </h3>
                 <p className="text-xs text-muted-foreground mb-2">
                   Explore yearly insights
                 </p>
-                <div className="flex items-center text-xs font-medium text-rose-600 dark:text-rose-400">
+                <div className="flex items-center text-xs font-semibold text-rose-600 dark:text-rose-400">
                   View reports
-                  <ArrowUpRight className="w-3.5 h-3.5 ml-1 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
+                  <ArrowUpRight className="w-3.5 h-3.5 ml-1" />
                 </div>
               </div>
             </Link>

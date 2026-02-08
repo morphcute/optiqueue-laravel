@@ -21,7 +21,8 @@ import { RecentTicketsCard } from "@/components/student/recent-tickets-card";
 import { NotificationBell } from "@/components/student/notification-bell";
 import { QueueInsights } from "@/components/student/queue-insights";
 import { DepartmentLoadCard } from "@/components/student/department-load";
-import { Zap, LogOut, LayoutDashboard, Sparkles } from "lucide-react";
+import { Zap, LogOut, LayoutDashboard, Sparkles, Clock, Calendar, AlertCircle } from "lucide-react";
+import { DashboardLoader } from "@/components/dashboard-loader";
 
 export const metadata: Metadata = {
   title: "Student Dashboard | OptiQueue",
@@ -62,21 +63,15 @@ async function getStudentTickets(userId: number) {
   });
 
   // Update status for recent tickets (top 10) to ensure consistency on page load
-  // This fixes the issue where tickets show "completed" incorrectly until client-side polling kicks in
   const updatedTickets = await Promise.all(
     tickets.map(async (t, index) => {
-      // Only check status for the most recent 10 tickets to save performance
       if (index < 10) {
         try {
           const result = await updateTicketStatus(t.id);
           if (result) {
-            // Return updated ticket object
             return { 
               ...t, 
               status: result.status,
-              // Note: waiting count is not exactly position, but for UI display purposes 
-              // position usually implies "people ahead" or "queue position".
-              // The API returns 'waiting' which is count ahead.
               waiting: result.waiting 
             };
           }
@@ -243,270 +238,202 @@ export default async function StudentDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-slate-50 to-slate-100 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
-      <Toaster position="top-center" />
-      <ChatSupport />
+    <DashboardLoader>
+      <div className="min-h-screen bg-background">
+        <Toaster position="top-center" />
+        <ChatSupport />
 
-      {/* Modern Glass Header */}
-      <header className="sticky top-0 z-50 border-b border-slate-200/50 bg-white/80 backdrop-blur-2xl dark:border-slate-800/50 dark:bg-slate-950/80">
-        <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 shadow-lg shadow-indigo-500/20 ring-1 ring-white/20">
-              <LayoutDashboard className="h-5 w-5 text-white" />
+        {/* Header */}
+        <header className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur-xl">
+          <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/20">
+                <LayoutDashboard className="h-5 w-5" />
+              </div>
+              <div className="hidden sm:block">
+                <p className="text-sm font-bold leading-none">OptiQueue</p>
+                <p className="text-[10px] font-medium text-muted-foreground">Student Portal</p>
+              </div>
             </div>
-            <div className="hidden sm:block">
-              <p className="text-sm font-bold text-slate-900 dark:text-slate-50 leading-none">OptiQueue</p>
-              <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Student Portal</p>
+
+            <div className="flex items-center gap-2">
+              <NotificationBell />
+              <ThemeToggle />
+              <form action={async () => {
+                "use server";
+                await logoutAction(currentUser.UserID);
+              }}>
+                <Button variant="ghost" size="icon" className="h-9 w-9" type="submit">
+                  <LogOut className="h-4 w-4 text-muted-foreground" />
+                </Button>
+              </form>
             </div>
           </div>
+        </header>
 
-          <div className="flex items-center gap-2">
-            <NotificationBell />
-            <ThemeToggle />
-            <form action={async () => {
-              "use server";
-              await logoutAction(currentUser.UserID);
-            }}>
-              <Button variant="ghost" size="icon" className="h-9 w-9 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800" type="submit">
-                <LogOut className="h-4 w-4 text-slate-500 dark:text-slate-400" />
-              </Button>
-            </form>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Container */}
-      <main className="mx-auto max-w-[1400px] px-3 py-4 sm:px-6 sm:py-8 lg:px-8">
-        {/* Welcome Section - Dynamic & Personal */}
-        <div className="mb-6 sm:mb-8 relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-r from-indigo-600 to-purple-600 p-5 sm:p-10 shadow-xl sm:shadow-2xl">
-          <div className="absolute inset-0 bg-[url('/grid.svg')] opacity-20" />
-          <div className="absolute -right-20 -top-20 h-40 w-40 sm:h-64 sm:w-64 rounded-full bg-white/10 blur-3xl" />
-          <div className="absolute -left-20 -bottom-20 h-40 w-40 sm:h-64 sm:w-64 rounded-full bg-white/10 blur-3xl" />
+        {/* Main Content */}
+        <main className="mx-auto max-w-[1400px] px-3 py-6 sm:px-6 lg:px-8">
           
-          <div className="relative flex flex-col gap-4 sm:gap-6 sm:flex-row sm:items-end sm:justify-between">
-            <div className="space-y-2">
-              <div className="inline-flex items-center rounded-full bg-white/20 px-2.5 py-0.5 sm:px-3 sm:py-1 text-[10px] sm:text-xs font-medium text-white backdrop-blur-md">
-                <Sparkles className="mr-1.5 h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                {new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+          {/* Welcome Section - Compact & Modern */}
+          <div className="mb-8 rounded-2xl border bg-card p-6 shadow-sm sm:p-8">
+            <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+              <div className="space-y-1">
+                <div className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-medium text-primary">
+                  <Calendar className="mr-1.5 h-3 w-3" />
+                  {new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+                </div>
+                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                  {greeting()}, <span className="text-primary">{currentUser.Name.split(" ")[0]}</span>
+                </h1>
+                <p className="text-sm text-muted-foreground">
+                  Track your queues, manage tickets, and check department loads.
+                </p>
               </div>
-              <h1 className="text-2xl font-black tracking-tight text-white sm:text-4xl lg:text-5xl">
-                {greeting()}, <span className="opacity-90">{currentUser.Name.split(" ")[0]}</span>
-              </h1>
-              <p className="max-w-xl text-indigo-100 text-xs sm:text-base leading-relaxed">
-                Welcome to your dashboard. Check queue status, join virtual lines, and manage your tickets efficiently.
-              </p>
-            </div>
-            <div className="flex-shrink-0 rounded-xl sm:rounded-2xl bg-white/10 p-3 sm:p-4 backdrop-blur-md ring-1 ring-white/20 w-fit">
-              <CreditResetCountdown />
-            </div>
-          </div>
-        </div>
-
-        {/* Suspension Warning */}
-        {isSuspended && (
-          <div className="mb-6 sm:mb-8 flex items-start gap-3 sm:gap-4 rounded-xl sm:rounded-2xl border border-red-200 bg-red-50 p-4 sm:p-6 dark:border-red-900/30 dark:bg-red-950/20 shadow-sm">
-            <div className="flex h-10 w-10 sm:h-12 sm:w-12 flex-shrink-0 items-center justify-center rounded-lg sm:rounded-xl bg-red-100 dark:bg-red-900/40">
-              <svg className="h-5 w-5 sm:h-6 sm:w-6 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-            </div>
-            <div className="flex-1 space-y-1 sm:space-y-2">
-              <h3 className="text-base sm:text-lg font-bold text-red-900 dark:text-red-100">Account Suspended</h3>
-              <p className="text-xs sm:text-sm text-red-800 dark:text-red-200 leading-relaxed">
-                {currentUser.suspension_reason || "Your account has been temporarily suspended due to policy violations. You cannot join new queues at this time."}
-              </p>
-              <div className="inline-flex items-center rounded-lg bg-red-100 px-2 py-0.5 sm:px-3 sm:py-1 text-[10px] sm:text-xs font-bold text-red-700 dark:bg-red-900/40 dark:text-red-300">
-                Suspension ends: {currentUser.suspended_until?.toLocaleString()}
+              <div className="flex-shrink-0">
+                 <CreditResetCountdown />
               </div>
             </div>
           </div>
-        )}
 
-        {/* Main Grid Layout */}
-        <div className="grid gap-4 sm:gap-8 lg:grid-cols-[1fr_380px]">
-          {/* Left Column - Main Content */}
-          <div className="space-y-4 sm:space-y-8">
-            {/* Hero Action Card - Join Queue */}
-            {currentUser.queue_credits > 0 || isSuspended ? (
-              <Card className="overflow-hidden border-indigo-200 bg-gradient-to-br from-indigo-50/50 via-white to-purple-50/50 shadow-xl dark:border-indigo-900/30 dark:from-indigo-950/30 dark:via-slate-900 dark:to-purple-950/30">
-                <CardHeader className="border-b border-indigo-100/50 bg-white/50 backdrop-blur-sm dark:border-indigo-900/30 dark:bg-slate-900/50 px-4 py-4 sm:px-6 sm:py-5">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 shadow-lg shadow-indigo-500/30">
-                        <Sparkles className="h-6 w-6 text-white" />
+          {/* Suspension Alert */}
+          {isSuspended && (
+            <div className="mb-8 rounded-2xl border border-destructive/20 bg-destructive/5 p-4 sm:p-6">
+              <div className="flex items-start gap-4">
+                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-destructive/10 text-destructive">
+                  <AlertCircle className="h-5 w-5" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="font-semibold text-destructive">Account Suspended</h3>
+                  <p className="text-sm text-destructive/80">
+                    {currentUser.suspension_reason || "Your account has been temporarily suspended."}
+                  </p>
+                  <p className="text-xs font-medium text-destructive">
+                    Ends: {currentUser.suspended_until?.toLocaleString()}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Grid Layout */}
+          <div className="grid gap-8 lg:grid-cols-[1fr_350px]">
+            {/* Left Column */}
+            <div className="space-y-8">
+              
+              {/* Join Queue Card */}
+              {currentUser.queue_credits > 0 || isSuspended ? (
+                <Card className="overflow-hidden border-primary/10 bg-gradient-to-br from-primary/5 via-background to-background shadow-md">
+                  <CardHeader className="border-b bg-muted/20 px-6 py-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                          <Sparkles className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <CardTitle className="text-base font-semibold">Join a Queue</CardTitle>
+                          <CardDescription className="text-xs">Select service to get ticket</CardDescription>
+                        </div>
                       </div>
-                      <div>
-                        <CardTitle className="text-lg font-bold bg-gradient-to-r from-indigo-700 to-purple-600 bg-clip-text text-transparent dark:from-indigo-300 dark:to-purple-300">
-                          Join a Queue
-                        </CardTitle>
-                        <CardDescription className="text-xs font-medium">Select department and service to get your ticket</CardDescription>
-                      </div>
+                      <a href="/public-queue">
+                        <Button variant="ghost" size="sm" className="h-8 gap-1.5 text-xs">
+                          Live Queue
+                          <Clock className="h-3 w-3" />
+                        </Button>
+                      </a>
                     </div>
-                    <a href="/public-queue">
-                      <Button variant="ghost" size="sm" className="gap-2 rounded-xl text-xs font-semibold hover:bg-white/50 dark:hover:bg-slate-800/50">
-                        View Live Queue
-                        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                        </svg>
-                      </Button>
-                    </a>
+                  </CardHeader>
+                  <CardContent className="p-6">
+                    <VirtualQueue 
+                      userId={currentUser.UserID} 
+                      availableCredits={currentUser.queue_credits} 
+                      isSuspended={isSuspended}
+                      suspendedUntil={currentUser.suspended_until}
+                    />
+                  </CardContent>
+                </Card>
+              ) : (
+                <Card className="flex flex-col items-center justify-center py-12 text-center">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+                    <Clock className="h-8 w-8 text-muted-foreground" />
                   </div>
-                </CardHeader>
-                <CardContent className="p-6 sm:p-8">
-                  <VirtualQueue 
-                    userId={currentUser.UserID} 
-                    availableCredits={currentUser.queue_credits} 
-                    isSuspended={isSuspended}
-                    suspendedUntil={currentUser.suspended_until}
-                  />
-                </CardContent>
-              </Card>
-            ) : (
-              <Card className="overflow-hidden border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
-                <CardContent className="flex flex-col items-center gap-6 py-16 text-center">
-                  <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-slate-100 dark:bg-slate-800">
-                    <svg className="h-10 w-10 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                    </svg>
-                  </div>
-                  <div className="space-y-2 max-w-md">
-                    <h3 className="text-xl font-bold text-slate-900 dark:text-slate-50">
-                      No Credits Left
-                    </h3>
-                    <p className="text-sm text-slate-600 dark:text-slate-400">
-                      You have used all your queue credits for today. Credits will refresh automatically at midnight.
-                    </p>
-                  </div>
-                  <Button disabled variant="outline" className="rounded-xl h-12 px-8">
-                    Queue Access Locked
-                  </Button>
-                </CardContent>
-              </Card>
-            )}
+                  <h3 className="mt-4 text-lg font-semibold">No Credits Remaining</h3>
+                  <p className="max-w-xs text-sm text-muted-foreground">
+                    Credits refresh daily at midnight.
+                  </p>
+                </Card>
+              )}
 
-            {/* Quick Stats Grid */}
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <Card className="group overflow-hidden border-emerald-200 bg-gradient-to-br from-emerald-50 to-emerald-100/50 dark:border-emerald-900/30 dark:from-emerald-950/30 dark:to-emerald-900/10 transition-all hover:shadow-md hover:-translate-y-1">
-                <CardContent className="flex flex-col items-center justify-center gap-2 py-6">
-                  <div className="text-3xl font-black text-emerald-700 dark:text-emerald-300 group-hover:scale-110 transition-transform duration-300">{stats.total}</div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Total Queues</div>
-                </CardContent>
-              </Card>
-              
-              <Card className="group overflow-hidden border-blue-200 bg-gradient-to-br from-blue-50 to-blue-100/50 dark:border-blue-900/30 dark:from-blue-950/30 dark:to-blue-900/10 transition-all hover:shadow-md hover:-translate-y-1">
-                <CardContent className="flex flex-col items-center justify-center gap-2 py-6">
-                  <div className="text-3xl font-black text-blue-700 dark:text-blue-300 group-hover:scale-110 transition-transform duration-300">{stats.completed}</div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">Completed</div>
-                </CardContent>
-              </Card>
-              
-              <Card className="group overflow-hidden border-amber-200 bg-gradient-to-br from-amber-50 to-amber-100/50 dark:border-amber-900/30 dark:from-amber-950/30 dark:to-amber-900/10 transition-all hover:shadow-md hover:-translate-y-1">
-                <CardContent className="flex flex-col items-center justify-center gap-2 py-6">
-                  <div className="text-3xl font-black text-amber-700 dark:text-amber-300 group-hover:scale-110 transition-transform duration-300">{stats.noShows}</div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">No-Shows</div>
-                </CardContent>
-              </Card>
-              
-              <Card className="group overflow-hidden border-red-200 bg-gradient-to-br from-red-50 to-red-100/50 dark:border-red-900/30 dark:from-red-950/30 dark:to-red-900/10 transition-all hover:shadow-md hover:-translate-y-1">
-                <CardContent className="flex flex-col items-center justify-center gap-2 py-6">
-                  <div className="text-3xl font-black text-red-700 dark:text-red-300 group-hover:scale-110 transition-transform duration-300">{stats.canceled}</div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400">Canceled</div>
-                </CardContent>
-              </Card>
+              {/* Metrics Grid */}
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                <Card className="flex flex-col items-center justify-center p-6 shadow-sm hover:bg-muted/50 transition-colors">
+                  <div className="text-2xl font-bold sm:text-3xl">{stats.total}</div>
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Total</div>
+                </Card>
+                <Card className="flex flex-col items-center justify-center p-6 shadow-sm hover:bg-muted/50 transition-colors">
+                  <div className="text-2xl font-bold sm:text-3xl text-blue-600 dark:text-blue-400">{stats.completed}</div>
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Completed</div>
+                </Card>
+                <Card className="flex flex-col items-center justify-center p-6 shadow-sm hover:bg-muted/50 transition-colors">
+                  <div className="text-2xl font-bold sm:text-3xl text-amber-600 dark:text-amber-400">{stats.noShows}</div>
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">No-Show</div>
+                </Card>
+                <Card className="flex flex-col items-center justify-center p-6 shadow-sm hover:bg-muted/50 transition-colors">
+                  <div className="text-2xl font-bold sm:text-3xl text-red-600 dark:text-red-400">{stats.canceled}</div>
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Canceled</div>
+                </Card>
+              </div>
+
+              {/* Campus Load & Recent Tickets */}
+              <DepartmentLoadCard deptLoads={deptLoads} />
+              <RecentTicketsCard tickets={recentTickets} />
             </div>
 
-            {/* Campus Load */}
-            <DepartmentLoadCard deptLoads={deptLoads} />
-
-            {/* Recent Tickets */}
-            <RecentTicketsCard tickets={recentTickets} />
-          </div>
-
-          {/* Right Sidebar */}
-          <div className="space-y-8">
-            {/* Credits Card - Featured */}
-            <Card className="relative overflow-hidden border-indigo-200 bg-gradient-to-br from-indigo-50 via-white to-indigo-50 shadow-xl dark:border-indigo-900/30 dark:from-indigo-950/30 dark:via-slate-900 dark:to-indigo-950/30">
-              <div className="absolute top-0 right-0 -mr-16 -mt-16 h-48 w-48 rounded-full bg-indigo-500/10 blur-3xl" />
-              
-              <CardHeader className="border-b border-indigo-100 dark:border-indigo-900/30">
-                <CardTitle className="flex items-center justify-between text-base">
-                  <span className="flex items-center gap-2">
-                    <Zap className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+            {/* Right Column */}
+            <div className="space-y-6">
+              {/* Credits Card */}
+              <Card className="relative overflow-hidden border-primary/20 bg-primary/5 shadow-md">
+                <CardHeader className="pb-2">
+                  <CardTitle className="flex items-center gap-2 text-sm font-medium text-primary">
+                    <Zap className="h-4 w-4" />
                     Daily Credits
-                  </span>
-                  <span className="rounded-full bg-indigo-100 px-3 py-1 text-[10px] font-bold text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
-                    {currentUser.queue_credits} / 5
-                  </span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-8">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="text-6xl font-black text-slate-900 dark:text-slate-50 tracking-tighter">{currentUser.queue_credits}</div>
-                    <p className="mt-2 text-sm font-medium text-slate-600 dark:text-slate-400">credits remaining</p>
-                  </div>
-                  <div className="relative h-28 w-28">
-                    <svg className="h-28 w-28 -rotate-90">
-                      <circle cx="56" cy="56" r="46" stroke="currentColor" strokeWidth="10" className="text-slate-100 dark:text-slate-800" fill="none" />
-                      <circle cx="56" cy="56" r="46" stroke="currentColor" strokeWidth="10" className="text-indigo-600 dark:text-indigo-500" fill="none" strokeDasharray={`${(currentUser.queue_credits / 5) * 289} 289`} strokeLinecap="round" />
-                    </svg>
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="text-lg font-bold text-slate-900 dark:text-slate-50">
-                        {Math.round((currentUser.queue_credits / 5) * 100)}%
-                      </span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-end justify-between">
+                    <div>
+                      <div className="text-4xl font-bold tracking-tight">{currentUser.queue_credits}</div>
+                      <p className="text-xs text-muted-foreground">remaining today</p>
+                    </div>
+                    <div className="h-12 w-12">
+                      <svg className="h-full w-full -rotate-90" viewBox="0 0 36 36">
+                        <path className="text-primary/10" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" strokeWidth="4" />
+                        <path className="text-primary" strokeDasharray={`${(currentUser.queue_credits / 5) * 100}, 100`} d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" strokeWidth="4" />
+                      </svg>
                     </div>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
 
-            {/* Weekly Insights */}
-            <QueueInsights insights={insights} />
+              {/* Insights */}
+              <QueueInsights insights={insights} />
 
-            {/* How Credits Work */}
-            <Card className="overflow-hidden border-slate-200 bg-white shadow-lg dark:border-slate-800 dark:bg-slate-900">
-              <CardHeader className="border-b border-slate-100 dark:border-slate-800">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
-                    <svg className="h-4 w-4 text-slate-600 dark:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                  </div>
-                  How Credits Work
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4 p-6">
-                <div className="flex items-start gap-4 rounded-xl bg-indigo-50 p-4 dark:bg-indigo-950/30">
-                  <span className="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white dark:bg-indigo-500">
-                    5
-                  </span>
-                  <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                    You receive <span className="font-bold text-slate-900 dark:text-slate-100">5 credits</span> every day at midnight.
-                  </p>
-                </div>
-                <div className="flex items-start gap-4 rounded-xl bg-purple-50 p-4 dark:bg-purple-950/30">
-                  <span className="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-purple-600 text-xs font-bold text-white dark:bg-purple-500">
-                    1
-                  </span>
-                  <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                    Each queue joined consumes <span className="font-bold text-slate-900 dark:text-slate-100">1 credit</span>.
-                  </p>
-                </div>
-                <div className="flex items-start gap-4 rounded-xl bg-blue-50 p-4 dark:bg-blue-950/30">
-                  <span className="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white dark:bg-blue-500">
-                    <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                    </svg>
-                  </span>
-                  <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                    Unused credits do <span className="font-bold text-slate-900 dark:text-slate-100">not roll over</span> to the next day.
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
+              {/* Info Card */}
+              <Card className="bg-muted/30">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    System Rules
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3 text-xs text-muted-foreground">
+                  <p>• Credits refresh daily at midnight.</p>
+                  <p>• 1 Queue = 1 Credit.</p>
+                  <p>• Missing your turn marks you as No-Show.</p>
+                </CardContent>
+              </Card>
+            </div>
           </div>
-        </div>
-      </main>
-    </div>
+        </main>
+      </div>
+    </DashboardLoader>
   );
 }

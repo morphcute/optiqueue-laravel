@@ -54,3 +54,6 @@ Thumbs.db
 # Security
 # ===============================
 *.pem
+licenses.json
+scripts/issue-license.ts
+scripts/github-key-gen.ts

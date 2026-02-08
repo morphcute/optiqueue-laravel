@@ -86,6 +86,81 @@
   --sidebar-ring: 0.552 0.016 285.938;
 }
 
+/* ---------------- Color Themes ---------------- */
+
+/* Blue */
+.theme-blue {
+  --primary: 0.623 0.214 262.07;
+  --primary-foreground: 1 0 0;
+  --ring: 0.623 0.214 262.07;
+}
+.dark .theme-blue {
+  --primary: 0.623 0.214 262.07;
+  --primary-foreground: 1 0 0;
+  --ring: 0.623 0.214 262.07;
+}
+
+/* Green */
+.theme-green {
+  --primary: 0.627 0.194 149.21;
+  --primary-foreground: 1 0 0;
+  --ring: 0.627 0.194 149.21;
+}
+.dark .theme-green {
+  --primary: 0.627 0.194 149.21;
+  --primary-foreground: 1 0 0;
+  --ring: 0.627 0.194 149.21;
+}
+
+/* Orange */
+.theme-orange {
+  --primary: 0.646 0.222 41.116;
+  --primary-foreground: 1 0 0;
+  --ring: 0.646 0.222 41.116;
+}
+.dark .theme-orange {
+  --primary: 0.646 0.222 41.116;
+  --primary-foreground: 1 0 0;
+  --ring: 0.646 0.222 41.116;
+}
+
+/* Rose */
+.theme-rose {
+  --primary: 0.597 0.229 23.97;
+  --primary-foreground: 1 0 0;
+  --ring: 0.597 0.229 23.97;
+}
+.dark .theme-rose {
+  --primary: 0.597 0.229 23.97;
+  --primary-foreground: 1 0 0;
+  --ring: 0.597 0.229 23.97;
+}
+
+/* Yellow */
+.theme-yellow {
+  --primary: 0.75 0.18 85;
+  --primary-foreground: 0.1 0 0;
+  --ring: 0.75 0.18 85;
+}
+.dark .theme-yellow {
+  --primary: 0.75 0.18 85;
+  --primary-foreground: 0.1 0 0;
+  --ring: 0.75 0.18 85;
+}
+
+/* Violet */
+.theme-violet {
+  --primary: 0.558 0.288 302.32;
+  --primary-foreground: 1 0 0;
+  --ring: 0.558 0.288 302.32;
+}
+.dark .theme-violet {
+  --primary: 0.558 0.288 302.32;
+  --primary-foreground: 1 0 0;
+  --ring: 0.558 0.288 302.32;
+}
+
+
 /* ---------------- Base ---------------- */
 *, ::before, ::after {
   border-color: oklch(var(--border) / 1);
@@ -96,6 +171,21 @@ html, body { height: 100%; }
 body {
   background-color: oklch(var(--background) / 1);
   color: oklch(var(--foreground) / 1);
+}
+
+@keyframes display-news-marquee {
+  0% { transform: translateX(var(--marquee-start, 100%)); }
+  100% { transform: translateX(var(--marquee-end, -100%)); }
+}
+
+.display-marquee-track {
+  display: inline-flex;
+  min-width: max-content;
+  animation: display-news-marquee var(--marquee-duration, 18s) linear infinite;
+}
+
+.display-marquee:hover .display-marquee-track {
+  animation-play-state: paused;
 }
 
 /* Custom Scrollbar - Auto-hiding */

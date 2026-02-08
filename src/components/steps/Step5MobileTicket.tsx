@@ -3,6 +3,7 @@ import QRCode from "react-qr-code";
 import { Smartphone, Check, Zap } from "lucide-react";
 import { TicketData } from "@/types/ticket-page";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import type { LoginSettings } from "@/types/login-settings";
 
 interface Step5Props {
   ticketData: TicketData | null;
@@ -11,6 +12,7 @@ interface Step5Props {
   ticketUrl: string;
   qrScanned: boolean;
   onReset: () => void;
+  branding?: Pick<LoginSettings, "kioskBannerUrl" | "logoUrl" | "footerText">;
 }
 
 export default function Step5MobileTicket({
@@ -20,7 +22,16 @@ export default function Step5MobileTicket({
   ticketUrl,
   qrScanned,
   onReset,
+  branding,
 }: Step5Props) {
+  const bannerSrc =
+    branding?.kioskBannerUrl?.trim() ||
+    branding?.logoUrl?.trim() ||
+    "/assets/img/enverga-banner.png";
+  const footerText =
+    branding?.footerText ||
+    "© 2026 Manuel S. Enverga University Foundation - Candelaria Inc. All Rights Reserved.";
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-slate-100 to-slate-200 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 p-2 md:p-3 lg:p-6 flex items-center justify-center overflow-y-auto">
       <div className="w-full max-w-2xl lg:max-w-3xl xl:max-w-4xl mx-auto py-2">
@@ -44,7 +55,7 @@ export default function Step5MobileTicket({
           {/* University Banner - Much Smaller */}
           <div className="flex items-center justify-center mb-2 md:mb-3 lg:mb-5 pb-2 md:pb-3 lg:pb-5 border-b border-slate-300 dark:border-slate-700">
             <img 
-              src="/assets/img/enverga-banner.png" 
+              src={bannerSrc}
               alt="Manuel S. Enverga University Foundation - Candelaria Inc."
               className="w-full max-w-[280px] md:max-w-sm lg:max-w-xl h-auto"
             />
@@ -177,16 +188,8 @@ export default function Step5MobileTicket({
 
           {/* Footer - Ultra Compact */}
           <div className="text-center text-slate-500 dark:text-slate-400 text-[10px] md:text-xs space-y-0.5 pt-2 md:pt-3 border-t border-slate-300 dark:border-slate-600 px-2">
-            <div className="mb-1">
-              <p className="text-slate-500 dark:text-slate-400 text-[9px] md:text-[10px] mb-0.5">Developed by:</p>
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1">
-                <p className="text-red-600 dark:text-red-500 font-medium text-[10px] md:text-xs">Kim Lester Lubi Evangelista</p>
-                <span className="hidden sm:inline text-[10px]">•</span>
-                <p className="text-red-600 dark:text-red-500 font-medium text-[10px] md:text-xs">Ronnel Maala</p>
-              </div>
-            </div>
             <p className="text-[9px] md:text-[10px]">
-              © 2026 Manuel S. Enverga University Foundation - Candelaria Inc. All Rights Reserved.
+              {footerText}
             </p>
           </div>
         </div>

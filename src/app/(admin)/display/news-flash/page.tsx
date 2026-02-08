@@ -48,6 +48,24 @@ export default function NewsFlashPage() {
     fetchData();
   }, []);
 
+  const notifyQueueDisplays = () => {
+    try {
+      if ("BroadcastChannel" in window) {
+        const bc = new BroadcastChannel("optiqueue-newsflash");
+        bc.postMessage({ t: Date.now() });
+        bc.close();
+      }
+    } catch {
+      return;
+    }
+
+    try {
+      localStorage.setItem("optiqueue:newsflash:updated", String(Date.now()));
+    } catch {
+      return;
+    }
+  };
+
   const fetchData = async () => {
     try {
       const res = await fetch("/api/display/news-flash");
@@ -72,6 +90,7 @@ export default function NewsFlashPage() {
       });
       if (!res.ok) throw new Error("Failed to update");
       toast.success(enabled ? "Ticker enabled" : "Ticker disabled");
+      notifyQueueDisplays();
     } catch (error) {
       setGlobalEnabled(!enabled); // Revert
       toast.error("Failed to update status");
@@ -92,6 +111,7 @@ export default function NewsFlashPage() {
         setItems([newItem, ...items]);
         setNewItemText("");
         toast.success("News item added");
+        notifyQueueDisplays();
       } else {
         toast.error("Failed to add item");
       }
@@ -118,6 +138,7 @@ export default function NewsFlashPage() {
       if (updates.message) {
         toast.success("News item updated");
       }
+      notifyQueueDisplays();
     } catch (error) {
       setItems(oldItems); // Revert
       toast.error("Failed to update item");
@@ -151,6 +172,7 @@ export default function NewsFlashPage() {
       });
       if (!res.ok) throw new Error("Failed");
       toast.success("Item deleted");
+      notifyQueueDisplays();
     } catch (error) {
       setItems(oldItems);
       toast.error("Failed to delete item");

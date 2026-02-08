@@ -616,7 +616,7 @@ export function ChatSupport() {
             className="fixed bottom-0 right-0 z-50 flex h-[85vh] w-full flex-col overflow-hidden rounded-t-[2rem] border border-slate-200/50 bg-white/80 shadow-2xl shadow-indigo-500/20 backdrop-blur-2xl ring-1 ring-white/50 dark:border-slate-700/50 dark:bg-slate-900/80 dark:ring-slate-800/50 sm:bottom-6 sm:right-6 sm:h-[600px] sm:max-h-[80vh] sm:w-[380px] sm:rounded-[2rem]"
           >
             {/* Header */}
-            <div className="flex h-16 flex-shrink-0 items-center justify-between border-b border-slate-100/50 bg-white/50 px-5 backdrop-blur-md dark:border-slate-800/50 dark:bg-slate-900/50">
+            <div className="flex h-16 flex-shrink-0 items-center justify-between border-b bg-background/80 px-5 backdrop-blur-md">
               <div className="flex items-center gap-3">
                 {activeConversation || showNewChat ? (
                   <Button
@@ -626,21 +626,21 @@ export function ChatSupport() {
                       if (showNewChat) setShowNewChat(false);
                       else setActiveConversation(null);
                     }}
-                    className="h-8 w-8 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                    className="h-8 w-8 rounded-full"
                   >
                     <ArrowLeft className="h-4 w-4" />
                   </Button>
                 ) : (
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-indigo-500 to-violet-500 text-white shadow-lg shadow-indigo-500/30">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/20">
                     <MessageCircle className="h-5 w-5" />
                   </div>
                 )}
                 
                 <div className="flex flex-col">
-                  <span className="text-sm font-bold leading-tight text-slate-800 dark:text-slate-100">
+                  <span className="text-sm font-bold leading-tight text-foreground">
                     {activeConv ? (activeConv.service?.Name || "Support Chat") : showNewChat ? "New Ticket" : "Support"}
                   </span>
-                  <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                  <span className="text-[10px] font-medium text-muted-foreground">
                     {activeConv 
                       ? (isConversationClosed ? "Ticket Closed" : "We usually reply instantly") 
                       : "How can we help?"}
@@ -652,14 +652,14 @@ export function ChatSupport() {
                 variant="ghost"
                 size="icon"
                 onClick={() => setIsOpen(false)}
-                className="h-8 w-8 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300"
+                className="h-8 w-8 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <X className="h-5 w-5" />
               </Button>
             </div>
 
             {/* Content Area */}
-            <div className="relative flex flex-1 flex-col overflow-hidden bg-slate-50/50 dark:bg-slate-950/50">
+            <div className="relative flex flex-1 flex-col overflow-hidden bg-background">
               <AnimatePresence mode="wait">
                 {showNewChat ? (
                   // ================= NEW CHAT FORM =================
@@ -768,10 +768,10 @@ export function ChatSupport() {
                               
                               {!isStudent && isFirstInGroup && (
                                 <div className="mb-1 ml-1 flex items-center gap-2">
-                                  <div className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-tr from-indigo-500 to-violet-500 text-[10px] font-bold text-white shadow-sm">
+                                  <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground shadow-sm">
                                     {msg.sender?.Name?.charAt(0) || "?"}
                                   </div>
-                                  <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                                  <span className="text-[10px] font-medium text-muted-foreground">
                                     {msg.sender?.Name || "Staff"}
                                   </span>
                                 </div>
@@ -780,8 +780,8 @@ export function ChatSupport() {
                               <div
                                 className={`relative w-full rounded-2xl px-4 py-3 shadow-sm transition-all duration-200 ${
                                   isStudent
-                                    ? "bg-gradient-to-br from-indigo-600 to-indigo-700 text-white rounded-br-sm shadow-indigo-500/10 pr-10"
-                                    : "bg-white text-slate-800 dark:bg-slate-800 dark:text-slate-100 rounded-bl-sm border border-slate-100 dark:border-slate-700 shadow-slate-200/50 pl-10"
+                                    ? "bg-primary text-primary-foreground rounded-br-sm pr-10"
+                                    : "bg-card text-card-foreground border border-border rounded-bl-sm pl-10"
                                 }`}
                               >
                                 {/* Attachments */}
@@ -799,7 +799,7 @@ export function ChatSupport() {
                                         ) : att.type === "voice" ? (
                                           <VoiceMessage src={att.url} isSender={isStudent} />
                                         ) : (
-                                          <a href={att.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded bg-black/10 p-2 text-xs hover:bg-black/20">
+                                          <a href={att.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded bg-background/10 p-2 text-xs hover:bg-background/20">
                                             <FileIcon className="h-4 w-4" />
                                             <span className="truncate">{att.name}</span>
                                           </a>
@@ -815,10 +815,10 @@ export function ChatSupport() {
                                   </p>
                                 )}
                                 
-                                <div className={`mt-1.5 flex items-center gap-1.5 text-[10px] ${isStudent ? "text-indigo-200" : "text-slate-400"}`}>
+                                <div className={`mt-1.5 flex items-center gap-1.5 text-[10px] ${isStudent ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
                                   <span>{formatTime(msg.createdAt)}</span>
                                   {isStudent && (
-                                    msg.isRead ? <span className="text-white font-bold">Read</span> : <CheckCheck className="h-3 w-3" />
+                                    msg.isRead ? <span className="font-bold">Read</span> : <CheckCheck className="h-3 w-3" />
                                   )}
                                 </div>
 

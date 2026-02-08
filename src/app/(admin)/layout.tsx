@@ -3,6 +3,7 @@ import { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { getCurrentQueueUser } from "@/lib/auth";
 import AdminLayoutClient from "./layout.client";
+import { ActivationGuard } from "@/components/activation/ActivationGuard";
 
 export const dynamic = "force-dynamic";
 
@@ -33,5 +34,9 @@ export default async function AdminLayout({
     redirect("/");
   }
 
-  return <AdminLayoutClient currentUser={currentUser}>{children}</AdminLayoutClient>;
+  return (
+    <ActivationGuard>
+      <AdminLayoutClient currentUser={currentUser}>{children}</AdminLayoutClient>
+    </ActivationGuard>
+  );
 } 

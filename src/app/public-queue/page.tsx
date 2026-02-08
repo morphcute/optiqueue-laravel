@@ -14,6 +14,8 @@ import {
   VolumeX,
   Sparkles,
   Clock,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 interface ServiceQueue {
@@ -51,6 +53,10 @@ export default function PublicQueuePage() {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [selectedDepartmentId, setSelectedDepartmentId] =
     useState<number | null>(null);
+  const [selectedServiceId, setSelectedServiceId] = useState<number | null>(
+    null,
+  );
+  const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -68,8 +74,15 @@ export default function PublicQueuePage() {
   const audioInitializedRef = useRef(false);
   const audioContextRef = useRef<AudioContext | null>(null);
 
+  const ITEMS_PER_PAGE = 10;
+
   const selectedDepartment =
     departments.find((d) => d.departmentId === selectedDepartmentId) || null;
+
+  const selectedService =
+    selectedDepartment?.services.find(
+      (s) => s.serviceId === selectedServiceId,
+    ) || null;
 
   // CLOCK
   useEffect(() => {
@@ -81,6 +94,7 @@ export default function PublicQueuePage() {
           minute: "2-digit",
           second: "2-digit",
           hour12: true,
+          
         }),
       );
     };
@@ -318,13 +332,25 @@ export default function PublicQueuePage() {
 
   const handleDepartmentSelect = (deptId: number) => {
     setSelectedDepartmentId(deptId);
+    setSelectedServiceId(null);
+    setCurrentPage(1);
     setMenuOpen(false);
     resetAnnouncements();
   };
 
+  const handleServiceSelect = (serviceId: number) => {
+    setSelectedServiceId(serviceId);
+    setCurrentPage(1);
+  };
+
   const handleBack = () => {
-    setSelectedDepartmentId(null);
-    resetAnnouncements();
+    if (selectedServiceId) {
+      setSelectedServiceId(null);
+      setCurrentPage(1);
+    } else {
+      setSelectedDepartmentId(null);
+      resetAnnouncements();
+    }
   };
 
   const handleAudioToggle = () => {
@@ -360,6 +386,18 @@ export default function PublicQueuePage() {
       </div>
     );
   }
+
+  // Pagination Logic
+  const totalPages = selectedService
+    ? Math.ceil(selectedService.waitingTickets.length / ITEMS_PER_PAGE)
+    : 0;
+
+  const currentTickets = selectedService
+    ? selectedService.waitingTickets.slice(
+        (currentPage - 1) * ITEMS_PER_PAGE,
+        currentPage * ITEMS_PER_PAGE,
+      )
+    : [];
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 dark:bg-gradient-to-br dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950 dark:text-slate-50">
@@ -471,9 +509,11 @@ export default function PublicQueuePage() {
 
               <div className="min-w-0 flex-1">
                 <h1 className="truncate text-sm font-semibold text-slate-900 dark:text-slate-50">
-                  {selectedDepartment
-                    ? selectedDepartment.departmentName
-                    : "Queue Display"}
+                  {selectedService
+                    ? selectedService.serviceName
+                    : selectedDepartment
+                      ? selectedDepartment.departmentName
+                      : "Queue Display"}
                 </h1>
                 <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">
                   Manuel S. Enverga University Foundation
@@ -529,24 +569,23 @@ export default function PublicQueuePage() {
         </div>
 
         {menuOpen && !selectedDepartment && (
-  <div className="absolute left-0 right-0 top-full z-50 border-b border-slate-200 bg-white/90 backdrop-blur-sm shadow-lg dark:border-slate-800 dark:bg-slate-950/95">
-    <div className="mx-auto max-w-md px-4 py-2 lg:max-w-7xl">
-      <a
-        href="/student/dashboard"
-        className="flex w-full items-center gap-3 rounded-xl bg-white px-4 py-3 text-left text-sm text-slate-800 shadow-sm transition hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
-      >
-        <Home className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-        <div>
-          <p className="font-semibold">Student Dashboard</p>
-          <p className="text-[10px] text-slate-500 dark:text-slate-400">
-            Return to student dashboard
-          </p>
-        </div>
-      </a>
-    </div>
-  </div>
-)}
-
+          <div className="absolute left-0 right-0 top-full z-50 border-b border-slate-200 bg-white/90 backdrop-blur-sm shadow-lg dark:border-slate-800 dark:bg-slate-950/95">
+            <div className="mx-auto max-w-md px-4 py-2 lg:max-w-7xl">
+              <a
+                href="/student/dashboard"
+                className="flex w-full items-center gap-3 rounded-xl bg-white px-4 py-3 text-left text-sm text-slate-800 shadow-sm transition hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+              >
+                <Home className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                <div>
+                  <p className="font-semibold">Student Dashboard</p>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                    Return to student dashboard
+                  </p>
+                </div>
+              </a>
+            </div>
+          </div>
+        )}
       </header>
 
       {/* MAIN */}
@@ -599,7 +638,9 @@ export default function PublicQueuePage() {
                           </h3>
                           <p className="text-[10px] text-slate-500 lg:text-sm dark:text-slate-400">
                             {dept.services.length}{" "}
-                            {dept.services.length === 1 ? "Service" : "Services"}
+                            {dept.services.length === 1
+                              ? "Service"
+                              : "Services"}
                           </p>
                         </div>
                       </div>
@@ -623,7 +664,7 @@ export default function PublicQueuePage() {
                 })}
               </div>
             </div>
-          ) : (
+          ) : !selectedService ? (
             <div>
               <div className="mb-4 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm lg:mb-6 lg:rounded-3xl lg:px-6 lg:py-5 dark:border-slate-800 dark:bg-slate-900">
                 <p className="mb-0.5 text-[10px] text-slate-500 lg:mb-1 lg:text-xs dark:text-slate-400">
@@ -659,9 +700,11 @@ export default function PublicQueuePage() {
 
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6 xl:grid-cols-3">
                 {selectedDepartment.services.map((service) => (
-                  <div
+                  <button
                     key={service.serviceId}
-                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:rounded-3xl lg:p-6 dark:border-slate-800 dark:bg-slate-900"
+                    onClick={() => handleServiceSelect(service.serviceId)}
+                    className="w-full rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-all hover:border-indigo-300 hover:shadow-md lg:rounded-3xl lg:p-6 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-700"
+                    type="button"
                   >
                     <div className="mb-3 border-b border-slate-200 pb-3 lg:mb-4 lg:pb-4 dark:border-slate-800">
                       <h3 className="mb-2 text-base font-bold text-slate-900 lg:text-xl dark:text-slate-100">
@@ -691,7 +734,11 @@ export default function PublicQueuePage() {
                             initial={{ scale: 0.8, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
                             exit={{ scale: 0.8, opacity: 0 }}
-                            transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                            transition={{
+                              type: "spring",
+                              stiffness: 300,
+                              damping: 20,
+                            }}
                             className="rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 px-3 py-2.5 text-center shadow-lg shadow-emerald-500/20 lg:rounded-2xl lg:px-4 lg:py-4"
                           >
                             <p className="text-2xl font-black tracking-wider text-white lg:text-4xl">
@@ -719,18 +766,20 @@ export default function PublicQueuePage() {
                       </p>
                       {service.waitingTickets.length > 0 ? (
                         <div className="flex flex-wrap gap-1.5 lg:gap-2">
-                          {service.waitingTickets.slice(0, 6).map((ticket, idx) => (
-                            <span
-                              key={`${service.serviceId}-${ticket}-${idx}`}
-                              className={`rounded-lg px-2.5 py-1 text-xs font-bold lg:rounded-xl lg:px-3 lg:py-1.5 lg:text-sm ${
-                                idx === 0
-                                  ? "border border-amber-200 bg-amber-100 text-amber-700 shadow-sm ring-2 ring-amber-500/20 dark:border-amber-900/40 dark:bg-amber-950/40 dark:text-amber-300"
-                                  : "border border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
-                              }`}
-                            >
-                              {ticket}
-                            </span>
-                          ))}
+                          {service.waitingTickets
+                            .slice(0, 6)
+                            .map((ticket, idx) => (
+                              <span
+                                key={`${service.serviceId}-${ticket}-${idx}`}
+                                className={`rounded-lg px-2.5 py-1 text-xs font-bold lg:rounded-xl lg:px-3 lg:py-1.5 lg:text-sm ${
+                                  idx === 0
+                                    ? "border border-amber-200 bg-amber-100 text-amber-700 shadow-sm ring-2 ring-amber-500/20 dark:border-amber-900/40 dark:bg-amber-950/40 dark:text-amber-300"
+                                    : "border border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                                }`}
+                              >
+                                {ticket}
+                              </span>
+                            ))}
                           {service.waitingTickets.length > 6 && (
                             <span className="rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-500 lg:rounded-xl lg:px-3 lg:py-1.5 lg:text-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
                               +{service.waitingTickets.length - 6}
@@ -743,8 +792,159 @@ export default function PublicQueuePage() {
                         </p>
                       )}
                     </div>
-                  </div>
+                  </button>
                 ))}
+              </div>
+            </div>
+          ) : (
+            /* SERVICE DETAIL VIEW */
+            <div className="space-y-6 lg:space-y-8">
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:rounded-3xl lg:p-8 dark:border-slate-800 dark:bg-slate-900">
+                <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+                  <div>
+                    <h2 className="text-2xl font-bold text-slate-900 lg:text-4xl dark:text-slate-100">
+                      {selectedService.serviceName}
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-500 lg:text-base dark:text-slate-400">
+                      Detailed queue status and ticket list
+                    </p>
+                  </div>
+                  <div className="flex gap-4">
+                    <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
+                      <CheckCircle2 className="h-5 w-5 lg:h-6 lg:w-6" />
+                      <div className="text-sm lg:text-base">
+                        <p className="font-bold">{selectedService.totalServed}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-500">
+                          Served
+                        </p>
+                      </div>
+                    </div>
+                    <div className="h-10 w-px bg-slate-200 dark:bg-slate-800" />
+                    <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+                      <Users className="h-5 w-5 lg:h-6 lg:w-6" />
+                      <div className="text-sm lg:text-base">
+                        <p className="font-bold">
+                          {selectedService.totalWaiting}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-500">
+                          Waiting
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-6 lg:grid-cols-2">
+                {/* NOW SERVING - LARGE */}
+                <div className="flex flex-col rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50 to-white p-6 shadow-sm lg:rounded-3xl lg:p-8 dark:border-indigo-900/40 dark:from-indigo-950/20 dark:to-slate-900">
+                  <h3 className="mb-4 text-sm font-bold uppercase tracking-wider text-indigo-600 lg:text-base dark:text-indigo-400">
+                    Now Serving
+                  </h3>
+                  <div className="flex flex-1 items-center justify-center py-4">
+                    <AnimatePresence mode="wait">
+                      {selectedService.nowServing ? (
+                        <motion.div
+                          key={selectedService.nowServing}
+                          initial={{ scale: 0.8, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          exit={{ scale: 0.8, opacity: 0 }}
+                          className="w-full text-center"
+                        >
+                          <div className="mx-auto inline-block rounded-2xl bg-gradient-to-br from-indigo-600 to-purple-700 px-8 py-6 shadow-xl shadow-indigo-500/20 lg:rounded-3xl lg:px-12 lg:py-10">
+                            <p className="text-5xl font-black tracking-widest text-white lg:text-7xl">
+                              {selectedService.nowServing}
+                            </p>
+                          </div>
+                          <p className="mt-4 animate-pulse text-sm font-medium text-indigo-600 dark:text-indigo-400">
+                            Please proceed to the counter
+                          </p>
+                        </motion.div>
+                      ) : (
+                        <div className="text-center">
+                          <p className="text-lg font-medium text-slate-400 dark:text-slate-500">
+                            Waiting for next ticket...
+                          </p>
+                        </div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </div>
+
+                {/* WAITING LIST */}
+                <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:rounded-3xl lg:p-8 dark:border-slate-800 dark:bg-slate-900">
+                  <h3 className="mb-4 text-sm font-bold uppercase tracking-wider text-slate-500 lg:text-base dark:text-slate-500">
+                    Waiting List
+                  </h3>
+
+                  {currentTickets.length > 0 ? (
+                    <div className="flex-1">
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:gap-4">
+                        {currentTickets.map((ticket, idx) => (
+                          <div
+                            key={ticket}
+                            className={`flex items-center justify-between rounded-xl border px-4 py-3 ${
+                              idx === 0 && currentPage === 1
+                                ? "border-amber-200 bg-amber-50 dark:border-amber-900/40 dark:bg-amber-950/20"
+                                : "border-slate-100 bg-slate-50 dark:border-slate-800 dark:bg-slate-900/50"
+                            }`}
+                          >
+                            <span
+                              className={`text-lg font-bold ${
+                                idx === 0 && currentPage === 1
+                                  ? "text-amber-700 dark:text-amber-400"
+                                  : "text-slate-700 dark:text-slate-300"
+                              }`}
+                            >
+                              {ticket}
+                            </span>
+                            {idx === 0 && currentPage === 1 && (
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700 dark:bg-amber-900/40 dark:text-amber-400">
+                                Next
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-1 items-center justify-center py-12 text-center">
+                      <div>
+                        <Users className="mx-auto mb-3 h-10 w-10 text-slate-300 dark:text-slate-700" />
+                        <p className="text-slate-500 dark:text-slate-400">
+                          No tickets in queue
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Pagination */}
+                  {totalPages > 1 && (
+                    <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4 dark:border-slate-800">
+                      <button
+                        onClick={() =>
+                          setCurrentPage((p) => Math.max(1, p - 1))
+                        }
+                        disabled={currentPage === 1}
+                        className="flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
+                      >
+                        <ChevronLeft className="h-5 w-5" />
+                      </button>
+                      <span className="text-sm font-medium text-slate-600 dark:text-slate-400">
+                        Page {currentPage} of {totalPages}
+                      </span>
+                      <button
+                        onClick={() =>
+                          setCurrentPage((p) => Math.min(totalPages, p + 1))
+                        }
+                        disabled={currentPage === totalPages}
+                        className="flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
+                      >
+                        <ChevronRight className="h-5 w-5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           )}
@@ -765,13 +965,10 @@ export default function PublicQueuePage() {
             <h3 className="mb-0.5 text-sm font-bold text-indigo-600 lg:mb-1 lg:text-lg dark:text-indigo-400">
               OptiQueue
             </h3>
-            <p className="text-[10px] text-slate-600 lg:text-sm dark:text-slate-400">
-              Optimize Your Flow
-            </p>
           </div>
           <div className="border-t border-slate-200 pt-2 lg:pt-3 dark:border-slate-800">
             <p className="text-[9px] text-slate-500 lg:text-xs dark:text-slate-500">
-              Created by{" "}
+              Devs:{" "}
               <span className="font-semibold text-slate-700 dark:text-slate-400">
                 Kim Lester Lubi Evangelista
               </span>

@@ -2,6 +2,7 @@
 import { Printer, ChevronLeft, Clock, Users } from "lucide-react";
 import { TicketData } from "@/types/ticket-page";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import type { LoginSettings } from "@/types/login-settings";
 
 interface Step4Props {
   ticketData: TicketData;
@@ -12,6 +13,15 @@ interface Step4Props {
   isMounted: boolean;
   onPrint: () => void;
   onReset: () => void;
+  branding?: Pick<
+    LoginSettings,
+    | "logoUrl"
+    | "kioskBannerUrl"
+    | "ticketHeaderLine1"
+    | "ticketHeaderLine2"
+    | "publicQueueUrl"
+    | "footerText"
+  >;
 }
 
 export default function Step4PrintTicket({
@@ -23,7 +33,19 @@ export default function Step4PrintTicket({
   isMounted,
   onPrint,
   onReset,
+  branding,
 }: Step4Props) {
+  const bannerSrc =
+    branding?.kioskBannerUrl?.trim() ||
+    branding?.logoUrl?.trim() ||
+    "/assets/img/enverga-banner.png";
+  const headerLine1 = branding?.ticketHeaderLine1 || "MANUEL S. ENVERGA UNIVERSITY";
+  const headerLine2 = branding?.ticketHeaderLine2 || "FOUNDATION - CANDELARIA INC.";
+  const publicQueueUrl = branding?.publicQueueUrl || "optiqueue.online/public-queue";
+  const footerText =
+    branding?.footerText ||
+    "© 2026 Manuel S. Enverga University Foundation - Candelaria Inc. All Rights Reserved.";
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-slate-100 to-slate-200 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 p-4 sm:p-6 lg:p-8 flex items-center justify-center">
       <div className="w-full max-w-4xl mx-auto">
@@ -53,7 +75,7 @@ export default function Step4PrintTicket({
           {/* University Banner */}
           <div className="flex items-center justify-center mb-4 sm:mb-6 lg:mb-8 pb-4 sm:pb-6 lg:pb-8 border-b border-slate-300 dark:border-slate-700 w-full max-w-2xl">
             <img 
-              src="/assets/img/enverga-banner.png" 
+              src={bannerSrc}
               alt="Manuel S. Enverga University Foundation - Candelaria Inc."
               className="w-full h-auto"
             />
@@ -115,16 +137,8 @@ export default function Step4PrintTicket({
 
           {/* Footer */}
           <div className="text-center text-slate-500 dark:text-slate-400 text-xs space-y-1 pt-4 border-t border-slate-300 dark:border-slate-700 px-4 w-full max-w-2xl">
-            <div className="mb-2">
-              <p className="text-slate-500 dark:text-slate-400 text-xs mb-1">Developed by:</p>
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2">
-                <p className="text-red-600 dark:text-red-400 font-medium">Kim Lester Lubi Evangelista</p>
-                <span className="hidden sm:inline">•</span>
-                <p className="text-red-600 dark:text-red-400 font-medium">Ronnel Maala</p>
-              </div>
-            </div>
             <p className="text-xs">
-              © 2026 Manuel S. Enverga University Foundation - Candelaria Inc. All Rights Reserved.
+              {footerText}
             </p>
           </div>
         </div>
@@ -146,9 +160,9 @@ export default function Step4PrintTicket({
               }}
             />
             <div style={{ fontSize: "10px", fontWeight: 700 }}>
-              MANUEL S. ENVERGA UNIVERSITY FOUNDATION
+              {headerLine1}
             </div>
-            <div style={{ fontSize: "8px" }}>CANDELARIA INC.</div>
+            <div style={{ fontSize: "8px", fontWeight: 700 }}>{headerLine2}</div>
           </div>
 
           <div
@@ -208,7 +222,7 @@ export default function Step4PrintTicket({
     Track your queue online:
   </div>
   <div style={{ fontSize: "8px", fontWeight: 700 }}>
-    optiqueue.online/public-queue
+    {publicQueueUrl}
   </div>
 </div>
         </div>

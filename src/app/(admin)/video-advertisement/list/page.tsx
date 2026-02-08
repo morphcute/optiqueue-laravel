@@ -179,10 +179,10 @@ export default function VideoListPage() {
   const loopVideos = videos.filter((v) => v.isLoop);
 
   return (
-    <div className="w-full min-h-screen bg-background">
+    <div className="w-full">
       <Toaster position="top-center" />
 
-      <div className="mx-auto w-full max-w-7xl px-3 sm:px-4 lg:px-6 py-4 sm:py-6 space-y-6">
+      <div className="w-full space-y-6">
         {/* Header with Add Button */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>

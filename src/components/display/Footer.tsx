@@ -1,7 +1,7 @@
 "use client";
 
 import { Terminal, Megaphone } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
 interface FooterProps {
   variant?: "red" | "purple" | "slate";
@@ -13,11 +13,41 @@ interface NewsItem {
   active: boolean;
 }
 
-const REPEAT_COUNT = 8; // Number of copies to ensure seamless loop even on wide screens
+type DisplayBranding = {
+  footerText?: string;
+};
+
+const MARQUEE_DUPLICATES = 1;
 
 export default function Footer({ variant = "red" }: FooterProps) {
   const [newsItems, setNewsItems] = useState<string[]>([]);
   const [enabled, setEnabled] = useState(false);
+  const [branding, setBranding] = useState<DisplayBranding | null>(null);
+
+  const marqueeContainerRef = useRef<HTMLDivElement | null>(null);
+  const marqueeTrackRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const res = await fetch("/api/settings/login");
+        if (!res.ok) return;
+        const data = (await res.json()) as DisplayBranding;
+        if (!cancelled) setBranding(data);
+      } catch {
+        return;
+      }
+    }
+
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const footerText = branding?.footerText || "© 2026 MSEUF - Candelaria Inc.";
 
   useEffect(() => {
     const fetchNews = async () => {
@@ -44,9 +74,54 @@ export default function Footer({ variant = "red" }: FooterProps) {
     };
 
     fetchNews();
-    // Refresh every minute to keep updated without refresh
-    const interval = setInterval(fetchNews, 60000);
-    return () => clearInterval(interval);
+    const interval = setInterval(fetchNews, 10000);
+    window.addEventListener("focus", fetchNews);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", fetchNews);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onSync = () => {
+      void (async () => {
+        try {
+          const res = await fetch("/api/display/news-flash", { cache: "no-store" });
+          if (!res.ok) return;
+          const data = await res.json();
+          setEnabled(data.enabled);
+          if (data.items && Array.isArray(data.items)) {
+            const activeItems = data.items
+              .filter((item: NewsItem) => item.active)
+              .map((item: NewsItem) => item.message);
+            setNewsItems(activeItems);
+          } else {
+            setNewsItems([]);
+          }
+        } catch {
+          return;
+        }
+      })();
+    };
+
+    let bc: BroadcastChannel | null = null;
+    if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+      bc = new BroadcastChannel("optiqueue-newsflash");
+      bc.addEventListener("message", onSync);
+    }
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "optiqueue:newsflash:updated") onSync();
+    };
+    window.addEventListener("storage", onStorage);
+
+    return () => {
+      if (bc) {
+        bc.removeEventListener("message", onSync);
+        bc.close();
+      }
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
 
   const gradients = {
@@ -61,51 +136,67 @@ export default function Footer({ variant = "red" }: FooterProps) {
     slate: "border-t-4 border-slate-700",
   };
 
-  // Calculate duration based on content length to maintain consistent speed
-  // Base speed + variable component
   const totalChars = newsItems.join("").length;
-  const duration = totalChars 
-    ? Math.max(10, totalChars * 0.2) 
-    : 15;
+  const duration = totalChars ? Math.min(45, Math.max(12, totalChars * 0.12)) : 18;
+  const marqueeStyle: CSSProperties = {
+    ["--marquee-duration" as any]: `${duration}s`,
+  };
+
+  useLayoutEffect(() => {
+    if (!enabled || newsItems.length === 0) return;
+    const container = marqueeContainerRef.current;
+    const track = marqueeTrackRef.current;
+    if (!container || !track) return;
+
+    const apply = () => {
+      const containerWidth = container.clientWidth;
+      const trackWidth = track.scrollWidth;
+      const startPx = containerWidth;
+      const endPx = -trackWidth;
+      const distance = startPx - endPx;
+
+      const pxPerSecond = 80;
+      const durationSeconds = Math.min(60, Math.max(10, distance / pxPerSecond));
+
+      track.style.setProperty("--marquee-start", `${startPx}px`);
+      track.style.setProperty("--marquee-end", `${endPx}px`);
+      track.style.setProperty("--marquee-duration", `${durationSeconds}s`);
+    };
+
+    apply();
+    const onResize = () => apply();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [enabled, newsItems]);
 
   return (
     <div
       className={`flex-shrink-0 ${borders[variant]} bg-gradient-to-r ${gradients[variant]} py-3 text-center text-white shadow-[0_-5px_15px_rgba(0,0,0,0.3)] z-40 relative overflow-hidden`}
     >
-      <style jsx global>{`
-        @keyframes marquee-infinite {
-          0% { transform: translateX(0); }
-          100% { transform: translateX(-${100 / REPEAT_COUNT}%); }
-        }
-        .animate-marquee-infinite {
-          animation: marquee-infinite ${duration}s linear infinite;
-        }
-        /* Pause on hover for readability */
-        .animate-marquee-infinite:hover {
-          animation-play-state: paused;
-        }
-      `}</style>
-
       <div className="flex flex-col md:flex-row items-center justify-between px-6 gap-2 h-full">
         {/* Left: Copyright */}
         <div className="flex items-center gap-2 text-xs font-bold opacity-70 uppercase tracking-widest flex-shrink-0 z-10">
-          <span>© 2026 MSEUF - Candelaria Inc.</span>
+          <span>{footerText}</span>
         </div>
 
         {/* Center: News Flash or System Status */}
         <div className="flex-1 flex justify-center items-center overflow-hidden px-4 w-full h-8 relative">
           {enabled && newsItems.length > 0 ? (
-            <div className="w-full h-full overflow-hidden flex items-center relative mask-linear-fade">
-              <div className="animate-marquee-infinite flex whitespace-nowrap will-change-transform">
-                {Array.from({ length: REPEAT_COUNT }).map((_, i) => (
-                  <div key={i} className="flex items-center">
+            <div
+              ref={marqueeContainerRef}
+              className="display-marquee w-full h-full overflow-hidden flex items-center relative mask-linear-fade"
+            >
+              <div
+                className="display-marquee-track flex whitespace-nowrap will-change-transform"
+                style={marqueeStyle}
+                ref={marqueeTrackRef}
+              >
+                {Array.from({ length: MARQUEE_DUPLICATES }).map((_, dupIdx) => (
+                  <div key={dupIdx} className="flex items-center">
                     {newsItems.map((item, idx) => (
-                      <div key={idx} className="flex items-center">
+                      <div key={`${dupIdx}-${idx}`} className="flex items-center">
                         <Megaphone className="w-4 h-4 mr-3 text-yellow-300" />
-                        <span className="text-sm font-medium text-yellow-300">
-                          {item}
-                        </span>
-                        {/* Divider with lots of spacing */}
+                        <span className="text-sm font-medium text-yellow-300">{item}</span>
                         <span className="mx-12 text-yellow-300/50">|</span>
                       </div>
                     ))}

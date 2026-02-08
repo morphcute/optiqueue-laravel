@@ -43,6 +43,7 @@ model User {
   studentTickets StudentTicket[] @relation("StudentTickets")
   callerLogs     CallLog[]       @relation("CallerLogs")
   answererLogs   CallLog[]       @relation("AnswererLogs")
+  userLogs       UserLog[]       @relation("UserLogs")
 
   // Chat relations
   studentChats     ChatConversation[] @relation("StudentChats")
@@ -51,6 +52,21 @@ model User {
 
   @@index([last_credit_reset])
   @@map("users")
+}
+
+model UserLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation("UserLogs", fields: [userId], references: [UserID], onDelete: Cascade)
+  action    String   // e.g., "LOGIN", "LOGOUT", "CALL_TICKET", "UPDATE_PROFILE"
+  details   String?  // JSON string or description
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("user_logs")
 }
 
 model Customer {
@@ -229,7 +245,11 @@ model Session {
 
 model LoginSettings {
   id              Int      @id @default(1)
+  logoUrl         String?
+  kioskBannerUrl  String?
+  faviconUrl      String?
   title           String   @default("Welcome to OptiQueue")
+  welcomeTitle    String?
   description     String   @default("Sign in to manage queues, counters, and analytics.")
   backgroundUrl   String   @default("https://images.pexels.com/photos/1181400/pexels-photo-1181400.jpeg")
   bannerText      String   @default("Smart, real-time queuing for modern schools.")
@@ -250,6 +270,98 @@ model LoginSettings {
   newsFlashEnabled Boolean  @default(true)
   primaryColor    String   @default("#3b82f6")
   accentColor     String   @default("#10b981")
+
+  // Branding
+  systemName        String   @default("OptiQueue")
+  institutionName   String   @default("Manuel S. Enverga University Foundation")
+  institutionSubName String  @default("Candelaria Inc.")
+  
+  // Ticket Page Settings
+  ticketPageHeading String   @default("Get Your Queue Ticket")
+  ticketPageMessage String   @default("Please select your service and wait for your number.")
+  ticketPageInstruction1 String @default("Scan QR code to track on mobile")
+  ticketPageInstruction2 String @default("Listen for your number announcement")
+  ticketPageInstruction3 String @default("Proceed to counter when called")
+
+  // Ticket Print Settings
+  ticketHeaderLine1 String @default("MANUEL S. ENVERGA UNIVERSITY")
+  ticketHeaderLine2 String @default("FOUNDATION")
+  ticketHeaderLine3 String @default("CANDELARIA INC")
+  publicQueueUrl    String @default("optiqueue.online/public-queue")
+
+  // Kiosk Settings
+  kioskTitle          String @default("OptiQueue - Optimize Your Flow")
+  kioskWelcomeText    String @default("Welcome to the Queue System.")
+  kioskWelcomeSubtext String @default("We are committed to providing efficient and courteous service.")
+  kioskSubheader      String @default("Select a department to proceed")
+  kioskHeaderTitle    String @default("Queue Kiosk")
+  kioskFooterMessage  String @default("Please wait for your number to be called")
+  
+  // Kiosk Step 1 (Department)
+  kioskStep1LoadingText      String @default("Loading departments...")
+  kioskStep1NoDeptsText      String @default("No departments available")
+  kioskStep1DevelopedByLabel String @default("Developed by")
+  kioskStep1RightsReservedText String @default("All rights reserved.")
+
+  // Kiosk Step 2 (Services)
+  kioskStep2Header           String @default("Select Service")
+  kioskStep2Subheader        String @default("Please choose the service you need")
+  kioskStep2LoadingText      String @default("Loading services...")
+  kioskStep2NoServicesText   String @default("No services available")
+  kioskStep2ButtonBack       String @default("Back")
+  kioskStep2DepartmentLabel  String @default("Department")
+
+  // Kiosk Step 3 (Confirmation)
+  kioskStep3Header           String @default("Confirm Selection")
+  kioskStep3Subheader        String @default("Please review your choice")
+  kioskStep3QueueIn          String @default("Queueing in")
+  kioskStep3Note             String @default("Note")
+  kioskStep3PositionNote     String @default("Your position in line will be determined after confirmation.")
+  kioskStep3JoinQueue        String @default("Join Queue")
+  kioskStep3ButtonBack       String @default("Back")
+  kioskStep3PrintTitle       String @default("Get Printed Ticket")
+  kioskStep3PrintDesc        String @default("Get a physical ticket from the machine")
+  kioskStep3MobileTitle      String @default("Get Mobile Ticket")
+  kioskStep3MobileDesc       String @default("Scan QR code to track on your phone")
+
+  // Kiosk Step 4 (Mobile Option)
+  kioskStep4Header           String @default("Scan QR Code")
+  kioskStep4Subheader        String @default("Use your phone camera to scan")
+  kioskStep4Note             String @default("This will open your ticket status on your phone browser.")
+  kioskStep4DeptLabel        String @default("Department")
+  kioskStep4ServiceLabel     String @default("Service")
+  kioskStep4TicketLabel      String @default("Ticket")
+  kioskStep4AheadLabel       String @default("People Ahead")
+  kioskStep4ButtonPrint      String @default("Print Ticket Instead")
+  kioskStep4ButtonNew        String @default("New Transaction")
+
+  // Kiosk Step 5 (Print Option)
+  kioskStep5HeaderScan       String @default("Printing Ticket...")
+  kioskStep5SubheaderScan    String @default("Please wait while we print your ticket")
+  kioskStep5HeaderDone       String @default("Ticket Printed!")
+  kioskStep5SubheaderDone    String @default("Please take your ticket below")
+  kioskStep5StatusSuccess    String @default("Success!")
+  kioskStep5StatusSuccessDesc String @default("Your ticket has been printed successfully.")
+  kioskStep5StatusWaiting    String @default("Processing...")
+  kioskStep5StatusWaitingDesc String @default("Sending to printer...")
+  kioskStep5LabelTicket      String @default("Ticket Number")
+  kioskStep5LabelService     String @default("Service")
+  kioskStep5LabelDept        String @default("Department")
+  kioskStep5LabelPosition    String @default("Position")
+  kioskStep5LabelAhead       String @default("People Ahead")
+  kioskStep5Note             String @default("Please proceed to the waiting area.")
+  kioskStep5ButtonCopy       String @default("Print Another Copy")
+  kioskStep5ButtonCancel     String @default("Close")
+  kioskStep5GeneratedTitle   String @default("Ticket Generated")
+  
+  // Kiosk Printable Ticket
+  kioskPrintableWaitingLabel String @default("Waiting")
+  kioskPrintableTrackLabel   String @default("Track your status")
+  kioskPrintablePositionLabel String @default("Your Position")
+  
+  // Credits & Limits
+  developerCredits  String @default("Developed by: IT Department")
+
   updatedAt       DateTime @updatedAt
 
   @@map("login_settings")
@@ -486,4 +598,37 @@ model NewsFlashItem {
   createdAt DateTime @default(now())
 
   @@map("news_flash_items")
+}
+
+// ============================================
+// LICENSE SYSTEM
+// ============================================
+
+model License {
+  id          Int      @id @default(autoincrement())
+  key         String   @unique
+  clientName  String
+  email       String?
+  planType    String   @default("TRIAL") // TRIAL, MONTHLY, YEARLY
+  isActive    Boolean  @default(true)
+  activatedAt DateTime @default(now())
+  expiresAt   DateTime?
+
+  @@map("licenses")
+}
+
+// 🛡️ DEVELOPER ONLY: This table stores the keys YOU sell.
+// This is your "Remote Database" when you host the License Server.
+model IssuedLicense {
+  id          Int      @id @default(autoincrement())
+  key         String   @unique
+  clientEmail String?
+  planType    String   @default("TRIAL") // TRIAL, MONTHLY, YEARLY, LIFETIME
+  daysValid   Int      @default(30)
+  isRedeemed  Boolean  @default(false)
+  redeemedAt  DateTime?
+  redeemedBy  String?  // Email of user who activated it
+  createdAt   DateTime @default(now())
+  
+  @@map("issued_licenses")
 }

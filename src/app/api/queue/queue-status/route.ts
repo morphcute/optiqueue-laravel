@@ -220,7 +220,7 @@ export async function GET(req: NextRequest) {
         q."Called",
         q."Missed",
         q."CreatedDateTime",
-        c."CalledDateTime"
+        MAX(c."CalledDateTime") AS "CalledDateTime"
       FROM "queues" q
       LEFT JOIN "calls" c ON q."QueueID" = c."QueueID"
       JOIN "services" s ON q."ServiceID" = s."ServiceID"
@@ -234,6 +234,18 @@ export async function GET(req: NextRequest) {
           OR
           (q."TransferredTicket" = 1 AND q."TransferredServiceID" = ANY(${serviceIds}::int[]))
         )
+      GROUP BY 
+        q."QueueID",
+        q."TicketNumber",
+        q."PreferredPrefix",
+        q."ServiceID",
+        q."TransferredTicket",
+        q."TransferredServiceID",
+        s."Name",
+        ts."Name",
+        q."Called",
+        q."Missed",
+        q."CreatedDateTime"
       ORDER BY 
         COALESCE(NULLIF(q."TransferredServiceID", 0), q."ServiceID") ASC,
         CASE WHEN q."Called" = 0 THEN 0 ELSE 1 END ASC,

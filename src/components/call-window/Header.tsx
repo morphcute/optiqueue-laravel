@@ -8,7 +8,7 @@ type HeaderProps = {
   ticketsPerMinute: number;
   totalQueue: number;
   served: number;
-  avgTime: string;
+  avgTime: number; // Numeric seconds
 };
 
 export function Header({

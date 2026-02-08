@@ -4,10 +4,21 @@ import { ClipboardList, Users, Activity } from "lucide-react";
 interface StatsCardsProps {
   totalQueue: number;
   served: number;
-  avgTime: string;
+  avgTime: number; // Numeric seconds
 }
 
 export function StatsCards({ totalQueue, served, avgTime }: StatsCardsProps) {
+  // Format numeric seconds to "M:SS" or similar
+  const formatAvgTime = (seconds: number) => {
+    if (!seconds || seconds <= 0) return "0m";
+    
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+
+    if (mins === 0) return `${secs}s`;
+    return `${mins}m ${secs}s`;
+  };
+
   return (
     <div className="grid grid-cols-3 gap-2 sm:gap-4">
       {/* Queue */}
@@ -115,8 +126,7 @@ export function StatsCards({ totalQueue, served, avgTime }: StatsCardsProps) {
         </p>
         <div className="relative">
           <p className="text-xl sm:text-2xl lg:text-3xl font-black text-purple-700 dark:text-purple-400">
-            {avgTime}
-            <span className="text-base sm:text-xl">m</span>
+            {formatAvgTime(avgTime)}
           </p>
           <div className="absolute inset-0 bg-purple-300/40 dark:bg-purple-400/20 blur-2xl -z-10" />
         </div>

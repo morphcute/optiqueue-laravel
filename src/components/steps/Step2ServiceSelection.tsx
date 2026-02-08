@@ -2,6 +2,7 @@
 import { Zap, AlertCircle, ChevronRight } from "lucide-react";
 import { Service } from "@/types/ticket-page";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import type { LoginSettings } from "@/types/login-settings";
 
 interface Step2Props {
   services: Service[];
@@ -9,6 +10,7 @@ interface Step2Props {
   departmentName: string;
   onSelectService: (serviceId: number, serviceName: string) => void;
   onBack: () => void;
+  branding?: Pick<LoginSettings, "kioskBannerUrl" | "logoUrl" | "footerText">;
 }
 
 export default function Step2ServiceSelection({
@@ -17,7 +19,16 @@ export default function Step2ServiceSelection({
   departmentName,
   onSelectService,
   onBack,
+  branding,
 }: Step2Props) {
+  const bannerSrc =
+    branding?.kioskBannerUrl?.trim() ||
+    branding?.logoUrl?.trim() ||
+    "/assets/img/enverga-banner.png";
+  const footerText =
+    branding?.footerText ||
+    "© 2026 Manuel S. Enverga University Foundation - Candelaria Inc. All Rights Reserved.";
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-slate-100 to-slate-200 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 p-4 sm:p-6 lg:p-8 flex items-center justify-center">
       <div className="w-full max-w-5xl mx-auto">
@@ -46,7 +57,7 @@ export default function Step2ServiceSelection({
             {/* University Banner */}
             <div className="flex items-center justify-center mb-8 sm:mb-10 lg:mb-12 pb-8 sm:pb-10 lg:pb-12 border-b border-slate-300 dark:border-slate-700">
               <img 
-                src="/assets/img/enverga-banner.png" 
+                src={bannerSrc}
                 alt="Manuel S. Enverga University Foundation - Candelaria Inc."
                 className="w-full max-w-2xl h-auto"
               />
@@ -92,16 +103,8 @@ export default function Step2ServiceSelection({
 
             {/* Footer */}
             <div className="text-center text-slate-500 dark:text-slate-400 text-xs sm:text-sm space-y-2 pt-8 mt-8 border-t border-slate-300 dark:border-slate-700 px-4">
-              <div className="mb-3">
-                <p className="text-slate-500 dark:text-slate-400 text-xs mb-2">Developed by:</p>
-                <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
-                  <p className="text-red-600 dark:text-red-400 font-medium">Kim Lester Lubi Evangelista</p>
-                  <span className="hidden sm:inline">•</span>
-                  <p className="text-red-600 dark:text-red-400 font-medium">Ronnel Maala</p>
-                </div>
-              </div>
               <p className="text-xs">
-                © 2026 Manuel S. Enverga University Foundation - Candelaria Inc. All Rights Reserved.
+                {footerText}
               </p>
             </div>
           </div>

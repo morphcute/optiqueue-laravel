@@ -1,8 +1,15 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Image from "next/image";
 import { CloudSun, Calendar } from "lucide-react";
+
+type DisplayBranding = {
+  logoUrl?: string | null;
+  kioskBannerUrl?: string | null;
+  title?: string;
+  ticketHeaderLine1?: string;
+  ticketHeaderLine2?: string;
+};
 
 interface HeaderProps {
   currentTime: string;
@@ -17,6 +24,35 @@ interface HeaderProps {
 
 export default function Header({ currentTime, variant = "red", weather }: HeaderProps) {
   const [dateString, setDateString] = useState<string>("");
+  const [branding, setBranding] = useState<DisplayBranding | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const res = await fetch("/api/settings/login");
+        if (!res.ok) return;
+        const data = (await res.json()) as DisplayBranding;
+        if (!cancelled) setBranding(data);
+      } catch {
+        return;
+      }
+    }
+
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const logoSrc =
+    branding?.logoUrl?.trim() ||
+    branding?.kioskBannerUrl?.trim() ||
+    "/assets/img/OptiQueue.png";
+  const appTitle = branding?.title?.trim() || "OptiQueue";
+  const headerLine1 = branding?.ticketHeaderLine1 || "Manuel S. Enverga University Foundation";
+  const headerLine2 = branding?.ticketHeaderLine2 || "Candelaria Inc.";
 
   useEffect(() => {
     // Update date on mount and when time changes (though date changes rarely)
@@ -76,21 +112,18 @@ export default function Header({ currentTime, variant = "red", weather }: Header
         {/* Logo Section */}
         <div className="flex items-center gap-5">
           <div className="relative h-16 w-16 drop-shadow-2xl filter">
-            <Image
-              src="/assets/img/OptiQueue.png"
-              alt="Logo"
-              fill
-              className="object-contain drop-shadow-lg"
-              priority
-            />
+            <img src={logoSrc} alt="Logo" className="h-16 w-16 object-contain drop-shadow-lg" />
           </div>
           <div className="hidden lg:block h-10 w-0.5 bg-white/10" />
           <div className="min-w-0 flex flex-col justify-center">
             <h1 className={`text-4xl font-black tracking-tight ${textColors[variant]} drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)] leading-none`}>
-              OptiQueue
+              {appTitle}
             </h1>
             <p className={`text-xs font-bold ${textColors[variant]} opacity-70 tracking-[0.2em] uppercase mt-1`}>
-              Manuel S. Enverga University Foundation
+              {headerLine1}
+            </p>
+            <p className={`text-[10px] font-bold ${textColors[variant]} opacity-60 tracking-[0.2em] uppercase mt-1`}>
+              {headerLine2}
             </p>
           </div>
         </div>

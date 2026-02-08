@@ -17,6 +17,9 @@ import { FcGoogle } from "react-icons/fc";
 import Link from "next/link";
 import type { LoginSettings } from "./page";
 import { googleSignInAction } from "./actions/google-signin";
+import { signOut, useSession } from "next-auth/react";
+import { motion } from "framer-motion";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 const iconMap: Record<string, ReactElement> = {
   clock: (
@@ -69,12 +72,15 @@ const iconMap: Record<string, ReactElement> = {
 export default function HomeClient({ settings }: { settings: LoginSettings }) {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { status } = useSession();
 
   const [showNotRegistered, setShowNotRegistered] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
     const error = searchParams.get("error");
     setShowNotRegistered(error === "not_registered");
+    setAuthError(error && error !== "not_registered" ? error : null);
   }, [searchParams]);
 
   const handleCloseNotRegistered = () => {
@@ -106,6 +112,23 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
   const callbackUrl =
     searchParams.get("callbackUrl") || "/auth/redirect";
 
+  const authErrorMessage = (() => {
+    if (!authError) return null;
+    if (authError === "UserNotFound") {
+      return "Your account is signed in, but it isn't linked in OptiQueue. Please sign out and sign in with a registered account, or contact your administrator.";
+    }
+    if (authError === "NoSession") {
+      return "Your session expired. Please sign in again.";
+    }
+    if (authError === "RedirectError") {
+      return "We couldn't complete the sign-in redirect. Please try again.";
+    }
+    if (authError === "AuthenticationError") {
+      return "Authentication failed. Please try again.";
+    }
+    return "Sign-in error. Please try again.";
+  })();
+
   return (
     <>
       {/* Not registered dialog */}
@@ -127,6 +150,11 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
       )}
 
       <div className="relative min-h-screen flex items-center justify-center px-4 py-12">
+        {/* Dark/Light Mode Toggle - Absolute Position */}
+        <div className="absolute top-4 right-4 z-50">
+          <ThemeToggle />
+        </div>
+
         {/* Background and overlay */}
         <div
           className="absolute inset-0 bg-cover bg-center"
@@ -136,47 +164,69 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
         </div>
 
         {/* Grid pattern */}
-        <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PHBhdHRlcm4gaWQ9ImdyaWQiIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTSAwIDEwIEwgNDAgMTAgTSAxMCAwIEwgMTAgNDAgTSAwIDIwIEwgNDAgMjAgTSAyMCAwIEwgMjAgNDAgTSAwIDMwIEwgNDAgMzAgTSAzMCAwIEwgMzAgNDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS1vcGFjaXR5PSIwLjAzIiBzdHJva2Utd2lkdGg9IjEiLz48L3BhdHRlcm4+PC9kZWZzPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9InVybCgjZ3JpZCkiLz48L3N2Zz4=')] opacity-40" />
+        <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PHBhdHRlcm4gaWQ9ImdyaWQiIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTSAwIDEwIEwgNDAgMTAgTSAxMCAwIEwgMTAgNDAgTSAwIDIwIEwgNDAgMjAgTSAyMCAwIEwgMjAgNDAgTSAwIDMwIEwgNDAgMzAgTSAzMCAwIEwgMzAgNDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS1vcGFjaXR5PSIwLjAzIiBzdHJva2Utd2lkdGg9IjEiLz48L3BhdHRlcm4+PC9kZWZzPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9InVybCgjZ3JpZCkiLz48L3N2Zz4=')] opacity-30" />
 
         <div className="relative z-10 w-full max-w-6xl grid lg:grid-cols-2 gap-12 items-center">
           {/* Left side */}
           <div className="hidden lg:block text-white space-y-8">
-            <div className="space-y-6">
-              <div className="flex items-center gap-3">
-                <div
-                  className="w-12 h-12 rounded-xl flex items-center justify-center shadow-lg"
-                  style={{ backgroundColor: settings.primaryColor }}
-                >
-                  <svg
-                    className="w-7 h-7 text-white"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
-                    />
-                  </svg>
+            <motion.div 
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5 }}
+              className="space-y-8"
+            >
+              <div className="flex items-center gap-6">
+                <div className="flex flex-col space-y-2">
+                  <h1 className="text-6xl font-bold tracking-tight text-white drop-shadow-sm">
+                    Welcome to
+                  </h1>
+                  <h1 className="text-6xl font-bold tracking-tight text-white drop-shadow-sm">
+                    OptiQueue
+                  </h1>
                 </div>
-                <h1 className="text-4xl font-bold">{settings.title}</h1>
+                <div
+                  className="w-36 h-36 rounded-3xl flex items-center justify-center shadow-2xl backdrop-blur-md bg-gradient-to-br from-white/20 to-white/5 border border-white/20 ring-1 ring-white/30"
+                >
+                  {settings.logoUrl ? (
+                    <img
+                      src={settings.logoUrl}
+                      alt="Logo"
+                      className="w-24 h-24 rounded-xl object-contain drop-shadow-lg"
+                    />
+                  ) : (
+                    <svg
+                      className="w-20 h-20 text-white"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={1.5}
+                        d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
+                      />
+                    </svg>
+                  )}
+                </div>
               </div>
 
-              <p className="text-xl text-blue-100 leading-relaxed">
+              <p className="text-2xl text-blue-50/90 leading-relaxed font-light max-w-lg">
                 {settings.description}
               </p>
-            </div>
+            </motion.div>
 
             <div className="space-y-5 pt-4">
               {features.map((feature, idx) => (
-                <div
+                <motion.div
                   key={idx}
-                  className="flex items-start gap-4 p-5 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20"
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.5, delay: idx * 0.1 + 0.2 }}
+                  className="flex items-start gap-4 p-5 bg-white/5 hover:bg-white/10 backdrop-blur-sm rounded-2xl border border-white/10 transition-colors"
                 >
                   <div
-                    className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 mt-1"
+                    className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 shadow-inner"
                     style={{
                       backgroundColor:
                         idx === 0
@@ -192,28 +242,59 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
                     <h3 className="font-semibold text-lg mb-1">
                       {feature.title}
                     </h3>
-                    <p className="text-blue-200 text-sm leading-relaxed">
+                    <p className="text-blue-100/80 text-sm leading-relaxed">
                       {feature.desc}
                     </p>
                   </div>
-                </div>
+                </motion.div>
               ))}
             </div>
           </div>
 
           {/* Right side */}
-          <div className="w-full">
-            <Card className="backdrop-blur-xl bg-white/95 dark:bg-gray-900/95 border-gray-200/50 shadow-2xl">
-              <CardHeader className="space-y-2">
-                <CardTitle className="text-2xl font-bold text-gray-900 dark:text-white">
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.5, delay: 0.2 }}
+            className="w-full"
+          >
+            <Card className="backdrop-blur-xl bg-white/90 dark:bg-gray-950/90 border-white/20 dark:border-gray-800 shadow-2xl overflow-hidden">
+              <CardHeader className="space-y-2 text-center pb-8 pt-8">
+                <CardTitle className="text-3xl font-bold text-gray-900 dark:text-white tracking-tight">
                   {settings.loginHeading}
                 </CardTitle>
-                <CardDescription className="text-base">
+                <CardDescription className="text-base font-medium text-gray-500 dark:text-gray-400">
                   {settings.loginSubtext}
                 </CardDescription>
               </CardHeader>
 
-              <CardContent className="space-y-6">
+              <CardContent className="space-y-6 px-8">
+                {authErrorMessage && (
+                  <motion.div 
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-900/40 dark:bg-red-950/40 dark:text-red-200"
+                  >
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <p className="leading-relaxed font-medium">{authErrorMessage}</p>
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 text-red-700 hover:text-red-900 hover:bg-red-100"
+                          onClick={() => {
+                            const url = new URL(window.location.href);
+                            url.searchParams.delete("error");
+                            router.replace(url.toString());
+                          }}
+                        >
+                          Dismiss
+                        </Button>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
                 {/* Google Sign In */}
                 <form action={googleSignInAction}>
                   <input
@@ -224,7 +305,7 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
                   <Button
                     type="submit"
                     variant="outline"
-                    className="w-full h-11 flex items-center justify-center gap-3 text-base font-medium hover:bg-gray-50 dark:hover:bg-gray-800 border-2"
+                    className="w-full h-12 flex items-center justify-center gap-3 text-base font-semibold hover:bg-gray-50 dark:hover:bg-gray-800 border-2 rounded-xl transition-all hover:border-gray-300 dark:hover:border-gray-600"
                   >
                     <FcGoogle className="h-5 w-5" />
                     <span>Continue with Google</span>
@@ -232,12 +313,15 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
                 </form>
 
                 {/* Divider */}
-                <div className="flex items-center gap-3">
-                  <div className="h-px flex-1 bg-gray-300 dark:bg-gray-700" />
-                  <span className="text-sm text-gray-500 dark:text-gray-400">
-                    or
-                  </span>
-                  <div className="h-px flex-1 bg-gray-300 dark:bg-gray-700" />
+                <div className="relative">
+                  <div className="absolute inset-0 flex items-center">
+                    <span className="w-full border-t border-gray-200 dark:border-gray-800" />
+                  </div>
+                  <div className="relative flex justify-center text-xs uppercase">
+                    <span className="bg-white dark:bg-gray-950 px-2 text-gray-500 font-medium">
+                      Or continue with
+                    </span>
+                  </div>
                 </div>
 
                 {/* Credentials login */}
@@ -247,30 +331,30 @@ export default function HomeClient({ settings }: { settings: LoginSettings }) {
                 />
               </CardContent>
 
-              <CardFooter className="flex flex-col gap-4 border-t pt-6">
+              <CardFooter className="flex flex-col gap-6 border-t border-gray-100 dark:border-gray-800 pt-8 pb-8 bg-gray-50/50 dark:bg-gray-900/50">
                 <div className="flex items-center justify-center gap-2 text-sm">
                   <span className="text-gray-600 dark:text-gray-400">
                     Don&apos;t have an account?
                   </span>
                   <Link
                     href="/register"
-                    className="font-semibold hover:underline"
+                    className="font-bold hover:underline transition-colors"
                     style={{ color: settings.primaryColor }}
                   >
                     Register as a student
                   </Link>
                 </div>
 
-                <p className="text-center text-xs text-gray-500 dark:text-gray-400">
+                <p className="text-center text-xs text-gray-400 dark:text-gray-500 font-medium">
                   {settings.footerText}
                 </p>
               </CardFooter>
             </Card>
 
-            <p className="lg:hidden mt-6 text-center text-sm text-white/90">
+            <p className="lg:hidden mt-8 text-center text-sm text-white/80 font-medium bg-black/20 p-2 rounded-lg backdrop-blur-sm">
               {settings.bannerText}
             </p>
-          </div>
+          </motion.div>
         </div>
       </div>
     </>

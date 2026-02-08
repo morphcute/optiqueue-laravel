@@ -1,11 +1,41 @@
 // app/display/page.tsx
 "use client";
 
-import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+
+type DisplayBranding = {
+  kioskBannerUrl?: string | null;
+  logoUrl?: string | null;
+};
 
 export default function DisplayWelcome() {
   const router = useRouter();
+  const [branding, setBranding] = useState<DisplayBranding | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const res = await fetch("/api/settings/login");
+        if (!res.ok) return;
+        const data = (await res.json()) as DisplayBranding;
+        if (!cancelled) setBranding(data);
+      } catch {
+      }
+    }
+
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const bannerSrc =
+    branding?.kioskBannerUrl?.trim() ||
+    branding?.logoUrl?.trim() ||
+    "/assets/img/enverga-banner.png";
 
   const handleStart = () => {
     router.push("/display/queue");
@@ -17,13 +47,10 @@ export default function DisplayWelcome() {
         {/* Banner */}
         <div className="flex justify-center mb-6 sm:mb-8">
           <div className="w-full max-w-2xl overflow-hidden rounded-2xl border border-red-800/60 shadow-lg">
-            <Image
-              src="/assets/img/enverga-banner.png"
+            <img
+              src={bannerSrc}
               alt="Manuel S. Enverga University Foundation - Candelaria Inc."
-              width={1200}
-              height={300}
               className="w-full h-auto object-cover"
-              priority
             />
           </div>
         </div>
