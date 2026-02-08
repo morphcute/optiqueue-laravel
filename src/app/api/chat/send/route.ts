@@ -4,6 +4,7 @@
 // FIX: Normalize attachments to array to satisfy MessagePayload typing
 // ============================================
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentQueueUser } from "@/lib/auth";
 
@@ -76,8 +77,7 @@ export async function POST(request: NextRequest) {
         senderId: user.UserID,
         senderType: role === "STUDENT" ? "student" : "staff",
         message: message?.trim() || "",
-        // ✅ Always store as array to avoid JsonValue mismatch
-        attachments: safeAttachments,
+        attachments: safeAttachments as Prisma.InputJsonValue,
       },
       include: {
         sender: { select: { Name: true, Role: true } },

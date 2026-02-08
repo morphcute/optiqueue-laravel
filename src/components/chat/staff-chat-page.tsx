@@ -105,30 +105,6 @@ export function StaffChatPage() {
   const [audioChunks, setAudioChunks] = useState<Blob[]>([]);
   const [reactionPopoverId, setReactionPopoverId] = useState<number | null>(null);
 
-  useChatRealtime({
-    enabled: isPusherClientEnabled(),
-    activeConversationId: activeConversation,
-    isStaff: true,
-    onNewMessage: (payload) => {
-      if (payload.conversationId === activeConversation) {
-        setMessages((prev) => {
-          if (prev.some((m) => m.id === payload.id)) return prev;
-          return [...prev, { ...payload, reactions: payload.reactions ?? [] }];
-        });
-      }
-    },
-    onListChanged: fetchConversations,
-    onConversationUpdated: (payload) => {
-      if (payload.status != null && payload.conversationId != null) {
-        setConversations((prev) =>
-          prev.map((c) =>
-            c.id === payload.conversationId ? { ...c, status: payload.status! } : c,
-          ),
-        );
-      }
-    },
-  });
-
   // Initial load + SSE for list when Pusher disabled (no polling)
   useEffect(() => {
     fetchConversations();
@@ -239,6 +215,43 @@ export function StaffChatPage() {
       console.error("Error fetching messages:", error);
     }
   };
+
+  useChatRealtime({
+    enabled: isPusherClientEnabled(),
+    activeConversationId: activeConversation,
+    isStaff: true,
+    onNewMessage: (payload) => {
+      if (payload.conversationId === activeConversation) {
+        setMessages((prev) => {
+          if (prev.some((m) => m.id === payload.id)) return prev;
+          return [
+            ...prev,
+            {
+              id: payload.id,
+              message: payload.message,
+              senderType: payload.senderType as "student" | "staff",
+              createdAt: payload.createdAt,
+              sender: payload.sender,
+              isRead: payload.isRead,
+              attachments: payload.attachments as Attachment[] | undefined,
+              reactions: [],
+            },
+          ];
+        });
+      }
+    },
+    onListChanged: fetchConversations,
+    onConversationUpdated: (payload) => {
+      if (payload.status != null && payload.conversationId != null) {
+        const status = payload.status as Conversation["status"];
+        setConversations((prev) =>
+          prev.map((c) =>
+            c.id === payload.conversationId ? { ...c, status } : c,
+          ),
+        );
+      }
+    },
+  });
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

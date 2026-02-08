@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import type Pusher from "pusher-js";
 import { getPusherClient, isPusherClientEnabled } from "@/lib/pusher-client";
 import {
   CHAT_CHANNEL_CONVERSATION,
@@ -53,8 +54,9 @@ export function useChatRealtime(options: {
   useEffect(() => {
     if (!enabled || !isPusherClientEnabled()) return;
 
-    let userChannel: ReturnType<ReturnType<typeof getPusherClient>["subscribe"]> | null = null;
-    let staffChannel: ReturnType<ReturnType<typeof getPusherClient>["subscribe"]> | null = null;
+    type Channel = ReturnType<Pusher["subscribe"]>;
+    let userChannel: Channel | null = null;
+    let staffChannel: Channel | null = null;
 
     const setup = async () => {
       const res = await fetch("/api/chat/me");

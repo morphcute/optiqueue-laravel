@@ -110,22 +110,6 @@ export function ChatSupport() {
     }
   }, [searchParams]);
 
-  // Realtime (Pusher) or polling for conversations and messages
-  useChatRealtime({
-    enabled: isOpen && isPusherClientEnabled(),
-    activeConversationId: activeConversation,
-    isStaff: false,
-    onNewMessage: (payload) => {
-      if (payload.conversationId === activeConversation) {
-        setMessages((prev) => {
-          if (prev.some((m) => m.id === payload.id)) return prev;
-          return [...prev, { ...payload, reactions: [] }];
-        });
-      }
-    },
-    onListChanged: fetchConversations,
-  });
-
   // Initial load + SSE for list when Pusher disabled (no polling)
   useEffect(() => {
     if (!isOpen) return;
@@ -258,6 +242,32 @@ export function ChatSupport() {
       console.error("Error fetching messages:", error);
     }
   };
+
+  // Realtime (Pusher) – must be after fetchConversations/fetchMessages
+  useChatRealtime({
+    enabled: isOpen && isPusherClientEnabled(),
+    activeConversationId: activeConversation,
+    isStaff: false,
+    onNewMessage: (payload) => {
+      if (payload.conversationId === activeConversation) {
+        setMessages((prev) => {
+          if (prev.some((m) => m.id === payload.id)) return prev;
+          const msg: Message = {
+            id: payload.id,
+            message: payload.message,
+            senderType: payload.senderType as "student" | "staff",
+            createdAt: payload.createdAt,
+            sender: payload.sender,
+            isRead: payload.isRead,
+            attachments: payload.attachments as Message["attachments"],
+            reactions: [],
+          };
+          return [...prev, msg];
+        });
+      }
+    },
+    onListChanged: fetchConversations,
+  });
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: "file" | "image") => {
     const file = e.target.files?.[0];
