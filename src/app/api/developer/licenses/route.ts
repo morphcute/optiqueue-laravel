@@ -1,8 +1,8 @@
 // src/app/api/developer/licenses/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { auth } from "@/auth"; // Use v5 auth helper
+import crypto from "crypto";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   }
 
   // 2. Check User Session
-  const session = await getServerSession(authOptions);
+  const session = await auth(); // v5 way
   if (!session || session.user?.email !== MASTER_ADMIN_EMAIL) {
     return NextResponse.json({ status: "error", message: "Not authorized (User)" }, { status: 403 });
   }
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
   }
 
   // 2. Check User Session
-  const session = await getServerSession(authOptions);
+  const session = await auth(); // v5 way
   if (!session || session.user?.email !== MASTER_ADMIN_EMAIL) {
     return NextResponse.json({ status: "error", message: "Not authorized (User)" }, { status: 403 });
   }

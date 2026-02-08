@@ -38,6 +38,11 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    const { triggerConversationListChanged, triggerConversationUpdated } =
+      await import("@/lib/chat-realtime");
+    triggerConversationUpdated(conversationId, { status });
+    triggerConversationListChanged(conversation.studentId);
+
     return NextResponse.json(conversation);
   } catch (error) {
     console.error("Error closing conversation:", error);

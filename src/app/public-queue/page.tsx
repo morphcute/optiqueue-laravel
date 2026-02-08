@@ -305,23 +305,26 @@ export default function PublicQueuePage() {
     playNextVoice();
   }, [selectedDepartment, audioEnabled, playNextVoice]);
 
-  const fetchQueueData = useCallback(async () => {
-    try {
-      const res = await fetch("/api/queue/public-status", { cache: "no-store" });
-      const data: ApiResponse = await res.json();
-      if (data.status === "success") setDepartments(data.departments);
-    } catch (error) {
-      console.error("Failed to fetch queue data:", error);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
+  // SSE: single connection for public queue status (replaces polling)
   useEffect(() => {
-    fetchQueueData();
-    const interval = setInterval(fetchQueueData, 3000);
-    return () => clearInterval(interval);
-  }, [fetchQueueData]);
+    const es = new EventSource("/api/queue/public-status/sse");
+    es.addEventListener("status", (e: MessageEvent) => {
+      try {
+        const data: ApiResponse = JSON.parse(e.data);
+        if (data.status === "success" && data.departments)
+          setDepartments(data.departments);
+      } catch (error) {
+        console.error("Failed to parse public-status SSE", error);
+      } finally {
+        setLoading(false);
+      }
+    });
+    es.onerror = () => {
+      setLoading(false);
+      es.close();
+    };
+    return () => es.close();
+  }, []);
 
   const resetAnnouncements = () => {
     lastAnnouncedCallIds.current.clear();

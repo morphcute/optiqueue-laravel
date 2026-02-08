@@ -63,6 +63,11 @@ export async function PATCH(
       },
     });
 
+    const { triggerConversationListChanged, triggerConversationUpdated } =
+      await import("@/lib/chat-realtime");
+    triggerConversationUpdated(conversationId, { status });
+    triggerConversationListChanged(updated.studentId);
+
     return NextResponse.json({
       success: true,
       conversation: updated,

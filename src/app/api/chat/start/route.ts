@@ -80,7 +80,11 @@ export async function POST(request: NextRequest) {
       return { conversation, firstMessage };
     });
 
-    console.log("✅ Conversation created:", result.conversation.id);
+    const { triggerConversationListChanged } = await import(
+      "@/lib/chat-realtime"
+    );
+    triggerConversationListChanged(result.conversation.studentId);
+
     return NextResponse.json(result);
   } catch (error: any) {
     console.error("❌ Error starting conversation:", error);

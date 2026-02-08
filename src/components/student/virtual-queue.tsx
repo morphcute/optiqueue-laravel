@@ -62,27 +62,23 @@ export function VirtualQueue({ userId, availableCredits, isSuspended, suspendedU
   const [currentIsSuspended, setCurrentIsSuspended] = useState(isSuspended);
   const [currentSuspendedUntil, setCurrentSuspendedUntil] = useState(suspendedUntil);
 
-  // Poll for status updates (credits & suspension)
+  // SSE for status updates (credits & suspension) – no polling
   useEffect(() => {
-    const checkStatus = async () => {
+    const es = new EventSource("/api/student/status/sse");
+    es.addEventListener("status", (e: MessageEvent) => {
       try {
-        const res = await fetch("/api/student/status");
-        const data = await res.json();
-        if (data.status === "success") {
+        const data = JSON.parse(e.data);
+        if (data.status === "success" && data.data) {
           setCurrentCredits(data.data.credits);
           setCurrentIsSuspended(data.data.isSuspended);
           setCurrentSuspendedUntil(data.data.suspendedUntil);
         }
       } catch (err) {
-        console.error("Failed to check status", err);
+        console.error("Failed to parse status SSE", err);
       }
-    };
-
-    // Initial check
-    checkStatus();
-
-    const interval = setInterval(checkStatus, 5000); // Check every 5 seconds
-    return () => clearInterval(interval);
+    });
+    es.onerror = () => es.close();
+    return () => es.close();
   }, []);
 
   useEffect(() => {

@@ -69,41 +69,29 @@ export default function GenerateTicketClient() {
   }, []);
 
   // Poll for QR scan status
+  // SSE for QR scan status (no polling)
   useEffect(() => {
     if (step !== 5 || !tempToken) return;
 
-    let pollInterval: NodeJS.Timeout;
-    let isPolling = true;
-
-    const checkQRScanStatus = async () => {
-      if (!isPolling) return;
+    const es = new EventSource(
+      `/api/qr-scan/check/sse?token=${encodeURIComponent(tempToken)}`
+    );
+    es.addEventListener("status", (e: MessageEvent) => {
       try {
-        // ✅ Use relative path
-        const response = await fetch(
-          `/api/qr-scan/check?token=${encodeURIComponent(tempToken)}`
-        );
-        const data = await response.json();
-
+        const data = JSON.parse(e.data);
         if (data.scanned) {
-          isPolling = false;
-          clearInterval(pollInterval);
+          es.close();
           setQrScanned(true);
           setTimeout(() => {
             window.location.replace("/display/users-ticket");
           }, 5000);
         }
       } catch (error) {
-        console.error("Error checking QR scan status:", error);
+        console.error("Error parsing QR scan SSE", error);
       }
-    };
-
-    checkQRScanStatus();
-    pollInterval = setInterval(checkQRScanStatus, 2000);
-
-    return () => {
-      isPolling = false;
-      clearInterval(pollInterval);
-    };
+    });
+    es.onerror = () => es.close();
+    return () => es.close();
   }, [step, tempToken]);
 
   // Load departments on mount

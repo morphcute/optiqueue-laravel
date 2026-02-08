@@ -87,6 +87,19 @@ export async function POST(request: NextRequest) {
       data: updateData,
     });
 
+    const { triggerNewMessage } = await import("@/lib/chat-realtime");
+    const messagePayload = {
+      id: newMessage.id,
+      message: newMessage.message,
+      senderType: newMessage.senderType,
+      createdAt: newMessage.createdAt.toISOString(),
+      sender: newMessage.sender,
+      isRead: newMessage.isRead,
+      attachments: newMessage.attachments ?? undefined,
+      conversationId: conversation.id,
+    };
+    triggerNewMessage(conversation.id, messagePayload, conversation.studentId);
+
     if (role === "STAFF" || role === "ADMINISTRATOR") {
       await prisma.chatParticipant.upsert({
         where: {

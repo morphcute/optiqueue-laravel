@@ -197,9 +197,6 @@ export async function POST(req: NextRequest) {
     });
 
     const endTime = performance.now();
-    console.log(
-      `✅ Generated ticket #${ticketNumberStr} for ${service.Name} in ${(endTime - startTime).toFixed(0)}ms`,
-    );
 
     const response: any = {
       status: "success",

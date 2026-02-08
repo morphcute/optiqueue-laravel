@@ -27,9 +27,11 @@ export default function QueueDisplayPage() {
     videoVolume,
     displayLayout,
     playbackMode,
+    newsItems,
+    newsEnabled,
     voiceQueueRef,
     isVoicePlayingRef,
-    refreshDisplayData, // 🚀 Get refresh function from hook
+    refreshDisplayData,
   } = useQueueDisplay();
 
   const {
@@ -136,6 +138,8 @@ export default function QueueDisplayPage() {
     getBreakTimeRemaining,
     lastCalledParams,
     weather,
+    newsItems,
+    newsEnabled,
   };
 
   return (

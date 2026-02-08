@@ -37,6 +37,8 @@ interface Design4LayoutProps {
     loading: boolean;
     error: boolean;
   };
+  newsItems?: string[];
+  newsEnabled?: boolean;
 }
 
 export default function Design4Layout({
@@ -53,6 +55,8 @@ export default function Design4Layout({
   getBreakTimeRemaining,
   lastCalledParams,
   weather,
+  newsItems,
+  newsEnabled,
 }: Design4LayoutProps) {
   const prevTicketsRef = useRef<Record<number, string>>({});
   const [blinkTickets, setBlinkTickets] = useState<Record<number, boolean>>({});
@@ -209,7 +213,7 @@ export default function Design4Layout({
         </div>
       </div>
 
-      <Footer variant="slate" />
+      <Footer variant="slate" newsItems={newsItems} newsEnabled={newsEnabled} />
 
       <style jsx global>{`
         @keyframes coffee-blink {

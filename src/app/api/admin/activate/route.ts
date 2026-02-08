@@ -20,8 +20,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: "Key and Email required" }, { status: 400 });
     }
 
-    console.log(`Verifying key via GitHub...`);
-
     // 1. Hash the key locally (Client Side)
     // We do NOT send the raw key to GitHub. We verify the hash.
     const hashedKey = crypto
@@ -30,10 +28,20 @@ export async function POST(req: NextRequest) {
       .digest("hex");
 
     // 2. Fetch the JSON file from GitHub
-    const githubRes = await fetch(GITHUB_LICENSE_URL, { cache: "no-store" });
+    // If you are using a Private Repo, you must set GITHUB_TOKEN in your .env file
+    const headers: HeadersInit = { "Cache-Control": "no-cache" };
+    
+    if (process.env.GITHUB_TOKEN) {
+      headers["Authorization"] = `token ${process.env.GITHUB_TOKEN}`;
+    }
+
+    const githubRes = await fetch(GITHUB_LICENSE_URL, { 
+      cache: "no-store",
+      headers: headers
+    });
     
     if (!githubRes.ok) {
-      console.error("Failed to fetch GitHub License File");
+      console.error(`Failed to fetch GitHub License File: ${githubRes.status} ${githubRes.statusText}`);
       // Fallback: Check if it's the specific dev key just in case GitHub is down
       if (key === "OQ-CB75A5D3B17B7665") {
          return successResponse(key, email, "LIFETIME", new Date(Date.now() + 3650 * 24 * 60 * 60 * 1000));

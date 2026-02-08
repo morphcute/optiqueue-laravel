@@ -154,30 +154,52 @@ function CallWindowContent() {
     return () => clearInterval(interval);
   }, []);
 
-  // Fetch break status
+  // SSE: break status, assigned services, queue stats (replaces polling)
   useEffect(() => {
     if (!counterid) return;
-
-    const fetchBreakStatus = async () => {
+    const url = `/api/counters/${counterid}/sse${selectedService ? `?serviceId=${selectedService}` : ""}`;
+    const es = new EventSource(url);
+    es.addEventListener("break_status", (e: MessageEvent) => {
       try {
-        const res = await fetch(`/api/counters/${counterid}/break/status`, {
-          cache: "no-store",
-        });
-        const data = await res.json();
-
+        const data = JSON.parse(e.data);
         if (data.status === "success") {
           setIsOnBreak(data.isOnBreak || false);
           setBreakEndTime(data.breakEndTime ? new Date(data.breakEndTime) : null);
         }
       } catch (err) {
-        console.error("Failed to fetch break status:", err);
+        console.error("Failed to parse break_status SSE", err);
       }
-    };
-
-    fetchBreakStatus();
-    const interval = setInterval(fetchBreakStatus, 2000);
-    return () => clearInterval(interval);
-  }, [counterid]);
+    });
+    es.addEventListener("assigned_services", (e: MessageEvent) => {
+      try {
+        const data = JSON.parse(e.data);
+        if (data.status === "success" && data.data) {
+          setAssignedServices(data.data);
+          setSelectedService((prev) =>
+            prev ? prev : data.data?.length > 0 ? String(data.data[0].id) : null
+          );
+        }
+      } catch (err) {
+        console.error("Failed to parse assigned_services SSE", err);
+      }
+    });
+    es.addEventListener("queue_stats", (e: MessageEvent) => {
+      try {
+        const data = JSON.parse(e.data);
+        if (data.status === "success") {
+          setTotalQueue(data.totalQueue ?? 0);
+          setServed(data.served ?? 0);
+          setAvgTime(data.avgServiceTime ?? 0);
+          if (data.nextTickets?.length) setNextInQueue(data.nextTickets.slice(0, 5));
+          if (data.throughputHistory?.length) setThroughputHistory(data.throughputHistory);
+        }
+      } catch (err) {
+        console.error("Failed to parse queue_stats SSE", err);
+      }
+    });
+    es.onerror = () => es.close();
+    return () => es.close();
+  }, [counterid, selectedService]);
 
   // Sound effect
   const playSound = useCallback((type: 'call' | 'recall' | 'success' | 'error') => {
@@ -305,82 +327,6 @@ function CallWindowContent() {
 
     fetchCounterDetails();
   }, [counterid]);
-
-  // Fetch assigned services
-  useEffect(() => {
-    if (!counterid) return;
-
-    const fetchAssignedServices = async () => {
-      try {
-        const res = await fetch(
-          `/api/counters/${counterid}/assigned-services`,
-          { cache: "no-store" }
-        );
-        const data = await res.json();
-
-        if (data.status === "success") {
-          setAssignedServices(data.data || []);
-
-          setSelectedService((prev) => {
-            if (prev) return prev;
-            return (data.data || []).length > 0
-              ? String(data.data[0].id)
-              : null;
-          });
-        }
-      } catch (err) {
-        console.error("Failed to fetch assigned services:", err);
-      }
-    };
-
-    fetchAssignedServices();
-    const interval = setInterval(fetchAssignedServices, 3000);
-    return () => clearInterval(interval);
-  }, [counterid]);
-
-  // Update queue stats
-  useEffect(() => {
-    if (!counterid) return;
-
-    const updateQueueInfo = async () => {
-      try {
-        const queryParams = selectedService 
-          ? `?serviceId=${selectedService}` 
-          : "";
-          
-        const res = await fetch(
-          `/api/counters/${counterid}/queue-stats${queryParams}`,
-          { cache: "no-store" }
-        );
-        const data = await res.json();
-
-        if (data.status === "success") {
-          setTotalQueue(data.totalQueue || 0);
-          setServed(data.served || 0);
-          
-          // Assuming API returns avgWaitTime in seconds or formatted string
-          // If it's a string like "4.2m", parse it. If it's seconds, use it directly.
-          // For now, let's assume the API might return it as `avgServiceTime` in seconds
-          const rawAvg = data.avgServiceTime || 0; 
-          setAvgTime(rawAvg);
-          
-          if (data.nextTickets && Array.isArray(data.nextTickets)) {
-            setNextInQueue(data.nextTickets.slice(0, 5));
-          }
-
-          if (data.throughputHistory && Array.isArray(data.throughputHistory)) {
-            setThroughputHistory(data.throughputHistory);
-          }
-        }
-      } catch (err) {
-        console.error("Failed to fetch queue stats:", err);
-      }
-    };
-
-    updateQueueInfo();
-    const interval = setInterval(updateQueueInfo, 1000);
-    return () => clearInterval(interval);
-  }, [counterid, selectedService]);
 
   // 🚀 OPTIMIZED: Instant UI update with optimistic rendering
   const handleCallNext = useCallback(async () => {

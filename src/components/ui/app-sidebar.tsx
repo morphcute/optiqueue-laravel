@@ -250,29 +250,20 @@ export function AppSidebar({ user }: AppSidebarProps) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname, filteredGroups]); // Removed openSections from deps to avoid loops
 
-  // Unread count logic
+  // Unread count via SSE (no polling)
   useEffect(() => {
-    const fetchUnreadCount = async () => {
+    if (user.Role !== "Staff" && user.Role !== "Administrator") return;
+    const es = new EventSource("/api/chat/unread/sse");
+    es.addEventListener("unread", (e: MessageEvent) => {
       try {
-        const res = await fetch("/api/chat/conversations");
-        if (res.ok) {
-          const conversations = await res.json();
-          const total = conversations.reduce(
-            (sum: number, conv: any) => sum + (conv._count?.messages || 0),
-            0
-          );
-          setUnreadCount(total);
-        }
+        const data = JSON.parse(e.data);
+        if (typeof data.unread === "number") setUnreadCount(data.unread);
       } catch (error) {
-        console.error("Error fetching unread count:", error);
+        console.error("Error parsing unread SSE", error);
       }
-    };
-
-    if (user.Role === "Staff" || user.Role === "Administrator") {
-      fetchUnreadCount();
-      const interval = setInterval(fetchUnreadCount, 30000);
-      return () => clearInterval(interval);
-    }
+    });
+    es.onerror = () => es.close();
+    return () => es.close();
   }, [user.Role]);
 
   // Exclusive toggle: opening one closes others

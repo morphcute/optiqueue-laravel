@@ -64,9 +64,6 @@ export async function POST(req: NextRequest) {
     });
 
     const fullTicket = `${prefix}${numericTicket}`;
-    console.log(
-      `Ticket ${fullTicket} transferred from Service ${queue.ServiceID} to Service ${targetServiceIDNumber}`,
-    );
 
     // Log the transfer
     // Note: We don't have userId here in the body, but it's usually the logged-in user who does this.

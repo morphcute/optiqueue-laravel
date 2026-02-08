@@ -119,7 +119,7 @@ export default function ClientTicketPage({ settings }: ClientTicketPageProps) {
     return data.ticket;
   };
 
-  // Load and poll ticket
+  // Load once then SSE for ticket updates (no polling)
   useEffect(() => {
     if (token === undefined) return;
 
@@ -130,7 +130,6 @@ export default function ClientTicketPage({ settings }: ClientTicketPageProps) {
     }
 
     const controller = new AbortController();
-
     const initialLoad = async () => {
       try {
         const t = await fetchTicket(token, controller.signal);
@@ -142,21 +141,21 @@ export default function ClientTicketPage({ settings }: ClientTicketPageProps) {
         setLoading(false);
       }
     };
-
     initialLoad();
 
-    const interval = setInterval(async () => {
+    const es = new EventSource(
+      `/api/queue/ticket-status/sse?token=${encodeURIComponent(token)}`
+    );
+    es.addEventListener("ticket", (e: MessageEvent) => {
       try {
-        const t = await fetchTicket(token, controller.signal);
-        setTicket(t);
-      } catch {
-        // ignore polling errors
-      }
-    }, 5000);
-
+        const data: TicketResponse = JSON.parse(e.data);
+        if (data.status === "success" && data.ticket) setTicket(data.ticket);
+      } catch (_) {}
+    });
+    es.onerror = () => es.close();
     return () => {
       controller.abort();
-      clearInterval(interval);
+      es.close();
     };
   }, [token]);
 

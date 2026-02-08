@@ -21,6 +21,8 @@ export function useQueueDisplay() {
   const [videoVolume, setVideoVolume] = useState(70);
   const [displayLayout, setDisplayLayout] = useState<DisplayLayout>("design1");
   const [playbackMode, setPlaybackMode] = useState<"loop" | "select">("select");
+  const [newsItems, setNewsItems] = useState<string[]>([]);
+  const [newsEnabled, setNewsEnabled] = useState(false);
 
   const voiceQueueRef = useRef<string[]>([]);
   const isVoicePlayingRef = useRef(false);
@@ -68,44 +70,7 @@ export function useQueueDisplay() {
     fetchCounters();
   }, []);
 
-  // Fetch videos based on playback mode
-  useEffect(() => {
-    const fetchVideos = async () => {
-      try {
-        const res = await fetch("/api/videos", { cache: "no-store" });
-        const data = await res.json();
-
-        let playableVideos: Video[];
-
-        if (playbackMode === "select") {
-          // In SELECT mode: only play the selected video
-          const selectedVideo = (data.videos || []).find(
-            (v: Video) => v.isSelected === 1
-          );
-          playableVideos = selectedVideo ? [selectedVideo] : [];
-        } else {
-          // In LOOP mode: play all videos marked for looping
-          playableVideos = (data.videos || []).filter((v: Video) => v.isLoop === 1);
-        }
-
-        setVideos((prev) => {
-          const prevIds = prev.map((v) => v.id).sort().join(",");
-          const newIds = playableVideos.map((v: Video) => v.id).sort().join(",");
-          if (prevIds !== newIds) {
-            setCurrentVideoIndex(0);
-            return playableVideos;
-          }
-          return prev;
-        });
-      } catch (err) {
-        console.error("Failed to fetch videos:", err);
-      }
-    };
-
-    fetchVideos();
-    const videoInterval = setInterval(fetchVideos, 5000);
-    return () => clearInterval(videoInterval);
-  }, [playbackMode]);
+  // Videos and news now come from display-sse (no polling)
 
   const setupPriorityTimer = (idx: number) => {
     if (prionumberTimersRef.current[idx])
@@ -361,24 +326,105 @@ export function useQueueDisplay() {
     };
   }, [displayLayout, playbackMode, checkCalls]);
 
-  // 🚀 OPTIMIZED: Reduced polling frequency (backup only, since we have real-time)
+  // SSE: single connection for display-calls + department_tickets (replaces polling)
   useEffect(() => {
     if (!counters.length) return;
-    
-    console.log("[Display] 🔧 Setting up intervals with", counters.length, "counters");
-    
+
+    console.log("[Display] 🔧 Connecting to display SSE with", counters.length, "counters");
+
+    const processIncomingCalls = (calls: CallData[]) => {
+      if (!calls?.length) return;
+      const toAck: number[] = [];
+      calls.forEach((call: CallData) => {
+        if (announcedIdsRef.current.has(call.CallID)) return;
+        const idx = counters.findIndex(
+          (c) => normalize(c.counterName) === normalize(call.CounterName)
+        );
+        if (idx === -1) return;
+        announcedIdsRef.current.add(call.CallID);
+        toAck.push(call.CallID);
+        setDisplayData((prev) => ({
+          ...prev,
+          [idx]: { service: call.ServiceName, ticket: call.TicketNumber },
+        }));
+        setupPriorityTimer(idx);
+        blinkElement(`prionumber-${idx}`);
+        const msg = `Ticket ${call.TicketNumber}, proceed to counter ${idx + 1}`;
+        voiceQueueRef.current.push(msg);
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("playVoice"));
+        }
+      });
+      if (toAck.length) ackCalls(toAck);
+    };
+
     checkCalls();
     updateDepartmentTable();
-    
-    // 🚀 REDUCED POLLING: Changed from 500ms to 2000ms (backup only)
-    const callInterval = setInterval(checkCalls, 2000);
-    const deptInterval = setInterval(updateDepartmentTable, 1000);
-    
-    return () => {
-      clearInterval(callInterval);
-      clearInterval(deptInterval);
+
+    const es = new EventSource("/api/queue/display-sse");
+    es.addEventListener("department_tickets", (e: MessageEvent) => {
+      try {
+        const data = JSON.parse(e.data);
+        if (data.status === "success" && data.tickets)
+          setDepartmentTickets(data.tickets);
+      } catch (err) {
+        console.error("Failed to parse department_tickets SSE", err);
+      }
+    });
+    es.addEventListener("calls", (e: MessageEvent) => {
+      try {
+        const data = JSON.parse(e.data);
+        if (data.status === "success" && data.calls)
+          processIncomingCalls(Array.isArray(data.calls) ? data.calls : [data.calls]);
+      } catch (err) {
+        console.error("Failed to parse calls SSE", err);
+      }
+    });
+    es.addEventListener("videos", (e: MessageEvent) => {
+      try {
+        const data = JSON.parse(e.data);
+        const rawVideos = data.videos || [];
+        let playableVideos: Video[];
+        if (playbackMode === "select") {
+          const selected = rawVideos.find((v: Video) => v.isSelected === 1);
+          playableVideos = selected ? [selected] : [];
+        } else {
+          playableVideos = rawVideos.filter((v: Video) => v.isLoop === 1);
+        }
+        setVideos((prev) => {
+          const prevIds = prev.map((v) => v.id).sort().join(",");
+          const newIds = playableVideos.map((v: Video) => v.id).sort().join(",");
+          if (prevIds !== newIds) setCurrentVideoIndex(0);
+          return prevIds === newIds ? prev : playableVideos;
+        });
+      } catch (err) {
+        console.error("Failed to parse videos SSE", err);
+      }
+    });
+    es.addEventListener("news", (e: MessageEvent) => {
+      try {
+        const data = JSON.parse(e.data);
+        setNewsEnabled(data.enabled ?? false);
+        if (data.items && Array.isArray(data.items)) {
+          const active = data.items
+            .filter((item: { active?: boolean }) => item.active !== false)
+            .map((item: { message?: string }) => item.message || "");
+          setNewsItems(active);
+        } else {
+          setNewsItems([]);
+        }
+      } catch (err) {
+        console.error("Failed to parse news SSE", err);
+      }
+    });
+    es.onerror = () => {
+      es.close();
     };
-  }, [counters.length, checkCalls, updateDepartmentTable]);
+
+    return () => {
+      es.close();
+    };
+  }, [counters.length, checkCalls, updateDepartmentTable, playbackMode]);
 
   return {
     counters,
@@ -391,9 +437,11 @@ export function useQueueDisplay() {
     videoVolume,
     displayLayout,
     playbackMode,
+    newsItems,
+    newsEnabled,
     voiceQueueRef,
     isVoicePlayingRef,
     videoTriggerRef,
-    refreshDisplayData, // 🚀 NEW: Expose for manual refresh
+    refreshDisplayData,
   };
 }

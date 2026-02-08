@@ -36,6 +36,8 @@ interface Design1LayoutProps {
     loading: boolean;
     error: boolean;
   };
+  newsItems?: string[];
+  newsEnabled?: boolean;
 }
 
 function CounterCollageRed({
@@ -228,7 +230,7 @@ export default function Design1Layout(props: Design1LayoutProps) {
         </div>
       </div>
 
-      <Footer variant="red" />
+      <Footer variant="red" newsItems={props.newsItems} newsEnabled={props.newsEnabled} />
 
       <style jsx global>{`
         @keyframes coffee-blink {

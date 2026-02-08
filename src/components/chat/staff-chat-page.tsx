@@ -32,6 +32,8 @@ import { toast } from "react-hot-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { VoiceMessage } from "@/components/ui/voice-message";
+import { useChatRealtime } from "@/hooks/useChatRealtime";
+import { isPusherClientEnabled } from "@/lib/pusher-client";
 
 type Attachment = {
   type: "image" | "file" | "voice";
@@ -103,21 +105,65 @@ export function StaffChatPage() {
   const [audioChunks, setAudioChunks] = useState<Blob[]>([]);
   const [reactionPopoverId, setReactionPopoverId] = useState<number | null>(null);
 
+  useChatRealtime({
+    enabled: isPusherClientEnabled(),
+    activeConversationId: activeConversation,
+    isStaff: true,
+    onNewMessage: (payload) => {
+      if (payload.conversationId === activeConversation) {
+        setMessages((prev) => {
+          if (prev.some((m) => m.id === payload.id)) return prev;
+          return [...prev, { ...payload, reactions: payload.reactions ?? [] }];
+        });
+      }
+    },
+    onListChanged: fetchConversations,
+    onConversationUpdated: (payload) => {
+      if (payload.status != null && payload.conversationId != null) {
+        setConversations((prev) =>
+          prev.map((c) =>
+            c.id === payload.conversationId ? { ...c, status: payload.status! } : c,
+          ),
+        );
+      }
+    },
+  });
+
+  // Initial load + SSE for list when Pusher disabled (no polling)
   useEffect(() => {
     fetchConversations();
-    const interval = setInterval(fetchConversations, 10000);
-    return () => clearInterval(interval);
+    if (isPusherClientEnabled()) return;
+    const es = new EventSource("/api/chat/conversations/sse");
+    es.addEventListener("conversations", (e: MessageEvent) => {
+      try {
+        const data = JSON.parse(e.data);
+        if (Array.isArray(data)) setConversations(data);
+      } catch (err) {
+        console.error("Failed to parse conversations SSE", err);
+      }
+    });
+    es.onerror = () => es.close();
+    return () => es.close();
   }, []);
 
+  // Load messages + SSE for messages when Pusher disabled (no polling)
   useEffect(() => {
-    if (activeConversation) {
-      fetchMessages(activeConversation);
-      const interval = setInterval(
-        () => fetchMessages(activeConversation),
-        5000,
-      );
-      return () => clearInterval(interval);
-    }
+    if (!activeConversation) return;
+    fetchMessages(activeConversation);
+    if (isPusherClientEnabled()) return;
+    const es = new EventSource(
+      `/api/chat/conversations/${activeConversation}/sse`
+    );
+    es.addEventListener("messages", (e: MessageEvent) => {
+      try {
+        const data = JSON.parse(e.data);
+        if (data?.messages) setMessages(data.messages);
+      } catch (err) {
+        console.error("Failed to parse messages SSE", err);
+      }
+    });
+    es.onerror = () => es.close();
+    return () => es.close();
   }, [activeConversation]);
 
   useEffect(() => {

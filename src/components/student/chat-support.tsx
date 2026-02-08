@@ -30,6 +30,8 @@ import { toast } from "react-hot-toast";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { VoiceMessage } from "@/components/ui/voice-message";
+import { useChatRealtime } from "@/hooks/useChatRealtime";
+import { isPusherClientEnabled } from "@/lib/pusher-client";
 
 type Message = {
   id: number;
@@ -108,25 +110,59 @@ export function ChatSupport() {
     }
   }, [searchParams]);
 
-  // Poll for conversations
+  // Realtime (Pusher) or polling for conversations and messages
+  useChatRealtime({
+    enabled: isOpen && isPusherClientEnabled(),
+    activeConversationId: activeConversation,
+    isStaff: false,
+    onNewMessage: (payload) => {
+      if (payload.conversationId === activeConversation) {
+        setMessages((prev) => {
+          if (prev.some((m) => m.id === payload.id)) return prev;
+          return [...prev, { ...payload, reactions: [] }];
+        });
+      }
+    },
+    onListChanged: fetchConversations,
+  });
+
+  // Initial load + SSE for list when Pusher disabled (no polling)
   useEffect(() => {
-    if (isOpen) {
-      fetchConversations();
-      const interval = setInterval(fetchConversations, 15000);
-      return () => clearInterval(interval);
-    }
+    if (!isOpen) return;
+    fetchConversations();
+    if (isPusherClientEnabled()) return;
+    const es = new EventSource("/api/chat/conversations/sse");
+    es.addEventListener("conversations", (e: MessageEvent) => {
+      try {
+        const data = JSON.parse(e.data);
+        if (Array.isArray(data)) setConversations(data);
+      } catch (err) {
+        console.error("Failed to parse conversations SSE", err);
+      }
+    });
+    es.onerror = () => es.close();
+    return () => es.close();
   }, [isOpen]);
 
-  // Poll for messages in active conversation
+  // Load messages + SSE for messages when Pusher disabled (no polling)
   useEffect(() => {
-    if (activeConversation) {
-      fetchMessages(activeConversation);
-      markAsRead(activeConversation);
-      const interval = setInterval(() => {
-        fetchMessages(activeConversation);
-      }, 5000);
-      return () => clearInterval(interval);
-    }
+    if (!activeConversation) return;
+    fetchMessages(activeConversation);
+    markAsRead(activeConversation);
+    if (isPusherClientEnabled()) return;
+    const es = new EventSource(
+      `/api/chat/conversations/${activeConversation}/sse`
+    );
+    es.addEventListener("messages", (e: MessageEvent) => {
+      try {
+        const data = JSON.parse(e.data);
+        if (data?.messages) setMessages(data.messages);
+      } catch (err) {
+        console.error("Failed to parse messages SSE", err);
+      }
+    });
+    es.onerror = () => es.close();
+    return () => es.close();
   }, [activeConversation]);
 
   // Scroll to bottom on new messages

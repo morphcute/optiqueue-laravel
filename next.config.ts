@@ -49,6 +49,11 @@ const nextConfig = {
   // - DO NOT add `output: "export"`
   // - DO NOT force `runtime: "edge"`
   // These will break compatibility between Netlify & Vercel
+  
+  // 🚀 STANDALONE BUILD (Protects Source Code)
+  // This tells Next.js to create a folder with ONLY the necessary files to run the app.
+  // The source code is compiled into minified JavaScript that is hard to read/edit.
+  output: "standalone",
 };
 
 export default nextConfig;

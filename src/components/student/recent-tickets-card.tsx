@@ -69,66 +69,52 @@ export function RecentTicketsCard({ tickets }: Props) {
     setIsRefreshing(false);
   }, [tickets]);
 
-  // Poll for real-time status updates
+  // SSE for real-time status updates (no polling)
   useEffect(() => {
     if (tickets.length === 0) {
       setEnhancedTickets([]);
       return;
     }
 
-    const pollStatuses = async () => {
+    const ticketsToTrack = new Set<RecentTicket>();
+    tickets.slice(0, 5).forEach((t) => ticketsToTrack.add(t));
+    tickets.forEach((t) => {
+      if (["waiting", "called", "serving"].includes(t.status || "")) {
+        ticketsToTrack.add(t);
+      }
+    });
+    const uniqueTickets = Array.from(ticketsToTrack);
+    if (uniqueTickets.length === 0) return;
+
+    const ticketIds = uniqueTickets.map((t) => t.id).join(",");
+    const es = new EventSource(
+      `/api/student/ticket-status/sse?ticketIds=${encodeURIComponent(ticketIds)}`
+    );
+    es.addEventListener("status", (e: MessageEvent) => {
       try {
-        // Poll active tickets AND recent tickets (to fix potential wrong 'completed' status)
-        // We include top 5 recent tickets regardless of status, plus any other active ones
-        const ticketsToPoll = new Set<RecentTicket>();
-        
-        // Add top 5 tickets
-        tickets.slice(0, 5).forEach(t => ticketsToPoll.add(t));
-        
-        // Add all active tickets
-        tickets.forEach(t => {
-          if (["waiting", "called", "serving"].includes(t.status || "")) {
-            ticketsToPoll.add(t);
-          }
-        });
-        
-        const uniqueTickets = Array.from(ticketsToPoll);
-
-        if (uniqueTickets.length === 0) return;
-
-        // Use bulk API
-        const ticketIds = uniqueTickets.map((t) => t.id).join(",");
-        const res = await fetch(
-          `/api/student/ticket-status?ticketIds=${ticketIds}`,
-          { cache: "no-store" },
-        );
-        const data = await res.json();
-
+        const data = JSON.parse(e.data);
         if (data.status === "success" && Array.isArray(data.results)) {
           const updates = data.results;
-
           setEnhancedTickets((prev) =>
             prev.map((ticket) => {
-              const update = updates.find((u: any) => u.ticketId === ticket.id);
+              const update = updates.find((u: { ticketId: number }) => u.ticketId === ticket.id);
               if (!update) return ticket;
+              const u = update as { waiting?: number; position?: number; ticketStatus?: string };
               return {
                 ...ticket,
-                waiting: update.waiting,
-                position: update.position,
-                status: (update.ticketStatus ||
-                  ticket.status) as RecentTicket["status"],
+                waiting: u.waiting,
+                position: u.position,
+                status: (u.ticketStatus ?? ticket.status) as RecentTicket["status"],
               };
             }),
           );
         }
       } catch (error) {
-        console.error("Failed to poll ticket statuses", error);
+        console.error("Failed to parse ticket-status SSE", error);
       }
-    };
-
-    pollStatuses();
-    const interval = setInterval(pollStatuses, 5000);
-    return () => clearInterval(interval);
+    });
+    es.onerror = () => es.close();
+    return () => es.close();
   }, [tickets]);
 
   const openTicket = (id: number) => {

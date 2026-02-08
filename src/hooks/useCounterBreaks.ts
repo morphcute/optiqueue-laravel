@@ -13,24 +13,17 @@ export function useCounterBreaks() {
   const [counterBreaks, setCounterBreaks] = useState<CounterBreak[]>([]);
 
   useEffect(() => {
-    const fetchBreaks = async () => {
+    const es = new EventSource("/api/counters/break-status/sse");
+    es.addEventListener("break_status", (e: MessageEvent) => {
       try {
-        const res = await fetch("/api/counters/break-status", {
-          cache: "no-store",
-        });
-        const data = await res.json();
-
-        if (data.status === "success") {
-          setCounterBreaks(data.data || []);
-        }
+        const data = JSON.parse(e.data);
+        if (data.status === "success") setCounterBreaks(data.data || []);
       } catch (err) {
-        console.error("Failed to fetch break status:", err);
+        console.error("Failed to parse break_status SSE", err);
       }
-    };
-
-    fetchBreaks();
-    const interval = setInterval(fetchBreaks, 2000);
-    return () => clearInterval(interval);
+    });
+    es.onerror = () => es.close();
+    return () => es.close();
   }, []);
 
   const isCounterOnBreak = (counterId: number): boolean => {

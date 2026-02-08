@@ -43,6 +43,8 @@ interface Design2LayoutProps {
     loading: boolean;
     error: boolean;
   };
+  newsItems?: string[];
+  newsEnabled?: boolean;
 }
 
 function CounterCardWithBreak({
@@ -390,7 +392,7 @@ export default function Design2Layout({
         </div>
       </div>
 
-      <Footer variant="purple" />
+      <Footer variant="purple" newsItems={props.newsItems} newsEnabled={props.newsEnabled} />
 
       <style jsx global>{`
         @keyframes ticket-blink {

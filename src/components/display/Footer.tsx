@@ -5,6 +5,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 
 interface FooterProps {
   variant?: "red" | "purple" | "slate";
+  /** When provided, use SSE-sourced news (no polling) */
+  newsItems?: string[];
+  newsEnabled?: boolean;
 }
 
 interface NewsItem {
@@ -19,10 +22,17 @@ type DisplayBranding = {
 
 const MARQUEE_DUPLICATES = 1;
 
-export default function Footer({ variant = "red" }: FooterProps) {
+export default function Footer({
+  variant = "red",
+  newsItems: newsItemsProp,
+  newsEnabled: newsEnabledProp,
+}: FooterProps) {
   const [newsItems, setNewsItems] = useState<string[]>([]);
   const [enabled, setEnabled] = useState(false);
   const [branding, setBranding] = useState<DisplayBranding | null>(null);
+  const useSSENews = newsItemsProp !== undefined && newsEnabledProp !== undefined;
+  const displayNewsItems = useSSENews ? newsItemsProp : newsItems;
+  const displayEnabled = useSSENews ? newsEnabledProp : enabled;
 
   const marqueeContainerRef = useRef<HTMLDivElement | null>(null);
   const marqueeTrackRef = useRef<HTMLDivElement | null>(null);
@@ -50,19 +60,17 @@ export default function Footer({ variant = "red" }: FooterProps) {
   const footerText = branding?.footerText || "© 2026 MSEUF - Candelaria Inc.";
 
   useEffect(() => {
+    if (useSSENews) return; // News from SSE (display-sse), no polling
     const fetchNews = async () => {
       try {
         const res = await fetch("/api/display/news-flash", { cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
           setEnabled(data.enabled);
-          
           if (data.items && Array.isArray(data.items)) {
-            // Filter active items
             const activeItems = data.items
               .filter((item: NewsItem) => item.active)
               .map((item: NewsItem) => item.message);
-            
             setNewsItems(activeItems);
           } else {
             setNewsItems([]);
@@ -72,7 +80,6 @@ export default function Footer({ variant = "red" }: FooterProps) {
         console.error("Failed to fetch news flash", err);
       }
     };
-
     fetchNews();
     const interval = setInterval(fetchNews, 10000);
     window.addEventListener("focus", fetchNews);
@@ -80,9 +87,10 @@ export default function Footer({ variant = "red" }: FooterProps) {
       clearInterval(interval);
       window.removeEventListener("focus", fetchNews);
     };
-  }, []);
+  }, [useSSENews]);
 
   useEffect(() => {
+    if (useSSENews) return;
     const onSync = () => {
       void (async () => {
         try {
@@ -136,14 +144,14 @@ export default function Footer({ variant = "red" }: FooterProps) {
     slate: "border-t-4 border-slate-700",
   };
 
-  const totalChars = newsItems.join("").length;
+  const totalChars = displayNewsItems.join("").length;
   const duration = totalChars ? Math.min(45, Math.max(12, totalChars * 0.12)) : 18;
   const marqueeStyle: CSSProperties = {
     ["--marquee-duration" as any]: `${duration}s`,
   };
 
   useLayoutEffect(() => {
-    if (!enabled || newsItems.length === 0) return;
+    if (!displayEnabled || displayNewsItems.length === 0) return;
     const container = marqueeContainerRef.current;
     const track = marqueeTrackRef.current;
     if (!container || !track) return;
@@ -167,7 +175,7 @@ export default function Footer({ variant = "red" }: FooterProps) {
     const onResize = () => apply();
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, [enabled, newsItems]);
+  }, [displayEnabled, displayNewsItems]);
 
   return (
     <div
@@ -181,7 +189,7 @@ export default function Footer({ variant = "red" }: FooterProps) {
 
         {/* Center: News Flash or System Status */}
         <div className="flex-1 flex justify-center items-center overflow-hidden px-4 w-full h-8 relative">
-          {enabled && newsItems.length > 0 ? (
+          {displayEnabled && displayNewsItems.length > 0 ? (
             <div
               ref={marqueeContainerRef}
               className="display-marquee w-full h-full overflow-hidden flex items-center relative mask-linear-fade"
@@ -193,7 +201,7 @@ export default function Footer({ variant = "red" }: FooterProps) {
               >
                 {Array.from({ length: MARQUEE_DUPLICATES }).map((_, dupIdx) => (
                   <div key={dupIdx} className="flex items-center">
-                    {newsItems.map((item, idx) => (
+                    {displayNewsItems.map((item, idx) => (
                       <div key={`${dupIdx}-${idx}`} className="flex items-center">
                         <Megaphone className="w-4 h-4 mr-3 text-yellow-300" />
                         <span className="text-sm font-medium text-yellow-300">{item}</span>

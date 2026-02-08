@@ -48,12 +48,12 @@ export function StudentTicketDialog({
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<TicketStatus | null>(null);
 
+  // Load once then SSE for ticket updates (no polling)
   useEffect(() => {
     if (!open || ticketId == null) return;
 
-    let interval: NodeJS.Timeout;
-
-    const load = async () => {
+    const loadOnce = async () => {
+      setLoading(true);
       try {
         const res = await fetch(
           `/api/student/ticket-status?ticketId=${ticketId}`,
@@ -79,12 +79,33 @@ export function StudentTicketDialog({
         setLoading(false);
       }
     };
+    loadOnce();
 
-    setLoading(true);
-    load();
-    interval = setInterval(load, 5000);
-
-    return () => clearInterval(interval);
+    const es = new EventSource(
+      `/api/student/ticket-status/sse?ticketId=${encodeURIComponent(ticketId)}`
+    );
+    es.addEventListener("status", (e: MessageEvent) => {
+      try {
+        const data = JSON.parse(e.data);
+        if (data.status === "success") {
+          setStatus({
+            ticketId: data.ticketId,
+            ticketNumber: data.ticketNumber,
+            departmentName: data.departmentName,
+            serviceName: data.serviceName,
+            totalWaiting: data.totalWaiting,
+            position: data.position,
+            waitingAhead: data.waitingAhead,
+            createdAt: data.createdAt,
+            status: data.ticketStatus,
+          });
+        }
+      } catch (err) {
+        console.error("Failed to parse ticket-status SSE", err);
+      }
+    });
+    es.onerror = () => es.close();
+    return () => es.close();
   }, [open, ticketId]);
 
   const closeDialog = (v: boolean) => {
