@@ -1,0 +1,288 @@
+@import "tailwindcss";
+
+@layer base {
+    :root {
+        --radius: 0.75rem;
+
+        --background: 210 40% 98%;
+        --foreground: 222.2 84% 4.9%;
+
+        --card: 0 0% 100%;
+        --card-foreground: 222.2 84% 4.9%;
+
+        --popover: 0 0% 100%;
+        --popover-foreground: 222.2 84% 4.9%;
+
+        --primary: 222.2 47.4% 11.2%;
+        --primary-foreground: 210 40% 98%;
+
+        --secondary: 210 40% 96.1%;
+        --secondary-foreground: 222.2 47.4% 11.2%;
+
+        --muted: 210 40% 96.1%;
+        --muted-foreground: 215.4 16.3% 46.9%;
+
+        --accent: 210 40% 96.1%;
+        --accent-foreground: 222.2 47.4% 11.2%;
+
+        --destructive: 0 84.2% 60.2%;
+        --destructive-foreground: 210 40% 98%;
+
+        --border: 214.3 31.8% 91.4%;
+        --input: 214.3 31.8% 91.4%;
+        --ring: 222.2 84% 4.9%;
+
+        color-scheme: light;
+    }
+
+    .dark {
+        --background: 222.2 84% 4.9%;
+        --foreground: 210 40% 98%;
+
+        --card: 222.2 84% 6.5%;
+        --card-foreground: 210 40% 98%;
+
+        --popover: 222.2 84% 7.5%;
+        --popover-foreground: 210 40% 98%;
+
+        --primary: 210 40% 98%;
+        --primary-foreground: 222.2 47.4% 11.2%;
+
+        --secondary: 217.2 32.6% 17.5%;
+        --secondary-foreground: 210 40% 98%;
+
+        --muted: 217.2 32.6% 17.5%;
+        --muted-foreground: 215 20.2% 65.1%;
+
+        --accent: 217.2 32.6% 17.5%;
+        --accent-foreground: 210 40% 98%;
+
+        --destructive: 0 62.8% 30.6%;
+        --destructive-foreground: 210 40% 98%;
+
+        --border: 217.2 32.6% 17.5%;
+        --input: 217.2 32.6% 17.5%;
+        --ring: 212.7 26.8% 83.9%;
+
+        color-scheme: dark;
+    }
+
+    .theme-zinc {
+        --primary: 240 5.9% 10%;
+        --ring: 240 5.9% 10%;
+    }
+
+    .theme-blue {
+        --primary: 221.2 83.2% 53.3%;
+        --ring: 221.2 83.2% 53.3%;
+    }
+
+    .theme-green {
+        --primary: 142.1 76.2% 36.3%;
+        --ring: 142.1 76.2% 36.3%;
+    }
+
+    .theme-orange {
+        --primary: 24.6 95% 53.1%;
+        --ring: 24.6 95% 53.1%;
+    }
+
+    .theme-rose {
+        --primary: 346.8 77.2% 49.8%;
+        --ring: 346.8 77.2% 49.8%;
+    }
+
+    .theme-violet {
+        --primary: 262.1 83.3% 57.8%;
+        --ring: 262.1 83.3% 57.8%;
+    }
+
+    .theme-yellow {
+        --primary: 47.9 95.8% 53.1%;
+        --ring: 47.9 95.8% 53.1%;
+    }
+
+    * {
+        border-color: hsl(var(--border));
+    }
+
+    body {
+        background-color: hsl(var(--background));
+        color: hsl(var(--foreground));
+    }
+
+    select,
+    option {
+        background-color: hsl(var(--background)) !important;
+        color: hsl(var(--foreground)) !important;
+    }
+
+    .dark select,
+    .dark option {
+        background-color: hsl(var(--popover)) !important;
+        color: hsl(var(--popover-foreground)) !important;
+    }
+
+    .dark .bg-white {
+        background-color: hsl(var(--card)) !important;
+    }
+
+    .dark .bg-gray-50,
+    .dark .bg-gray-100 {
+        background-color: hsl(var(--muted)) !important;
+    }
+
+    .dark .text-gray-900,
+    .dark .text-gray-800,
+    .dark .text-gray-700 {
+        color: hsl(var(--foreground)) !important;
+    }
+
+    .dark .text-gray-600,
+    .dark .text-gray-500,
+    .dark .text-gray-400 {
+        color: hsl(var(--muted-foreground)) !important;
+    }
+
+    .dark .border-gray-100,
+    .dark .border-gray-200,
+    .dark .border-gray-300 {
+        border-color: hsl(var(--border)) !important;
+    }
+}
+
+@layer utilities {
+    .animation-delay-2000 {
+        animation-delay: 2s;
+    }
+
+    .animation-delay-4000 {
+        animation-delay: 4s;
+    }
+
+    @keyframes display-news-marquee {
+        0% {
+            transform: translateX(100%);
+        }
+        100% {
+            transform: translateX(-100%);
+        }
+    }
+
+    .display-marquee-track {
+        display: inline-flex;
+        min-width: max-content;
+        animation: display-news-marquee var(--marquee-duration, 18s) linear infinite;
+        gap: 2.5rem;
+    }
+
+    .display-marquee:hover .display-marquee-track {
+        animation-play-state: paused;
+    }
+
+    .mask-linear-fade {
+        -webkit-mask-image: linear-gradient(
+            to right,
+            transparent,
+            black 10%,
+            black 90%,
+            transparent
+        );
+        mask-image: linear-gradient(
+            to right,
+            transparent,
+            black 10%,
+            black 90%,
+            transparent
+        );
+    }
+
+    .custom-scrollbar::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: transparent;
+        border-radius: 10px;
+    }
+    .custom-scrollbar:hover::-webkit-scrollbar-thumb {
+        background: rgba(148, 163, 184, 0.5);
+    }
+    .dark .custom-scrollbar:hover::-webkit-scrollbar-thumb {
+        background: rgba(148, 163, 184, 0.3);
+    }
+
+    @keyframes coffee-blink {
+        0%,
+        100% {
+            opacity: 1;
+            transform: scale(1);
+        }
+        50% {
+            opacity: 0.3;
+            transform: scale(1.1);
+        }
+    }
+    .animate-coffee-blink {
+        animation: coffee-blink 1.5s ease-in-out infinite;
+    }
+
+    @keyframes ticket-blink {
+        0%,
+        100% {
+            opacity: 1;
+            transform: scale(1);
+            text-shadow: none;
+        }
+        50% {
+            opacity: 1;
+            transform: scale(1.1);
+            text-shadow: 2px 2px 0px rgba(128, 0, 0, 0.2);
+        }
+    }
+    .animate-ticket-blink {
+        animation: ticket-blink 1s ease-in-out infinite;
+    }
+
+    @keyframes ticket-slow {
+        0%,
+        100% {
+            opacity: 1;
+        }
+        50% {
+            opacity: 0.5;
+        }
+    }
+    .animate-ticket-slow {
+        animation: ticket-slow 1.8s ease-in-out infinite;
+    }
+
+    @keyframes oq-fade-up {
+        0% {
+            opacity: 0;
+            transform: translateY(12px);
+        }
+        100% {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    .oq-fade-up {
+        animation: oq-fade-up 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    @keyframes oq-fade-in {
+        0% {
+            opacity: 0;
+        }
+        100% {
+            opacity: 1;
+        }
+    }
+    .oq-fade-in {
+        animation: oq-fade-in 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+}
